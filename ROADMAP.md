@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 180 · 🟨 36 · ⬜ 66 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 178 · 🟨 44 · ⬜ 64 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -40,12 +40,10 @@ Problems the audit found in the released app, in the order to fix them:
 3. **Giving up on a reconnect, or being replaced, leaves you on the video page (WIN-19.2, WIN-3.7)** with "Disconnected
    (…)" instead of returning to the lobby.
 4. **The display name isn't saved (WIN-3.1)**: it resets to the Windows user name at every launch.
-5. **Keyboard shortcuts (WIN-12.7):** a focused slider takes the arrow keys, nothing works while the YouTube view has
-   focus, and ←/→ during YouTube items read libmpv's position.
-6. **Unavailable theatres can be picked in Create (WIN-4.4).**
-7. **No "Stop sharing" for subtitles (WIN-17.7)**, although `ScreenSession.UnshareSubtitleAsync` exists.
-8. **Live tests never run in CI and pass silently when skipped (WIN-21.3, WIN-2.3).**
-9. **CHANGELOG "Unreleased" is inaccurate:** it says web-app invite links work in "Join a screen", but only launch
+5. **Unavailable theatres can be picked in Create (WIN-4.4).**
+6. **No "Stop sharing" for subtitles (WIN-17.7)**, although `ScreenSession.UnshareSubtitleAsync` exists.
+7. **Live tests never run in CI and pass silently when skipped (WIN-21.3, WIN-2.3).**
+8. **CHANGELOG "Unreleased" is inaccurate:** it says web-app invite links work in "Join a screen", but only launch
    arguments are parsed (`App/LaunchOptions.cs:79`); the code box (`MaxLength 12`) doesn't accept links (WIN-6.2).
 
 
@@ -236,18 +234,22 @@ Problems the audit found in the released app, in the order to fix them:
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WIN-12.1 | Playback engine integration | C-12.1 | 🟨 | `Player/MpvPlayer.cs`, `Player/VideoHost.cs` | No automated test drives libmpv (`Kino.Player` isn't in the test project). `vo=gpu-next`, `hwdec=auto-safe`, `hr-seek=yes`, `keep-open=yes` |
-| WIN-12.2 | Core playback controls | C-12.2 | ✅ | `App/MainWindow.xaml.cs:386-410` | UI: manual. Seek is sent on pointer release or any key-up on the slider (a stray Tab also commits) |
+| WIN-12.2 | Core playback controls | C-12.2 | ✅ | `App/MainWindow.xaml` (bottom bar), `App/MainWindow.xaml.cs` | UI: manual. Previous and next are disabled, not hidden, without `playback.skip`. Seek is sent on pointer release or any key-up on the slider (a stray Tab also commits) |
 | WIN-12.3 | Fine playback rate with pitch correction | C-12.3 | ✅ | `Player/MpvPlayer.cs:52` | UI: manual |
-| WIN-12.4 | Seek bar with hover preview time | C-12.4 | ⬜ | `App/MainWindow.xaml:498-500` | `IsThumbToolTipEnabled="False"`; only `TimeText` |
-| WIN-12.5 | Audio track selection | C-12.5 | ✅ | `Player/MpvPlayer.cs:134-149`, `App/MainWindow.Player.cs:95-100` | "title · LANG · codec · N ch" |
-| WIN-12.6 | Fullscreen | C-12.6 | ✅ | `App/MainWindow.Player.cs:192-212` | F, F11, button; Esc leaves; the transport bar stays |
-| WIN-12.7 | Keyboard shortcuts | C-12.7 | 🟨 | `App/MainWindow.Player.cs:216-255` | All keys exist; a focused slider eats ←/→; nothing while the WebView2 has focus; `SeekBy` reads libmpv during YouTube items |
+| WIN-12.4 | Seek bar with hover preview time | C-12.4 | 🟨 | `App/MainWindow.xaml`, `App/MainWindow.Chrome.cs` (`TimeTextConverter`) | Dragging shows hh:mm:ss and the chapter in the thumb's tooltip; no preview on hover |
+| WIN-12.5 | Audio track selection | C-12.5 | 🟨 | `Player/MpvPlayer.cs` (`Tracks`), `App/MainWindow.Chrome.cs` (`OnAudioMenuOpening`) | "title · LANG · codec · N ch" in the audio track button's menu (moved out of Picture and sound); by-hand check pending |
+| WIN-12.6 | Fullscreen | C-12.6 | 🟨 | `App/MainWindow.Chrome.cs` (`SetFullscreen`) | F, F11, button, double-click; Esc leaves; the bars move into popups over the video and fade (WIN-12.13); by-hand check pending |
+| WIN-12.7 | Keyboard shortcuts | C-12.7 | 🟨 | `Core/Media/Shortcuts.cs`, `App/MainWindow.Chrome.cs` (`OnShortcutKey`) | Handled on the way down (preview), so they work whatever has focus except text entry; bar buttons and sliders don't take focus on click; the YouTube view never takes focus; leaving the lobby or a page puts focus on the player; held toggles don't repeat; seeks use the active player (YouTube too). Unit: `ShortcutTests`. By-hand check pending |
 | WIN-12.9 | Buffering and end-of-file detection | C-12.9 | 🟨 | `Player/MpvPlayer.cs:248` | Only `paused-for-cache` |
 | WIN-12.10 | System media controls go through the screen | C-12.10 | ⬜ |  | No System Media Transport Controls; media keys do nothing |
 | WIN-12.11 | Keep the display awake while playing | C-12.11 | 🟨 | `Player/MpvPlayer.cs` (libmpv defaults) | libmpv's default `stop-screensaver` is assumed to work with `wid`; not verified |
-| WIN-12.P1 | Video in a child window; overlays as windowed popups (airspace) | Platform-only (C-12.1) | ✅ | `Player/VideoHost.cs`, `App/MainWindow.xaml:450-478` | The native window is hidden on non-video pages; WIN-23.P3 revisits this |
+| WIN-12.12 | Player layout | C-12.12 | 🟨 | `App/MainWindow.xaml` (`TopBar`, `TransportBar`), `App/MainWindow.Chrome.cs`, `App/Icons.g.cs` | The owner's layout of 2026-12-01; checked from screenshots of a scripted run, in and out of a screen. Your name moved to the lobby. By-hand check pending |
+| WIN-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `App/MainWindow.Chrome.cs` (`OnChromeTick`, `ShowControls`, `HideControls`) | Polls the pointer every 200 ms; 200 ms fade (100 ms with animations off). Scripted run: shown, hidden after 3 s idle, back on a key. The pointer isn't hidden over the YouTube view. By-hand check pending |
+| WIN-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | 🟨 | `Player/VideoHost.cs` (`Clicked`, `DoubleClicked`), `App/MainWindow.Chrome.cs` | 300 ms wait before a click toggles; the YouTube view passes clicks to the area under it. Scripted run (posted clicks): click pauses, double-click enters fullscreen. By-hand check pending |
+| WIN-12.P1 | Video in a child window; overlays as windowed popups (airspace) | Platform-only (C-12.1) | ✅ | `Player/VideoHost.cs`, `App/MainWindow.xaml` (popups) | The native window is hidden on non-video pages; in fullscreen the bars are windowed popups too; WIN-23.P3 revisits this |
 | WIN-12.P2 | Minimum window size | Platform-only | ⬜ |  | None set; at small sizes the transport bar and side panel overlap (720×480 proposed in C-23.6.1) |
 | WIN-12.P3 | DPI changes move the video window correctly | Platform-only | 🟨 | `App/MainWindow.xaml.cs:323-331` | Uses `RasterizationScale` on `SizeChanged` only; moving to a monitor with another scale doesn't reposition until a resize. Initial 1280×800 isn't DPI-scaled |
+| WIN-12.P4 | The video window owns the mouse | Platform-only (C-12.14) | 🟨 | `Player/VideoHost.cs` | Its own window class (`KinoVideoHost`) answers hit tests as client area and sets the cursor: the STATIC control it replaces answered "transparent", so in a window the frame's resize cursor showed over the video. Windows libmpv might create inside it are disabled so the mouse reaches it. Checked with a hit-test probe (client area, not transparent); by-hand check pending |
 
 ## WIN-13. Local media, playlists and file matching
 
@@ -306,7 +308,7 @@ Problems the audit found in the released app, in the order to fix them:
 | WIN-16.1 | Zoom 50–400% with pan | C-16.1 | ✅ | `App/MainWindow.Player.cs:104-117`, `Core/Media/ViewSettings.cs` | unit (`Zoom_is_log2_scaled_and_clamped`) |
 | WIN-16.2 | Aspect ratio override | C-16.2 | ✅ | `Core/Media/ViewSettings.cs:26` | UI: manual |
 | WIN-16.3 | Fit modes | C-16.3 | ✅ | `Core/Media/ViewSettings.cs:49-60` | unit (`Fit_width_and_height_become_letterbox_or_crop`) |
-| WIN-16.4 | Volume 0–100% and mute | C-16.4 | ✅ | `App/MainWindow.Player.cs:153-188` | UI: manual |
+| WIN-16.4 | Volume 0–100% and mute | C-16.4 | ✅ | `App/MainWindow.Player.cs` (volume, `SetMuted`) | UI: manual. The mute button's icon follows the level (off, low, high) |
 | WIN-16.5 | Volume boost to 200% with a one-time disclaimer | C-16.5 | ✅ | `BoostFlyout`, `App/MainWindow.Player.cs:153-188` | Going above 100 opens `BoostFlyout` once; acceptance saved in prefs |
 | WIN-16.6 | Remember preferences: defaults and per file | C-16.6 | ✅ | `Core/Media/LocalPrefs.cs` | unit (`Per_file_overrides_win_over_defaults_and_round_trip`). `%LOCALAPPDATA%\Kino\<profile>\prefs.json` |
 | WIN-16.7 | Local-only guarantee | C-16.7 | ✅ |  | No protocol message carries them |
@@ -348,7 +350,7 @@ Problems the audit found in the released app, in the order to fix them:
 |---|---|---|---|---|---|
 | WIN-19.1 | Plain-language text for every error code | C-19.1 | 🟨 | `App/MainWindow.Lobby.cs:434-444` | `rate_limited` and `forbidden` show the theatre's raw text |
 | WIN-19.2 | Kicked, banned, closed or replaced: back to the lobby with the reason | C-19.2 | 🟨 | `App/MainWindow.xaml.cs:165-185` | Kicked, banned, closed: lobby with the reason. Replaced and give-ups: stay on the video page |
-| WIN-19.3 | Reconnecting indicator, visible everywhere | C-19.3 | 🟨 | `App/MainWindow.xaml.cs:156-162` | `SessionText` only; hidden in fullscreen; the overlay copy is overwritten on the next tick |
+| WIN-19.3 | Reconnecting indicator, visible everywhere | C-19.3 | 🟨 | `App/MainWindow.xaml.cs` (`Reconnecting`), `App/MainWindow.Chrome.cs` (`SetStatus`) | On the top bar, so in fullscreen only while the bars show; the overlay copy is overwritten on the next tick |
 | WIN-19.4 | Errors and notices stay long enough to read | C-19.4 | 🟨 | `App/MainWindow.xaml.cs:300`, `App/MainWindow.Viewers.cs:44-55` | No toasts; errors go to `OverlayText`, rewritten every 250 ms |
 | WIN-19.5 | `update_required` tells people to update | C-19.5 | ✅ | `App/MainWindow.Lobby.cs:440` | "This version of Kino is too old for that theatre. Please update." (no link) |
 | WIN-19.6 | Form errors shown where the form is | C-19.6 | 🟨 | `App/MainWindow.Screen.cs:77-78` | Settings-page errors go to the hidden overlay; `SettingsMessage` is never filled |
@@ -425,7 +427,7 @@ Problems the audit found in the released app, in the order to fix them:
 | WIN-23.3.5 | Elevation | C-23.3.5 | ⬜ |  |  |
 | WIN-23.3.6 | Motion | C-23.3.6 | ⬜ |  |  |
 | WIN-23.3.7 | Token pipeline (one source, generated per platform) | C-23.3.7 | ⬜ |  |  |
-| WIN-23.4 | Iconography and app icon | C-23.4 | ⬜ |  |  |
+| WIN-23.4 | Iconography and app icon | C-23.4 | 🟨 |  | Pulled forward for the player bars: Fluent System Icons as path markup generated by `tools/make-icons.mjs`; the other screens still use text (and ✅ ❌ in the ready check) |
 | WIN-23.5 | Component library specification | C-23.5 | ⬜ |  | Sub-tasks C-23.5.1 to C-23.5.18 below |
 | WIN-23.6 | Layouts per form factor | C-23.6 | ⬜ |  |  |
 | WIN-23.6.1 | Desktop window | C-23.6.1 | ⬜ |  |  |
@@ -499,3 +501,5 @@ Problems the audit found in the released app, in the order to fix them:
 ## Changelog of this roadmap
 
 - 2026-11-25: first version, generated from the master roadmap after a full audit of the code and tests at `0e86b29`.
+- 2026-12-01: the player relayout (WIN-12.12 to WIN-12.14, WIN-12.P4) and the keyboard fix; "Keyboard shortcuts" left
+  Fix first; WIN-12.5 and WIN-12.6 went back to 🟨 until checked by hand in the new layout.

@@ -148,6 +148,19 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         return list;
     }
 
+    /// <summary>The loaded file's chapters (start time in seconds, title if any), in order. Empty when it has none.</summary>
+    public IReadOnlyList<(double Time, string? Title)> Chapters()
+    {
+        var list = new List<(double, string?)>();
+        if (LibMpv.GetProperty(_ctx, "chapter-list/count", LibMpv.Format.Double, out double count) < 0) return list;
+        for (int i = 0; i < (int)count; i++)
+        {
+            if (LibMpv.GetProperty(_ctx, $"chapter-list/{i}/time", LibMpv.Format.Double, out double t) < 0 || !double.IsFinite(t)) continue;
+            list.Add((t, GetString($"chapter-list/{i}/title")));
+        }
+        return list;
+    }
+
     // ---- Subtitles (spec §17) ----------------------------------------------------------------
 
     /// <summary>Adds an external subtitle file and shows it. Returns its track id.</summary>

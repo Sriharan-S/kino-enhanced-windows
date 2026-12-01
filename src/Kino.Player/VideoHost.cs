@@ -5,20 +5,56 @@ namespace Kino.Player;
 /// <summary>
 /// A native child window placed over a XAML element; libmpv renders video into it via the "wid" option.
 /// Because it's a real HWND, XAML can't draw on top of it ("airspace"); overlays use windowed popups.
+/// <para>
+/// It has its own window class so it owns the mouse over the video: it answers hit tests as client area (a STATIC
+/// control answers "transparent", which let the window underneath show a resize cursor), sets the cursor itself (an
+/// arrow, or none while <see cref="CursorHidden"/>), and reports clicks and double-clicks.
+/// </para>
 /// </summary>
 public sealed partial class VideoHost : IDisposable
 {
+    private const string ClassName = "KinoVideoHost";
+    private static readonly WndProc Proc = StaticWndProc; // kept alive: native code calls it
+    private static readonly Dictionary<IntPtr, VideoHost> Hosts = [];
+    private static ushort _atom;
+
+    private bool _swallowUp;
+    private bool _cursorHidden;
+
     public IntPtr Hwnd { get; private set; }
+
+    /// <summary>A left click on the video (button released), on the window's thread.</summary>
+    public event Action? Clicked;
+
+    /// <summary>A left double-click on the video. The first click of the pair is reported as <see cref="Clicked"/> first.</summary>
+    public event Action? DoubleClicked;
 
     public VideoHost(IntPtr parentHwnd)
     {
+        IntPtr instance = GetModuleHandleW(null);
+        if (_atom == 0)
+        {
+            var wc = new WNDCLASSEXW
+            {
+                cbSize = (uint)Marshal.SizeOf<WNDCLASSEXW>(),
+                style = CS_DBLCLKS,
+                lpfnWndProc = Marshal.GetFunctionPointerForDelegate(Proc),
+                hInstance = instance,
+                hbrBackground = GetStockObject(BLACK_BRUSH),
+                lpszClassName = ClassName,
+            };
+            _atom = RegisterClassExW(ref wc);
+            if (_atom == 0) throw new InvalidOperationException($"RegisterClassEx failed: {Marshal.GetLastPInvokeError()}");
+        }
+
         Hwnd = CreateWindowExW(
-            0, "STATIC", null,
-            WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | SS_BLACKRECT,
-            0, 0, 1, 1, parentHwnd, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            0, ClassName, null,
+            WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
+            0, 0, 1, 1, parentHwnd, IntPtr.Zero, instance, IntPtr.Zero);
 
         if (Hwnd == IntPtr.Zero)
             throw new InvalidOperationException($"CreateWindowEx failed: {Marshal.GetLastPInvokeError()}");
+        Hosts[Hwnd] = this;
     }
 
     /// <summary>
@@ -37,22 +73,136 @@ public sealed partial class VideoHost : IDisposable
 
     private bool _visible = true;
 
+    /// <summary>No cursor over the video (fullscreen with the controls hidden). Takes effect at once, not on the next move.</summary>
+    public bool CursorHidden
+    {
+        get => _cursorHidden;
+        set
+        {
+            if (_cursorHidden == value) return;
+            _cursorHidden = value;
+            if (GetCursorPos(out var pt) && WindowFromPoint(pt) == Hwnd) ApplyCursor();
+        }
+    }
+
     /// <summary>Position in physical pixels relative to the parent window's client area. Keeps the host on top.</summary>
     public void SetBounds(int x, int y, int width, int height) =>
         SetWindowPos(Hwnd, HWND_TOP, x, y, Math.Max(1, width), Math.Max(1, height),
                      SWP_NOACTIVATE | (_visible ? SWP_SHOWWINDOW : 0));
 
+    /// <summary>
+    /// Windows that libmpv (or a driver) creates inside the host would take the mouse; disabled, they let it through to
+    /// the host. Returns how many it disabled.
+    /// </summary>
+    public int ReleaseChildInput()
+    {
+        int n = 0;
+        for (IntPtr child = FindWindowExW(Hwnd, IntPtr.Zero, null, null); child != IntPtr.Zero;
+             child = FindWindowExW(Hwnd, child, null, null))
+        {
+            if (!IsWindowEnabled(child)) continue;
+            EnableWindow(child, false);
+            n++;
+        }
+        return n;
+    }
+
+    private void ApplyCursor() => SetCursor(_cursorHidden ? IntPtr.Zero : LoadCursorW(IntPtr.Zero, IDC_ARROW));
+
+    private IntPtr OnMessage(uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        switch (msg)
+        {
+            case WM_SETCURSOR:
+                ApplyCursor();
+                return 1;
+            case WM_LBUTTONUP:
+                if (_swallowUp) _swallowUp = false; // the release that ends a double-click
+                else Clicked?.Invoke();
+                return 0;
+            case WM_LBUTTONDBLCLK:
+                _swallowUp = true;
+                DoubleClicked?.Invoke();
+                return 0;
+        }
+        return DefWindowProcW(Hwnd, msg, wParam, lParam);
+    }
+
+    private static IntPtr StaticWndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam) =>
+        Hosts.TryGetValue(hwnd, out var host) ? host.OnMessage(msg, wParam, lParam) : DefWindowProcW(hwnd, msg, wParam, lParam);
+
     public void Dispose()
     {
-        if (Hwnd != IntPtr.Zero) DestroyWindow(Hwnd);
+        if (Hwnd != IntPtr.Zero)
+        {
+            Hosts.Remove(Hwnd);
+            DestroyWindow(Hwnd);
+        }
         Hwnd = IntPtr.Zero;
     }
 
     private const uint WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000,
-                       WS_CLIPSIBLINGS = 0x04000000, WS_CLIPCHILDREN = 0x02000000, SS_BLACKRECT = 0x4;
+                       WS_CLIPSIBLINGS = 0x04000000, WS_CLIPCHILDREN = 0x02000000;
+    private const uint CS_DBLCLKS = 0x0008;
+    private const int BLACK_BRUSH = 4;
+    private const uint WM_SETCURSOR = 0x0020, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203;
     private const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
     private static readonly IntPtr HWND_TOP = IntPtr.Zero;
+    private static readonly IntPtr IDC_ARROW = 32512;
     private const int SW_HIDE = 0, SW_SHOWNA = 8;
+
+    private delegate IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WNDCLASSEXW
+    {
+        public uint cbSize, style;
+        public IntPtr lpfnWndProc;
+        public int cbClsExtra, cbWndExtra;
+        public IntPtr hInstance, hIcon, hCursor, hbrBackground;
+        public string? lpszMenuName;
+        public string lpszClassName;
+        public IntPtr hIconSm;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern ushort RegisterClassExW(ref WNDCLASSEXW wc);
+
+    [LibraryImport("user32.dll", EntryPoint = "DefWindowProcW")]
+    private static partial IntPtr DefWindowProcW(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr GetModuleHandleW(string? name);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial IntPtr GetStockObject(int obj);
+
+    [LibraryImport("user32.dll")]
+    private static partial IntPtr SetCursor(IntPtr cursor);
+
+    [LibraryImport("user32.dll", EntryPoint = "LoadCursorW")]
+    private static partial IntPtr LoadCursorW(IntPtr instance, IntPtr name);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out POINT pt);
+
+    [LibraryImport("user32.dll")]
+    private static partial IntPtr WindowFromPoint(POINT pt);
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr FindWindowExW(IntPtr parent, IntPtr after, string? className, string? windowName);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsWindowEnabled(IntPtr hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool EnableWindow(IntPtr hwnd, [MarshalAs(UnmanagedType.Bool)] bool enable);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

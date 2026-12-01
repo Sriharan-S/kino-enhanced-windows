@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     {
         _chatItems.Clear();
         _unread = 0;
-        ChatTab.Text = "Chat";
+        UpdateChatBadge();
         ReactionPopup.IsOpen = false;
         ReactionStack.Children.Clear();
         GifPicker.Visibility = Visibility.Collapsed;
@@ -58,7 +58,7 @@ public sealed partial class MainWindow
         if (countUnread && !m.IsSystem && m.From != _session?.Self?.Id && !ChatVisible)
         {
             _unread++;
-            ChatTab.Text = $"Chat ({_unread})";
+            UpdateChatBadge();
         }
     }
 

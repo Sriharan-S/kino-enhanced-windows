@@ -38,13 +38,7 @@ public sealed partial class MainWindow
         PlaylistSection.Visibility = tab == PlaylistTab ? Visibility.Visible : Visibility.Collapsed;
         ChatSection.Visibility = tab == ChatTab ? Visibility.Visible : Visibility.Collapsed;
         if (tab == PlaylistTab) RenderPlaylist();
-        if (tab == ChatTab)
-        {
-            _unread = 0;
-            ChatTab.Text = "Chat";
-            if (_chatItems.Count > 0) ChatList.ScrollIntoView(_chatItems[^1]);
-            ChatInput.Focus(FocusState.Programmatic);
-        }
+        if (tab == ChatTab) ClearUnread();
     }
 
     // ---- Session hooks ---------------------------------------------------------------------------
@@ -284,10 +278,10 @@ public sealed partial class MainWindow
 
         AddFilesButton.Visibility = AddFolderButton.Visibility = s.Can(Permissions.PlaylistAdd) ? Visibility.Visible : Visibility.Collapsed;
         AddLinkButton.Visibility = s.Can(Permissions.PlaylistAddExternal) ? Visibility.Visible : Visibility.Collapsed;
-        PreviousButton.Visibility = NextButton.Visibility = s.Can(Permissions.PlaybackSkip) ? Visibility.Visible : Visibility.Collapsed;
+        bool skip = s.Can(Permissions.PlaybackSkip);
         int index = s.Playlist.ToList().FindIndex(i => i.Id == s.CurrentItem?.Id);
-        PreviousButton.IsEnabled = index > 0;
-        NextButton.IsEnabled = index >= 0 && index < s.Playlist.Count - 1;
+        PreviousButton.IsEnabled = skip && index > 0;
+        NextButton.IsEnabled = skip && index >= 0 && index < s.Playlist.Count - 1;
     }
 
     // ---- Drag-and-drop reorder (§13.3, playlist.reorder) ---------------------------------------------

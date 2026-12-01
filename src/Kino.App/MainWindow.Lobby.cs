@@ -42,6 +42,7 @@ public sealed partial class MainWindow
     /// <summary>Lobby and roles pages cover the stage. The native video window is hidden then (XAML can't draw over it).</summary>
     private void ShowPage(Page page)
     {
+        if (page != Page.Video && _fullscreen) SetFullscreen(false); // pages need the window
         _page = page;
         bool show = page == Page.Lobby;
         _lobbyVisible = show;
@@ -53,7 +54,8 @@ public sealed partial class MainWindow
         ReactionPopup.IsOpen = page == Page.Video && _session is not null;
         if (page != Page.Video) NoticePopup.IsOpen = false;
         else if (_session is not null) RenderNotice();
-        LobbyButton.Content = page == Page.Video ? "Lobby" : "Back to video";
+        LobbyButtonText.Text = page == Page.Video ? "Lobby" : "Back to video";
+        if (page == Page.Video) FocusPlayer(); // out of the lobby's fields, so shortcuts work
 
         if (_lobbyTimer is null)
         {
@@ -412,7 +414,7 @@ public sealed partial class MainWindow
         try
         {
             await LeaveSessionAsync();
-            SessionText.Text = "Connecting…";
+            SetStatus("Connecting…");
             var (s, theatre) = await action();
             _sessionTheatre = theatre;
             AttachSession(s);
@@ -420,7 +422,7 @@ public sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            SessionText.Text = "Not in a screen";
+            SetStatus("Not in a screen");
             showError(FriendlyError(ex));
             return false;
         }

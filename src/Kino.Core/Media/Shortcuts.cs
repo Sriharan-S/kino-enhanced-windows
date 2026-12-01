@@ -1,0 +1,90 @@
+namespace Kino.Core.Media;
+
+/// <summary>What has keyboard focus, as far as player shortcuts are concerned.</summary>
+public enum ShortcutFocus
+{
+    /// <summary>Nothing in particular (the player, a panel, a label): every shortcut applies.</summary>
+    Other,
+
+    /// <summary>Text entry or a drop-down: it takes every key, so no shortcut applies.</summary>
+    Text,
+
+    /// <summary>A button, switch or tab: Space and Enter press it instead.</summary>
+    Button,
+
+    /// <summary>A list, menu, radio group or a slider other than the seek bar: it keeps the arrow keys, Home, Space and Enter.</summary>
+    OwnsArrows,
+}
+
+public enum ShortcutAction
+{
+    /// <summary>The key is a shortcut but does nothing now (a held toggle repeating): swallow it.</summary>
+    None,
+    TogglePlay,
+    Seek,
+    VolumeUp,
+    VolumeDown,
+    ToggleMute,
+    ToggleFullscreen,
+    ExitFullscreen,
+    Next,
+    Previous,
+    Restart,
+}
+
+/// <summary>A resolved shortcut; <see cref="Seconds"/> is the relative seek for <see cref="ShortcutAction.Seek"/>.</summary>
+public readonly record struct Shortcut(ShortcutAction Action, double Seconds = 0);
+
+/// <summary>
+/// Player keyboard shortcuts (spec §15.4, roadmap C-12.7): Space or K play/pause, ←/→ 5 s, J/L 10 s, ↑/↓ volume, M mute,
+/// F or F11 fullscreen, Esc leave fullscreen, N/P next and previous, Home restart. They work whatever has focus except text
+/// entry; held toggles don't repeat (seeks and volume do).
+/// </summary>
+public static class Shortcuts
+{
+    /// <summary>Volume step for ↑/↓, in percent.</summary>
+    public const double VolumeStep = 5;
+
+    /// <param name="key">The key's name as Windows names it ("Space", "K", "Left", "Escape", "F11", …).</param>
+    /// <param name="focus">What has focus.</param>
+    /// <param name="repeat">The key is held down (auto-repeat).</param>
+    /// <param name="fullscreen">The window is fullscreen (Esc only means something then).</param>
+    /// <returns>The shortcut, or null when the key isn't one here and should go to the focused control.</returns>
+    public static Shortcut? Resolve(string key, ShortcutFocus focus, bool repeat, bool fullscreen)
+    {
+        if (focus == ShortcutFocus.Text) return null;
+        if (focus == ShortcutFocus.Button && key is "Space" or "Enter") return null;
+        if (focus == ShortcutFocus.OwnsArrows && key is "Left" or "Right" or "Up" or "Down" or "Home" or "Space" or "Enter") return null;
+
+        Shortcut Toggle(ShortcutAction a) => new(repeat ? ShortcutAction.None : a);
+        return key switch
+        {
+            "Space" or "K" => Toggle(ShortcutAction.TogglePlay),
+            "Left" => new(ShortcutAction.Seek, -5),
+            "Right" => new(ShortcutAction.Seek, 5),
+            "J" => new(ShortcutAction.Seek, -10),
+            "L" => new(ShortcutAction.Seek, 10),
+            "Up" => new(ShortcutAction.VolumeUp),
+            "Down" => new(ShortcutAction.VolumeDown),
+            "M" => Toggle(ShortcutAction.ToggleMute),
+            "F" or "F11" => Toggle(ShortcutAction.ToggleFullscreen),
+            "Escape" when fullscreen => Toggle(ShortcutAction.ExitFullscreen),
+            "N" => Toggle(ShortcutAction.Next),
+            "P" => Toggle(ShortcutAction.Previous),
+            "Home" => Toggle(ShortcutAction.Restart),
+            _ => null,
+        };
+    }
+}
+
+/// <summary>Player time labels.</summary>
+public static class TimeText
+{
+    /// <summary>Seconds as hh:mm:ss (whole seconds, rounded down); negative or unknown is 00:00:00.</summary>
+    public static string Format(double seconds)
+    {
+        if (!double.IsFinite(seconds) || seconds < 0) seconds = 0;
+        long s = (long)Math.Floor(seconds);
+        return $"{s / 3600:00}:{s / 60 % 60:00}:{s % 60:00}";
+    }
+}

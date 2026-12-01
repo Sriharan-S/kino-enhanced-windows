@@ -66,16 +66,28 @@ public sealed partial class MainWindow : Window
         _player.SetVolume(volume); // the slider fired before the player existed
 
         _player.PositionChanged += pos => _ui.TryEnqueue(() => OnPosition(pos));
-        _player.DurationChanged += d => _ui.TryEnqueue(() => { _duration = d; SeekSlider.Maximum = Math.Max(1, d); });
+        _player.DurationChanged += d => _ui.TryEnqueue(() =>
+        {
+            _duration = d;
+            SeekSlider.Maximum = Math.Max(1, d);
+            DrawChapters();
+        });
         _player.PausedChanged += p => _ui.TryEnqueue(() =>
         {
             _paused = p;
-            PlayPauseButton.Content = p || _loadedFileName is null ? "Play" : "Pause";
+            UpdatePlayPause();
         });
-        _player.FileLoaded += _ => _ui.TryEnqueue(OnPlayerFileLoaded);
+        _player.FileLoaded += _ => _ui.TryEnqueue(() =>
+        {
+            OnPlayerFileLoaded();
+            LoadChapters();
+            UpdateTitle();
+            UpdatePlayPause(); // libmpv reports "pause" only when it changes; a solo file starts already unpaused
+        });
         _player.Error += msg => _ui.TryEnqueue(() => OverlayText.Text = msg);
 
         SeekSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _seekDragging = true), true);
+        InitChrome();
 
         VideoArea.SizeChanged += (_, _) =>
         {
@@ -135,7 +147,6 @@ public sealed partial class MainWindow : Window
         _session = s;
         _fatalMessage = null;
         UpdateSessionText();
-        LeaveButton.Visibility = ViewersToggle.Visibility = Visibility.Visible;
         ShowLobby(false);
         OnPermissionsChanged();
 
@@ -156,7 +167,7 @@ public sealed partial class MainWindow : Window
         s.Reconnecting += () => _ui.TryEnqueue(() =>
         {
             if (_session != s) return;
-            SessionText.Text = "Reconnecting… (playback continues)";
+            SetStatus("Reconnecting… (playback continues)");
             OverlayTitle.Text = "Reconnecting…";
         });
         s.Reconnected += () => _ui.TryEnqueue(() => { if (_session == s) UpdateSessionText(); });
@@ -175,12 +186,12 @@ public sealed partial class MainWindow : Window
             await LeaveSessionAsync();
             if (why is not null)
             {
-                SessionText.Text = "Not in a screen";
+                SetStatus("Not in a screen");
                 ShowJoinMessage(char.ToUpperInvariant(why[0]) + why[1..] + ".");
             }
             else
             {
-                SessionText.Text = $"Disconnected ({reason})";
+                SetStatus($"Disconnected ({reason})");
             }
         });
 
@@ -196,14 +207,10 @@ public sealed partial class MainWindow : Window
         if (_loadedPath is { } path && !path.Contains("://"))
             _ = OfferFilesAsync([path], addToPlaylist: s.Playlist.Count == 0, openNow: true);
 
-        if (_opt.Panel is "viewers" or "roles" or "playlist" or "chat")
-        {
-            ViewersToggle.IsChecked = true;
-            OnViewersToggle(this, new RoutedEventArgs());
-        }
+        if (_opt.Panel is "viewers" or "roles") OpenSideTab(ViewersTab, toggle: false);
         if (_opt.Panel == "roles") OpenRolesPage(null);
-        if (_opt.Panel == "playlist") SideTabs.SelectedItem = PlaylistTab;
-        if (_opt.Panel == "chat") SideTabs.SelectedItem = ChatTab;
+        if (_opt.Panel == "playlist") OpenSideTab(PlaylistTab, toggle: false);
+        if (_opt.Panel == "chat") OpenSideTab(ChatTab, toggle: false);
         if (_opt.Panel == "screen") OnScreenClick(this, new RoutedEventArgs());
     }
 
@@ -216,6 +223,7 @@ public sealed partial class MainWindow : Window
         if (_session is not { } s) return;
         PlayPauseButton.IsEnabled = s.Can(Permissions.PlaybackToggle);
         SeekSlider.IsEnabled = s.Can(Permissions.PlaybackSeek);
+        UpdateSessionChrome();
         RenderViewers();
         UpdateChatPermissions();
         if (_page == Page.Roles) RefreshRolesPage();
@@ -229,9 +237,7 @@ public sealed partial class MainWindow : Window
         _sessionTheatre = null;
         await s.DisposeAsync();
         _player.SetSpeed(1.0);
-        SessionText.Text = "Not in a screen";
-        LeaveButton.Visibility = ViewersToggle.Visibility = Visibility.Collapsed;
-        ViewersToggle.IsChecked = false;
+        SetStatus("Not in a screen");
         SideColumn.Width = new GridLength(0);
         if (_page is Page.Roles or Page.Screen) ShowPage(Page.Video);
         _loadingItemId = null;
@@ -241,8 +247,11 @@ public sealed partial class MainWindow : Window
         DetachChat();
         NoticePopup.IsOpen = false;
         PlaylistList.ItemsSource = null;
-        PreviousButton.Visibility = NextButton.Visibility = Visibility.Collapsed;
+        PreviousButton.IsEnabled = NextButton.IsEnabled = false;
         PlayPauseButton.IsEnabled = SeekSlider.IsEnabled = true;
+        UpdateSessionChrome();
+        UpdatePlayPause();
+        UpdateChatBadge();
         OverlayTitle.Text = "Kino";
         OverlayText.Text = "Open a file or join a screen";
     }
@@ -256,19 +265,15 @@ public sealed partial class MainWindow : Window
     private void UpdateSessionText()
     {
         if (_session is null) return;
-        string role = _session.IsHost ? "Host"
-            : _session.Self?.ActingHost == true ? "Acting host"
-            : _session.Self?.CoHost is not null ? "Co-host"
-            : "Viewer";
-        int count = _session.Viewers.Count;
-        string theatre = _sessionTheatre is null ? "" : $" · {_sessionTheatre.Name}";
-        SessionText.Text = $"{_session.Screen?.Name}{theatre} · code {_session.Code} · {role} · {count} viewer{(count == 1 ? "" : "s")}";
+        SetStatus("");
+        UpdateSessionChrome();
     }
 
     private void OnItemChanged(Item? item)
     {
         if (_session is null) return;
         if (item is not null) OverlayTitle.Text = $"Now playing: {item.Name}";
+        UpdateTitle();
         RenderPlaylist();
         EnsureCurrentLoaded();
     }
@@ -298,6 +303,8 @@ public sealed partial class MainWindow : Window
             ? $"rtt {rtt} · drift {st.Drift:+0.000;-0.000} s · {st.Zone}"
             : $"drift {st.Drift:+0.000;-0.000} s · {st.Rate:0.0000}× · rtt {rtt}";
         OverlayText.Text = PlaylistOverlayHint(st.Zone) is { } hint ? $"{hint}\n{line}" : line;
+        UpdatePing();
+        UpdatePlayPause();
 
         double qpc = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
         double pos = _switch.Position ?? double.NaN; // libmpv or YouTube, whichever is active
@@ -330,25 +337,21 @@ public sealed partial class MainWindow : Window
             (int)Math.Round(origin.X * scale), (int)Math.Round(origin.Y * scale),
             (int)Math.Round(VideoArea.ActualWidth * scale), (int)Math.Round(VideoArea.ActualHeight * scale));
 
+        LayoutBars(origin);
+        var (top, bottom) = BarInsets(); // fullscreen bars, while shown
         OverlayPopup.HorizontalOffset = origin.X + 16;
-        OverlayPopup.VerticalOffset = origin.Y + 16;
+        OverlayPopup.VerticalOffset = origin.Y + 16 + top;
         NoticePopup.HorizontalOffset = origin.X + Math.Max(16, VideoArea.ActualWidth / 2 - 170);
-        NoticePopup.VerticalOffset = origin.Y + 24;
+        NoticePopup.VerticalOffset = origin.Y + 24 + top;
         ReactionPopup.HorizontalOffset = origin.X + 16;
-        ReactionPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - ReactionStack.Children.Count * 40);
+        ReactionPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottom - ReactionStack.Children.Count * 40);
     }
 
     private void OnPosition(double pos)
     {
         if (!_seekDragging) SeekSlider.Value = Math.Min(pos, SeekSlider.Maximum);
-        TimeText.Text = $"{Format(pos)} / {Format(_duration)}";
-    }
-
-    private static string Format(double s)
-    {
-        if (double.IsNaN(s) || s < 0) s = 0;
-        var t = TimeSpan.FromSeconds(s);
-        return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
+        ElapsedText.Text = TimeTextConverter.Format(pos);
+        TotalText.Text = TimeTextConverter.Format(_duration);
     }
 
     private async void OnOpenClick(object sender, RoutedEventArgs e)
@@ -379,6 +382,7 @@ public sealed partial class MainWindow : Window
         _loadedFileName = pathOrUrl.Contains("://") ? pathOrUrl : Path.GetFileName(pathOrUrl);
         _duration = 0;
         _player.Load(pathOrUrl);
+        UpdateTitle();
         ShowLobby(false);
         _player.SetPaused(false); // solo playback
     }

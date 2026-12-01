@@ -12,23 +12,87 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <Grid.Resources>
+            <SolidColorBrush x:Key="PlayerBarBrush" Color="#FF161616" />
+            <local:TimeTextConverter x:Key="TimeText" />
+            <!-- Icon buttons on the player bars. They don't take focus when clicked, so Space and the arrows stay
+                 shortcuts (a focused button would take Space; a focused slider, the arrows). -->
+            <Style x:Key="PlayerButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="9" />
+                <Setter Property="MinWidth" Value="38" />
+                <Setter Property="MinHeight" Value="38" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="AllowFocusOnInteraction" Value="False" />
+            </Style>
+        </Grid.Resources>
 
-        <!-- Top bar -->
-        <Grid x:Name="TopBar" Grid.Row="0" Padding="12,8" ColumnSpacing="8">
+        <!-- Player top bar: what's playing and where (left), screen settings and app actions (right).
+             Windowed it is a row above the video; in fullscreen it moves into TopBarPopup over the video and fades. -->
+        <Grid x:Name="TopBar" Grid.Row="0" Padding="16,6,12,6" ColumnSpacing="12" RequestedTheme="Dark"
+              Background="{StaticResource PlayerBarBrush}">
+            <Grid.Resources>
+                <!-- Icon buttons stay flat when disabled (the default draws a grey box). -->
+                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+            </Grid.Resources>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="160" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="LobbyButton" Grid.Column="0" Content="Lobby" Click="OnLobbyButtonClick" MinWidth="110" />
-            <TextBox x:Name="NameBox" Grid.Column="1" PlaceholderText="Your name" MaxLength="32" />
-            <TextBlock x:Name="SessionText" Grid.Column="2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                       Text="Not in a screen" Opacity="0.8" />
-            <ToggleButton x:Name="ViewersToggle" Grid.Column="3" Content="Viewers" Click="OnViewersToggle"
-                          Visibility="Collapsed" />
-            <Button x:Name="LeaveButton" Grid.Column="4" Content="Leave screen" Click="OnLeaveClick" Visibility="Collapsed" />
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+                <TextBlock x:Name="TitleText" Text="Kino" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock x:Name="SessionText" Text="Not in a screen" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel x:Name="SessionInfo" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                        <HyperlinkButton x:Name="ViewersCountButton" Padding="0" MinHeight="0" FontSize="12"
+                                         Click="OnViewersCountClick" ToolTipService.ToolTip="Show viewers" />
+                        <TextBlock Text="|" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <TextBlock x:Name="ScreenNameText" FontSize="12" MaxWidth="280" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="|" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" ToolTipService.ToolTip="Round trip to the theatre">
+                            <TextBlock x:Name="PingText" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Ellipse x:Name="PingDot" Width="8" Height="8" VerticalAlignment="Center" Fill="Gray" />
+                            <TextBlock x:Name="TheatreText" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button x:Name="ScreenSettingsButton" Style="{StaticResource PlayerButton}" Click="OnScreenClick"
+                        Visibility="Collapsed" AutomationProperties.Name="Screen settings"
+                        ToolTipService.ToolTip="Invite and screen settings">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon local:IconPath.Icon="Settings" />
+                        <TextBlock Text="Screen settings" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <StackPanel x:Name="AppButtons" Orientation="Horizontal" Spacing="4">
+                    <Button x:Name="OpenButton" Style="{StaticResource PlayerButton}" Click="OnOpenClick"
+                            AutomationProperties.Name="Open a file" ToolTipService.ToolTip="Open a file">
+                        <PathIcon local:IconPath.Icon="OpenFile" />
+                    </Button>
+                    <Button x:Name="LobbyButton" Style="{StaticResource PlayerButton}" Click="OnLobbyButtonClick">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon local:IconPath.Icon="Lobby" />
+                            <TextBlock x:Name="LobbyButtonText" Text="Lobby" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="LeaveButton" Style="{StaticResource PlayerButton}" Click="OnLeaveClick" Visibility="Collapsed"
+                            AutomationProperties.Name="Leave screen" ToolTipService.ToolTip="Leave the screen">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon local:IconPath.Icon="Leave" />
+                            <TextBlock Text="Leave" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
         </Grid>
 
         <!-- Stage: video, plus the viewers panel beside it (never over it: XAML can't draw over the video window). -->
@@ -39,10 +103,13 @@
             </Grid.ColumnDefinitions>
 
             <!-- The native video window is positioned exactly over this element. -->
-            <Border x:Name="VideoArea" Grid.Column="0" Background="Black" />
+            <Border x:Name="VideoArea" Grid.Column="0" Background="Black" Tapped="OnVideoAreaTapped"
+                    DoubleTapped="OnVideoAreaDoubleTapped" />
 
-            <!-- YouTube items play here (official IFrame player); the native video window is hidden meanwhile. -->
-            <WebView2 x:Name="YouTubeView" Grid.Column="0" Visibility="Collapsed" DefaultBackgroundColor="Black" />
+            <!-- YouTube items play here (official IFrame player, no controls of its own); the native video window is
+                 hidden meanwhile. It never takes the mouse or focus, so clicks reach VideoArea and keys stay shortcuts. -->
+            <WebView2 x:Name="YouTubeView" Grid.Column="0" Visibility="Collapsed" DefaultBackgroundColor="Black"
+                      IsHitTestVisible="False" IsTabStop="False" />
 
             <Grid x:Name="SidePanel" Grid.Column="1" Padding="12,4,12,8" RowSpacing="6"
                   Background="{ThemeResource LayerFillColorDefaultBrush}">
@@ -293,6 +360,7 @@
                             <Button Content="Download" Click="OnDownloadUpdateClick" />
                         </InfoBar.ActionButton>
                     </InfoBar>
+                    <TextBox x:Name="NameBox" Header="Your name" PlaceholderText="Shown to others in a screen" MaxLength="32" />
                     <StackPanel Spacing="8">
                         <TextBlock Text="Join a screen" Style="{ThemeResource SubtitleTextBlockStyle}" />
                         <TextBlock x:Name="JoinTargetText" Opacity="0.8" TextWrapping="Wrap" Visibility="Collapsed" />
@@ -477,122 +545,192 @@
             </Border>
         </Popup>
 
-        <Grid x:Name="TransportBar" Grid.Row="2" Padding="12,8" ColumnSpacing="10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <!-- Player bottom bar: the seek bar, then playback (left) and the panels and local settings (right).
+             Windowed it is a row below the video; in fullscreen it moves into BottomBarPopup over the video and fades. -->
+        <Grid x:Name="TransportBar" Grid.Row="2" Padding="12,0,12,4" RequestedTheme="Dark"
+              Background="{StaticResource PlayerBarBrush}">
+            <Grid.Resources>
+                <!-- Icon buttons stay flat when disabled (the default draws a grey box). -->
+                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+            </Grid.Resources>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-            <Button x:Name="OpenButton" Grid.Column="0" Content="Open…" Click="OnOpenClick" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                <Button x:Name="PreviousButton" Content="&#x23EE;" Click="OnPreviousClick" Visibility="Collapsed"
-                        ToolTipService.ToolTip="Previous item" />
-                <Button x:Name="PlayPauseButton" Content="Play" Click="OnPlayPauseClick" MinWidth="72" />
-                <Button x:Name="NextButton" Content="&#x23ED;" Click="OnNextClick" Visibility="Collapsed"
-                        ToolTipService.ToolTip="Next item" />
-            </StackPanel>
-            <Slider x:Name="SeekSlider" Grid.Column="2" VerticalAlignment="Center" Minimum="0" Maximum="1"
-                    StepFrequency="0.1" IsThumbToolTipEnabled="False"
-                    PointerCaptureLost="OnSeekCommitted" KeyUp="OnSeekKey" />
-            <TextBlock x:Name="TimeText" Grid.Column="3" VerticalAlignment="Center" Text="00:00 / 00:00"
-                       FontFamily="Consolas" />
-            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <ToggleButton x:Name="MuteToggle" Content="&#x1F50A;" Click="OnMuteToggle" Padding="8,4"
-                              ToolTipService.ToolTip="Mute (M)" />
-                <Slider x:Name="VolumeSlider" Width="100" Minimum="0" Maximum="200" Value="100" VerticalAlignment="Center"
-                        IsThumbToolTipEnabled="True" ValueChanged="OnVolumeChanged">
-                    <FlyoutBase.AttachedFlyout>
-                        <Flyout x:Name="BoostFlyout" ShouldConstrainToRootBounds="False">
-                            <StackPanel Spacing="10" MaxWidth="300">
-                                <TextBlock Text="Boost volume above 100%?" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock TextWrapping="Wrap"
-                                           Text="Going above 100% can distort the sound and, at high levels, damage your hearing or speakers. Turn your system volume down first." />
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button Content="Allow up to 200%" Click="OnBoostAccept" Style="{ThemeResource AccentButtonStyle}" />
-                                    <Button Content="Not now" Click="OnBoostDecline" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Flyout>
-                    </FlyoutBase.AttachedFlyout>
-                </Slider>
-            </StackPanel>
-            <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6">
-                <Button x:Name="PictureButton" Content="Picture &amp; sound" ToolTipService.ToolTip="Zoom, aspect, fit, audio track, sync offset">
-                    <Button.Flyout>
-                        <Flyout x:Name="PictureFlyout" ShouldConstrainToRootBounds="False" Opening="OnPictureFlyoutOpening">
-                            <StackPanel Spacing="8" Width="300">
-                                <TextBlock Text="Only on this PC" FontSize="12" Opacity="0.7" />
-                                <Slider x:Name="ZoomSlider" Header="Zoom" Minimum="50" Maximum="400" StepFrequency="5" Value="100"
-                                        ValueChanged="OnViewControlChanged" />
-                                <Grid x:Name="PanRow" ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Slider x:Name="PanXSlider" Header="Pan ↔" Minimum="-100" Maximum="100" Value="0"
-                                            ValueChanged="OnViewControlChanged" />
-                                    <Slider x:Name="PanYSlider" Grid.Column="1" Header="Pan ↕" Minimum="-100" Maximum="100" Value="0"
-                                            ValueChanged="OnViewControlChanged" />
-                                </Grid>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox x:Name="AspectBox" Header="Aspect" HorizontalAlignment="Stretch" SelectionChanged="OnViewControlChanged" />
-                                    <ComboBox x:Name="FitBox" Grid.Column="1" Header="Fit" HorizontalAlignment="Stretch" SelectionChanged="OnViewControlChanged" />
-                                </Grid>
-                                <ComboBox x:Name="AudioTrackBox" Header="Audio track" HorizontalAlignment="Stretch" SelectionChanged="OnAudioTrackChanged" />
-                                <NumberBox x:Name="SyncOffsetBox" Header="Personal sync offset (ms)" Minimum="-2000" Maximum="2000"
-                                           SmallChange="50" LargeChange="250" SpinButtonPlacementMode="Inline" Value="0"
-                                           ValueChanged="OnSyncOffsetChanged"
-                                           ToolTipService.ToolTip="Positive plays later, e.g. +200 for Bluetooth headphones" />
-                                <CheckBox x:Name="PerFileBox" Content="Remember for this file only" Click="OnPerFileToggle" />
-                                <Button Content="Reset to defaults" Click="OnResetViewClick" />
-                            </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-                <Button x:Name="SubtitlesButton" Content="Subtitles" ToolTipService.ToolTip="Subtitles: source, timing, look">
-                    <Button.Flyout>
-                        <Flyout x:Name="SubtitlesFlyout" ShouldConstrainToRootBounds="False" Opening="OnSubtitlesFlyoutOpening">
-                            <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto">
-                                <StackPanel Spacing="8" Width="320">
-                                    <RadioButtons x:Name="SubSourceChoice" Header="Show" SelectionChanged="OnSubSourceChanged" />
+            <Grid Grid.Row="0" ColumnSpacing="12" Padding="6,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="ElapsedText" Text="00:00:00" FontFamily="Consolas" FontSize="13" VerticalAlignment="Center"
+                           AutomationProperties.Name="Elapsed" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Grid Grid.Column="1">
+                    <Slider x:Name="SeekSlider" VerticalAlignment="Center" Minimum="0" Maximum="1" StepFrequency="0.1"
+                            IsThumbToolTipEnabled="True" ThumbToolTipValueConverter="{StaticResource TimeText}"
+                            AllowFocusOnInteraction="False" AutomationProperties.Name="Seek"
+                            PointerCaptureLost="OnSeekCommitted" KeyUp="OnSeekKey" />
+                    <!-- Chapter marks over the track; they don't take the mouse. -->
+                    <Canvas x:Name="ChapterTicks" IsHitTestVisible="False" Height="10" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock x:Name="TotalText" Grid.Column="2" Text="00:00:00" FontFamily="Consolas" FontSize="13"
+                           VerticalAlignment="Center" AutomationProperties.Name="Duration"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+
+            <Grid Grid.Row="1" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button x:Name="PlayPauseButton" Style="{StaticResource PlayerButton}" Click="OnPlayPauseClick"
+                            AutomationProperties.Name="Play" ToolTipService.ToolTip="Play (Space or K)">
+                        <PathIcon x:Name="PlayPauseIcon" local:IconPath.Icon="Play" />
+                    </Button>
+                    <Button x:Name="BackButton" Style="{StaticResource PlayerButton}" Click="OnBack10Click"
+                            AutomationProperties.Name="Back 10 seconds" ToolTipService.ToolTip="Back 10 s (J)">
+                        <PathIcon local:IconPath.Icon="Back10" />
+                    </Button>
+                    <Button x:Name="ForwardButton" Style="{StaticResource PlayerButton}" Click="OnForward10Click"
+                            AutomationProperties.Name="Forward 10 seconds" ToolTipService.ToolTip="Forward 10 s (L)">
+                        <PathIcon local:IconPath.Icon="Forward10" />
+                    </Button>
+                    <Button x:Name="PreviousButton" Style="{StaticResource PlayerButton}" Click="OnPreviousClick" IsEnabled="False"
+                            AutomationProperties.Name="Previous item" ToolTipService.ToolTip="Previous item (P)">
+                        <PathIcon local:IconPath.Icon="Previous" />
+                    </Button>
+                    <Button x:Name="NextButton" Style="{StaticResource PlayerButton}" Click="OnNextClick" IsEnabled="False"
+                            AutomationProperties.Name="Next item" ToolTipService.ToolTip="Next item (N)">
+                        <PathIcon local:IconPath.Icon="Next" />
+                    </Button>
+                    <Button x:Name="MuteToggle" Style="{StaticResource PlayerButton}" Click="OnMuteToggle" Margin="8,0,0,0"
+                            AutomationProperties.Name="Mute" ToolTipService.ToolTip="Mute (M)">
+                        <PathIcon x:Name="VolumeIcon" local:IconPath.Icon="VolumeHigh" />
+                    </Button>
+                    <Slider x:Name="VolumeSlider" Width="100" Minimum="0" Maximum="200" Value="100" VerticalAlignment="Center"
+                            IsThumbToolTipEnabled="True" AllowFocusOnInteraction="False" AutomationProperties.Name="Volume"
+                            ValueChanged="OnVolumeChanged">
+                        <FlyoutBase.AttachedFlyout>
+                            <Flyout x:Name="BoostFlyout" ShouldConstrainToRootBounds="False">
+                                <StackPanel Spacing="10" MaxWidth="300">
+                                    <TextBlock Text="Boost volume above 100%?" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock TextWrapping="Wrap"
+                                               Text="Going above 100% can distort the sound and, at high levels, damage your hearing or speakers. Turn your system volume down first." />
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button Content="Load a file…" Click="OnLoadSubtitleClick" />
-                                        <CheckBox x:Name="ShareSubBox" Content="Also share with viewers" />
+                                        <Button Content="Allow up to 200%" Click="OnBoostAccept" Style="{ThemeResource AccentButtonStyle}" />
+                                        <Button Content="Not now" Click="OnBoostDecline" />
                                     </StackPanel>
-                                    <TextBlock x:Name="SubStatus" FontSize="12" Opacity="0.8" TextWrapping="Wrap" Visibility="Collapsed" />
-                                    <TextBlock Text="Only on this PC" FontSize="12" Opacity="0.7" Margin="0,8,0,0" />
-                                    <NumberBox x:Name="SubOffsetBox" Header="Timing offset (ms, + = later)" Minimum="-10000" Maximum="10000"
-                                               SmallChange="100" LargeChange="500" SpinButtonPlacementMode="Inline"
-                                               ValueChanged="OnSubOffsetChanged" />
+                                </StackPanel>
+                            </Flyout>
+                        </FlyoutBase.AttachedFlyout>
+                    </Slider>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                    <Button x:Name="AudioButton" Style="{StaticResource PlayerButton}" AutomationProperties.Name="Audio track"
+                            ToolTipService.ToolTip="Audio track">
+                        <PathIcon local:IconPath.Icon="AudioTrack" />
+                        <Button.Flyout>
+                            <MenuFlyout x:Name="AudioMenu" Placement="TopEdgeAlignedRight" Opening="OnAudioMenuOpening" />
+                        </Button.Flyout>
+                    </Button>
+                    <Button x:Name="SubtitlesButton" Style="{StaticResource PlayerButton}" AutomationProperties.Name="Subtitles"
+                            ToolTipService.ToolTip="Subtitles: source, timing, look">
+                        <PathIcon local:IconPath.Icon="Subtitles" />
+                        <Button.Flyout>
+                            <Flyout x:Name="SubtitlesFlyout" ShouldConstrainToRootBounds="False" Opening="OnSubtitlesFlyoutOpening">
+                                <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Spacing="8" Width="320">
+                                        <RadioButtons x:Name="SubSourceChoice" Header="Show" SelectionChanged="OnSubSourceChanged" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Content="Load a file…" Click="OnLoadSubtitleClick" />
+                                            <CheckBox x:Name="ShareSubBox" Content="Also share with viewers" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="SubStatus" FontSize="12" Opacity="0.8" TextWrapping="Wrap" Visibility="Collapsed" />
+                                        <TextBlock Text="Only on this PC" FontSize="12" Opacity="0.7" Margin="0,8,0,0" />
+                                        <NumberBox x:Name="SubOffsetBox" Header="Timing offset (ms, + = later)" Minimum="-10000" Maximum="10000"
+                                                   SmallChange="100" LargeChange="500" SpinButtonPlacementMode="Inline"
+                                                   ValueChanged="OnSubOffsetChanged" />
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox x:Name="SubFontBox" Header="Font" HorizontalAlignment="Stretch" SelectionChanged="OnSubStyleChanged" />
+                                            <ComboBox x:Name="SubColourBox" Grid.Column="1" Header="Colour" HorizontalAlignment="Stretch" SelectionChanged="OnSubStyleChanged" />
+                                        </Grid>
+                                        <Slider x:Name="SubSizeSlider" Header="Size" Minimum="20" Maximum="90" ValueChanged="OnSubStyleChanged" />
+                                        <Slider x:Name="SubOutlineSlider" Header="Outline" Minimum="0" Maximum="8" StepFrequency="0.5" ValueChanged="OnSubStyleChanged" />
+                                        <ToggleSwitch x:Name="SubBackgroundSwitch" Header="Background box" Toggled="OnSubStyleChanged" />
+                                        <Slider x:Name="SubBoxOpacitySlider" Header="Box opacity" Minimum="0" Maximum="100" ValueChanged="OnSubStyleChanged" />
+                                        <Slider x:Name="SubPositionSlider" Header="Position (100 = bottom)" Minimum="0" Maximum="100" ValueChanged="OnSubStyleChanged" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button x:Name="ChatButton" Style="{StaticResource PlayerButton}" Click="OnChatButtonClick"
+                            AutomationProperties.Name="Chat" ToolTipService.ToolTip="Chat">
+                        <Grid>
+                            <PathIcon local:IconPath.Icon="Chat" />
+                            <InfoBadge x:Name="ChatBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-9,0"
+                                       Visibility="Collapsed" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="PlaylistButton" Style="{StaticResource PlayerButton}" Click="OnPlaylistButtonClick"
+                            AutomationProperties.Name="Playlist" ToolTipService.ToolTip="Playlist">
+                        <PathIcon local:IconPath.Icon="Playlist" />
+                    </Button>
+                    <Button x:Name="PictureButton" Style="{StaticResource PlayerButton}" AutomationProperties.Name="Picture and sound"
+                            ToolTipService.ToolTip="Picture and sound: zoom, aspect, fit, sync offset">
+                        <PathIcon local:IconPath.Icon="PictureAndSound" />
+                        <Button.Flyout>
+                            <Flyout x:Name="PictureFlyout" ShouldConstrainToRootBounds="False" Opening="OnPictureFlyoutOpening">
+                                <StackPanel Spacing="8" Width="300">
+                                    <TextBlock Text="Only on this PC" FontSize="12" Opacity="0.7" />
+                                    <Slider x:Name="ZoomSlider" Header="Zoom" Minimum="50" Maximum="400" StepFrequency="5" Value="100"
+                                            ValueChanged="OnViewControlChanged" />
+                                    <Grid x:Name="PanRow" ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="PanXSlider" Header="Pan ↔" Minimum="-100" Maximum="100" Value="0"
+                                                ValueChanged="OnViewControlChanged" />
+                                        <Slider x:Name="PanYSlider" Grid.Column="1" Header="Pan ↕" Minimum="-100" Maximum="100" Value="0"
+                                                ValueChanged="OnViewControlChanged" />
+                                    </Grid>
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <ComboBox x:Name="SubFontBox" Header="Font" HorizontalAlignment="Stretch" SelectionChanged="OnSubStyleChanged" />
-                                        <ComboBox x:Name="SubColourBox" Grid.Column="1" Header="Colour" HorizontalAlignment="Stretch" SelectionChanged="OnSubStyleChanged" />
+                                        <ComboBox x:Name="AspectBox" Header="Aspect" HorizontalAlignment="Stretch" SelectionChanged="OnViewControlChanged" />
+                                        <ComboBox x:Name="FitBox" Grid.Column="1" Header="Fit" HorizontalAlignment="Stretch" SelectionChanged="OnViewControlChanged" />
                                     </Grid>
-                                    <Slider x:Name="SubSizeSlider" Header="Size" Minimum="20" Maximum="90" ValueChanged="OnSubStyleChanged" />
-                                    <Slider x:Name="SubOutlineSlider" Header="Outline" Minimum="0" Maximum="8" StepFrequency="0.5" ValueChanged="OnSubStyleChanged" />
-                                    <ToggleSwitch x:Name="SubBackgroundSwitch" Header="Background box" Toggled="OnSubStyleChanged" />
-                                    <Slider x:Name="SubBoxOpacitySlider" Header="Box opacity" Minimum="0" Maximum="100" ValueChanged="OnSubStyleChanged" />
-                                    <Slider x:Name="SubPositionSlider" Header="Position (100 = bottom)" Minimum="0" Maximum="100" ValueChanged="OnSubStyleChanged" />
+                                    <NumberBox x:Name="SyncOffsetBox" Header="Personal sync offset (ms)" Minimum="-2000" Maximum="2000"
+                                               SmallChange="50" LargeChange="250" SpinButtonPlacementMode="Inline" Value="0"
+                                               ValueChanged="OnSyncOffsetChanged"
+                                               ToolTipService.ToolTip="Positive plays later, e.g. +200 for Bluetooth headphones" />
+                                    <CheckBox x:Name="OverlayToggle" Content="Show sync details over the video" IsChecked="True" Click="OnOverlayToggle" />
+                                    <CheckBox x:Name="PerFileBox" Content="Remember for this file only" Click="OnPerFileToggle" />
+                                    <Button Content="Reset to defaults" Click="OnResetViewClick" />
                                 </StackPanel>
-                            </ScrollViewer>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-                <Button x:Name="FullscreenButton" Content="&#x26F6;" Click="OnFullscreenClick" ToolTipService.ToolTip="Fullscreen (F)" />
-                <ToggleButton x:Name="OverlayToggle" Content="Overlay" IsChecked="True" Click="OnOverlayToggle" />
-            </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button x:Name="FullscreenButton" Style="{StaticResource PlayerButton}" Click="OnFullscreenClick"
+                            AutomationProperties.Name="Fullscreen" ToolTipService.ToolTip="Fullscreen (F)">
+                        <PathIcon x:Name="FullscreenIcon" local:IconPath.Icon="FullScreen" />
+                    </Button>
+                </StackPanel>
+            </Grid>
         </Grid>
+
+        <!-- Fullscreen: the bars move in here, over the video (windowed popups draw above the video window). -->
+        <Popup x:Name="TopBarPopup" ShouldConstrainToRootBounds="False" />
+        <Popup x:Name="BottomBarPopup" ShouldConstrainToRootBounds="False" />
     </Grid>
 </Window>

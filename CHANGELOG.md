@@ -5,6 +5,17 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **New player layout:** what's playing, the viewer count, screen, ping and theatre on top, with Screen settings on the
+  right for those who may change it; below the video, the seek bar (hh:mm:ss, chapter marks) and icon buttons:
+  play/pause, 10 s back and forward, previous, next and volume on the left; audio track, subtitles, chat (with the unread
+  count), playlist, picture and sound and fullscreen on the right. Your name is now entered in the lobby.
+- **Fullscreen:** the controls lie over the video and fade after 3 seconds without input while playing, taking the
+  pointer with them; the mouse or any key brings them back. In a window they always show.
+- **Fixed:** in a window that isn't maximised, the pointer over the video showed a resize cursor.
+- **Fixed:** keyboard shortcuts didn't work while a slider, a button or the YouTube video had focus, or after typing your
+  name or a code; holding Space flipped between play and pause. Shortcuts now work whatever has focus, except while
+  typing. A click on the video plays or pauses; a double-click toggles fullscreen.
+
 - **Web viewers:** Kino recognises invite links from [Kino for the web](https://kino-web.srie.workers.dev)
   (`https://…/#<theatre>/<code>`) when it is started with one. Web and Windows viewers can share a screen.
 

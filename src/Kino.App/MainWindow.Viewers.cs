@@ -9,12 +9,6 @@ public sealed partial class MainWindow
 {
     private const double SidePanelWidth = 290;
 
-    private void OnViewersToggle(object sender, RoutedEventArgs e)
-    {
-        SideColumn.Width = new GridLength(ViewersToggle.IsChecked == true ? SidePanelWidth : 0);
-        RenderViewers();
-    }
-
     private void RenderViewers()
     {
         if (_session is not { } s)

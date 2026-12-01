@@ -30,12 +30,12 @@ The app opens on the **lobby**:
 - **Screens:** every listed screen from every theatre in one list, with its theatre badge, viewers and ping. You can search, filter by public/private or theatre, and sort by viewers, ping or name. The list refreshes every 15 s and when you click Refresh. A theatre that is down shows as *unavailable* and doesn't hold up the others.
 - **Join:** click a screen, or enter a code. Codes are looked up on every theatre in parallel, so you never have to say which theatre a screen is on. Private screens ask for their password in place.
 - **Create a screen:** a name is required. The theatre defaults to **Fastest** (the reachable, compatible theatre with the lowest ping). Private screens need a password and can be hidden from the lobby. Max viewers is 2–25.
-- **Lobby / Back to video** switches between the lobby and the player. Playback keeps running while the lobby is open.
+- **Your name** (above Join) is what others see. **Lobby / Back to video** on the top bar switches between the lobby and the player. Playback keeps running while the lobby is open.
 - `--theatre http://127.0.0.1:8787` uses only a local `wrangler dev` theatre instead of the directory.
 
 ## Roles, co-hosts and moderation
 
-Once in a screen, **Viewers** opens a panel beside the video. It lists everyone, with Host / Acting host / Co-host #n, their roles,
+Once in a screen, the **viewer count** on the top bar opens a panel beside the video. It lists everyone, with Host / Acting host / Co-host #n, their roles,
 device and ping. Click a viewer for what you're allowed to do:
 
 - **Host only:** make or remove co-hosts and set their priority, make someone else the host, close the screen.
@@ -60,24 +60,34 @@ The **Playlist** tab in the side panel holds the screen's items: local files and
   **Match my files…** offers a whole folder, and an item's menu has **Choose my file…** to pick one by hand.
   Each item shows ✓ (match), ✓ *different name*, ⚠ *length differs* or *Pick your file*. A mismatch only warns; it never blocks.
 - When an item ends, the theatre moves everyone to the next one (or stops, if *When an item ends* is set to *Stop* in
-  Invite & settings). If your copy is shorter, you wait at its end. ⏮ / ⏭ skip with `playback.skip`.
+  Screen settings). If your copy is shorter, you wait at its end. Previous and next skip with `playback.skip`.
 
 ## Player
 
-- **Picture & sound** (transport bar): zoom 50–400% with pan, aspect override, fit (fit, fit width, fit height, stretch,
-  fill), audio track, and a **personal sync offset** (±2000 ms, e.g. +200 for Bluetooth headphones). These settings stay
-  on your PC: global defaults, or **Remember for this file only**.
-- **Volume** goes up to 200% after a one-time warning. 🔊 mutes.
-- **Fullscreen:** ⛶, F or F11; Esc exits.
-- **Shortcuts:** Space/K play-pause · ←/→ 5 s · J/L 10 s · ↑/↓ volume · M mute · N/P next/previous · Home restart.
-  In a screen, seeking and play/pause still need the matching permission.
+- **Layout:** the top bar shows what's playing and, in a screen, `3 viewers | Movie night | 42 ms ● Aurora` (click the
+  viewer count for the viewers panel), with **Screen settings** on the right if you may change any. Below the video:
+  elapsed time, the seek bar (with chapter marks) and the total time; then play/pause, 10 s back, 10 s forward,
+  previous, next and volume on the left, and audio track, subtitles, chat, playlist, picture and sound and fullscreen on
+  the right.
+- **Picture & sound** (bottom bar): zoom 50–400% with pan, aspect override, fit (fit, fit width, fit height, stretch,
+  fill), a **personal sync offset** (±2000 ms, e.g. +200 for Bluetooth headphones), and whether the sync details show
+  over the video. These settings stay on your PC: global defaults, or **Remember for this file only**.
+- **Audio track:** the headphones button lists the file's tracks.
+- **Volume** goes up to 200% after a one-time warning. The speaker button mutes.
+- **Fullscreen:** the fullscreen button, F, F11 or a double-click on the video; Esc exits. The controls lie over the
+  video and fade after 3 seconds without input while playing, and the pointer hides with them; move the mouse or press
+  any key to bring them back. In a window they always show.
+- **Mouse:** a click on the video plays or pauses.
+- **Shortcuts:** Space/K play-pause · ←/→ 5 s · J/L 10 s · ↑/↓ volume · M mute · F fullscreen · Esc leave fullscreen ·
+  N/P next/previous · Home restart. They work whatever has focus, except while you type. In a screen, seeking and
+  play/pause still need the matching permission.
 - **Resume:** each file's position is saved locally every few seconds. Opening it again outside a screen resumes it.
 - If a file can't be played, Kino says why, and names the codec if a decoder is missing.
 - Crashes are written to `%LOCALAPPDATA%\Kino\crash.log`.
 
 ## Subtitles
 
-**Subtitles** (transport bar) lets you choose, for each video: **off**, a track **in the file**, any file someone
+**Subtitles** (bottom bar) lets you choose, for each video: **off**, a track **in the file**, any file someone
 **shared** with the screen, or **your own** file (`.srt`, `.vtt`, `.ass`, `.ssa`). A same-named subtitle file next to the
 video is picked up automatically.
 
@@ -109,14 +119,14 @@ show joins, leaves, role and host changes, and what's now playing. People who jo
 
 ## Invites, settings and reconnecting
 
-- **Invite & settings…** (in the viewers panel) shows the screen code and its invite link, for example
+- **Screen settings** (top bar, if you may change any) or **Invite & settings…** (viewers panel, for everyone) shows the screen code and its invite link, for example
   `https://kino-directory.srie.workers.dev/join#aurora/7K3QXM`. The web page opens the app through `kino://join/aurora/7K3QXM`.
   With `screen.invite` you can make a **new code**; the old code and links stop working. With `screen.settings` you can change
   the name, visibility, password, hide-from-lobby, max viewers and whether devices are shown.
 - The app registers the `kino://` link scheme for the current user on startup (`HKCU\Software\Classes\kino`, no admin rights
   needed). Kino runs **one window per profile**. Opening a link while it's running hands the link to that window.
 - If the connection drops, playback carries on from the last sync point and the app reconnects by itself for up to 60 s.
-  Others see you as *reconnecting…* and your seat is kept. **Leave screen** frees the seat at once.
+  Others see you as *reconnecting…* and your seat is kept. **Leave** (top bar) frees the seat at once.
 
 Opt-in live test against a real theatre: `$env:KINO_LIVE_THEATRE="https://kino-aurora.srie.workers.dev"; dotnet test tests\Kino.Core.Tests`.
 
@@ -210,13 +220,14 @@ tools/Build-Release.ps1   Installers + portable zips for x64/x86/ARM64
 installer/Kino.iss        Inno Setup script
 tools/Kino.TestMedia/     Generates seekable test videos
 tools/analyze-sync.mjs    Compares host/viewer sync logs
+tools/make-icons.mjs      Regenerates the player icons (Fluent System Icons) as XAML path markup
 ```
 
 ## How video embedding works
 
-1. A native child window (`VideoHost`) is placed exactly over a XAML placeholder and kept aligned on resize and DPI changes.
+1. A native child window (`VideoHost`, its own window class) is placed exactly over a XAML placeholder and kept aligned on resize and DPI changes. It owns the mouse over the video: the arrow cursor (hidden in fullscreen when the controls fade), clicks and double-clicks.
 2. libmpv renders into it through the `wid` option (`vo=gpu-next`, hardware decoding `auto-safe`).
-3. XAML can't draw on top of a native child window (the "airspace" limitation). Overlays therefore use **windowed popups** (`Popup.ShouldConstrainToRootBounds = false`). These are separate windows owned by the main window, so they always stay above the video.
+3. XAML can't draw on top of a native child window (the "airspace" limitation). Overlays therefore use **windowed popups** (`Popup.ShouldConstrainToRootBounds = false`), and in fullscreen the top and bottom bars move into two of them. These are separate windows owned by the main window, so they always stay above the video.
 
 ## Sync results (two windows on one PC)
 
@@ -261,5 +272,6 @@ per-screen token, never the token itself. Screens and their data are deleted whe
 
 Kino is free software: you can redistribute it and/or modify it under the terms of the
 [GNU General Public License](LICENSE), version 3 or (at your option) any later version. It comes with no warranty.
-Bundled third-party components keep their own licences: libmpv (GPL v2 or later) and Microsoft's .NET and Windows
-App SDK (MIT).
+Bundled third-party components keep their own licences: libmpv (GPL v2 or later), Microsoft's .NET and Windows
+App SDK (MIT), and the [Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) used on the player
+bars (MIT; generated into `src/Kino.App/Icons.g.cs` by `tools/make-icons.mjs`).

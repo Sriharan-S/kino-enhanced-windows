@@ -1,17 +1,13 @@
 using Kino.Core.Media;
-using Microsoft.UI.Input;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Input;
-using Windows.System;
 
 namespace Kino;
 
 /// <summary>
 /// Local player features (spec §15.4, §16): picture and sound settings, audio tracks, personal sync offset, volume boost,
-/// mute, fullscreen, keyboard shortcuts and resume positions. None of this is ever sent to a theatre.
+/// mute and resume positions (fullscreen and keyboard shortcuts: MainWindow.Chrome.cs). None of this is ever sent to a theatre.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -31,8 +27,6 @@ public sealed partial class MainWindow
         foreach (var a in ViewSettings.Aspects) AspectBox.Items.Add(a == "original" ? "Original" : a);
         foreach (var (label, _) in FitModes) FitBox.Items.Add(label);
         InitSubtitles();
-
-        Root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnShortcutKey), handledEventsToo: false);
 
         _resumeTimer = _ui.CreateTimer();
         _resumeTimer.Interval = TimeSpan.FromSeconds(5);
@@ -92,12 +86,6 @@ public sealed partial class MainWindow
         PerFileBox.IsEnabled = _viewKey is not null;
         PerFileBox.IsChecked = _prefs.HasOverride(_viewKey);
 
-        AudioTrackBox.Items.Clear();
-        var tracks = _player.Tracks("audio");
-        foreach (var t in tracks) AudioTrackBox.Items.Add(new ComboBoxItem { Content = t.Label, Tag = t.Id });
-        AudioTrackBox.SelectedIndex = tracks.ToList().FindIndex(t => t.Selected);
-        AudioTrackBox.IsEnabled = tracks.Count > 1;
-        AudioTrackBox.PlaceholderText = tracks.Count == 0 ? "No audio" : "";
         _syncingViewControls = false;
     }
 
@@ -140,12 +128,6 @@ public sealed partial class MainWindow
         OnPictureFlyoutOpening(this, EventArgs.Empty);
     }
 
-    private void OnAudioTrackChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_syncingViewControls || _player is null || AudioTrackBox.SelectedItem is not ComboBoxItem { Tag: int id }) return;
-        _player.SelectAudio(id);
-    }
-
     // ---- Volume, boost and mute --------------------------------------------------------------------
 
     private bool _restoringVolume;
@@ -163,6 +145,7 @@ public sealed partial class MainWindow
             return;
         }
         _player.SetVolume(e.NewValue);
+        UpdateVolumeIcon();
         _yt?.SetVolume(Math.Min(100, e.NewValue)); // YouTube has no boost
         _prefs.Volume = e.NewValue;
     }
@@ -177,74 +160,20 @@ public sealed partial class MainWindow
 
     private void OnBoostDecline(object sender, RoutedEventArgs e) => BoostFlyout.Hide();
 
-    private void OnMuteToggle(object sender, RoutedEventArgs e) => SetMuted(MuteToggle.IsChecked == true);
+    private void OnMuteToggle(object sender, RoutedEventArgs e) => SetMuted(!_muted);
 
     private void SetMuted(bool muted)
     {
-        MuteToggle.IsChecked = muted;
-        MuteToggle.Content = muted ? "\U0001F507" : "\U0001F50A";
+        _muted = muted;
+        UpdateVolumeIcon();
         _player.SetMuted(muted);
         _yt?.SetMuted(muted);
     }
 
-    // ---- Fullscreen ----------------------------------------------------------------------------------
-
-    private void OnFullscreenClick(object sender, RoutedEventArgs e) => SetFullscreen(!_fullscreen);
-
-    private void SetFullscreen(bool on)
-    {
-        if (on == _fullscreen) return;
-        _fullscreen = on;
-        AppWindow.SetPresenter(on ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
-        TopBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
-        if (on)
-        {
-            _sideWidthBeforeFullscreen = SideColumn.Width;
-            SideColumn.Width = new GridLength(0);
-            if (_page != Page.Video) ShowPage(Page.Video);
-        }
-        else
-        {
-            SideColumn.Width = _sideWidthBeforeFullscreen;
-        }
-        FullscreenButton.Content = on ? "✕" : "⛶";
-        LayoutOverlays();
-    }
-
-    // ---- Keyboard shortcuts --------------------------------------------------------------------------
-
-    /// <summary>Space/K play-pause, ←/→ ±5 s, J/L ±10 s, ↑/↓ volume, M mute, F/F11 fullscreen, Esc exit, N/P next/previous, Home restart.</summary>
-    private void OnShortcutKey(object sender, KeyRoutedEventArgs e)
-    {
-        // Never steal keys from text entry.
-        if (FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or PasswordBox or NumberBox or AutoSuggestBox or ComboBox) return;
-        bool ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-        if (ctrl) return;
-
-        switch (e.Key)
-        {
-            case VirtualKey.Space or VirtualKey.K: OnPlayPauseClick(this, new RoutedEventArgs()); break;
-            case VirtualKey.Left: SeekBy(-5); break;
-            case VirtualKey.Right: SeekBy(5); break;
-            case VirtualKey.J: SeekBy(-10); break;
-            case VirtualKey.L: SeekBy(10); break;
-            case VirtualKey.Up: VolumeSlider.Value = Math.Min(VolumeSlider.Value + 5, _prefs.BoostAccepted ? 200 : 100); break;
-            case VirtualKey.Down: VolumeSlider.Value = Math.Max(VolumeSlider.Value - 5, 0); break;
-            case VirtualKey.M: SetMuted(MuteToggle.IsChecked != true); break;
-            case VirtualKey.F or VirtualKey.F11: SetFullscreen(!_fullscreen); break;
-            case VirtualKey.Escape when _fullscreen: SetFullscreen(false); break;
-            case VirtualKey.N when NextButton.Visibility == Visibility.Visible && NextButton.IsEnabled: OnNextClick(this, new RoutedEventArgs()); break;
-            case VirtualKey.P when PreviousButton.Visibility == Visibility.Visible && PreviousButton.IsEnabled: OnPreviousClick(this, new RoutedEventArgs()); break;
-            case VirtualKey.Home: SeekTo(0); break;
-            default: return;
-        }
-        e.Handled = true;
-    }
-
+    /// <summary>Relative seek from the active player's position (libmpv, or YouTube during YouTube items).</summary>
     private void SeekBy(double seconds)
     {
-        double pos = _player.GetPosition();
-        if (double.IsFinite(pos)) SeekTo(Math.Max(0, pos + seconds));
+        if (_switch.Position is double pos) SeekTo(Math.Max(0, pos + seconds));
     }
 
     /// <summary>Solo: seek here. In a screen: seek for everyone, if allowed.</summary>
