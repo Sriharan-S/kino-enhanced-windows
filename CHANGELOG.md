@@ -16,7 +16,6 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 - **Fixed:** keyboard shortcuts didn't work while a slider, a button or the YouTube video had focus, or after typing your
   name or a code; holding Space flipped between play and pause. Shortcuts now work whatever has focus, except while
   typing. A click on the video plays or pauses; a double-click toggles fullscreen.
-
 - **Web viewers:** Kino recognises invite links from [Kino for the web](https://kino-web.srie.workers.dev)
   (`https://…/#<theatre>/<code>`) when it is started with one. Web and Windows viewers can share a screen.
 
