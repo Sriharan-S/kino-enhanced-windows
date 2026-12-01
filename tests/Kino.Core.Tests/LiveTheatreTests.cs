@@ -54,7 +54,7 @@ public class LiveTheatreTests
         var (host, created) = await ScreenSession.CreateAsync(api, hostId, new SimPlayer(), new CreateScreenRequest("Handover test", "public"), "Host");
         var resolved = (await api.ResolveAsync(created.Code))!;
         await using var co = await ScreenSession.JoinResolvedAsync(api, coId, new SimPlayer(), resolved, "Co");
-        Assert.False(co.Engine.IsHost);
+        Assert.False(co.IsTimelineAuthority);
 
         await WaitFor(co, () => co.Viewers.Count == 2);
         await host.SetCoHostAsync(co.Self!.Id, true);
@@ -64,13 +64,12 @@ public class LiveTheatreTests
 
         await host.DisposeAsync(); // host leaves
         await WaitFor(co, () => co.Self?.ActingHost == true);
-        Assert.True(co.IsTimelineAuthority);
-        Assert.True(co.Engine.IsHost); // now re-anchors instead of being corrected
+        Assert.True(co.IsTimelineAuthority); // the acting host runs the controls now
 
         await using var back = await ScreenSession.JoinResolvedAsync(api, hostId, new SimPlayer(), resolved, "Host");
         Assert.True(back.IsHost);
         await WaitFor(co, () => co.Self?.ActingHost == false);
-        Assert.False(co.Engine.IsHost);
+        Assert.False(co.IsTimelineAuthority);
         await back.CloseScreenAsync();
     }
 

@@ -15,6 +15,24 @@ public class StatusReporterTests
     }
 
     [Fact]
+    public void A_small_drift_eased_back_is_still_in_sync_but_a_big_one_or_a_seek_is_catching_up()
+    {
+        var r = new StatusReporter();
+        double t = 0;
+        List<string> Feed(SyncZone zone, double drift, double seconds)
+        {
+            var sent = new List<string>();
+            for (double end = t + seconds * 1000; t < end; t += 250)
+                if (r.Update(zone, false, t, drift) is { } st) sent.Add(st);
+            return sent;
+        }
+        Assert.Empty(Feed(SyncZone.Correcting, 0.14, 5));
+        Assert.Equal(["catching"], Feed(SyncZone.Correcting, 0.8, 3));
+        Assert.Equal(["sync"], Feed(SyncZone.InSync, 0, 3));
+        Assert.Equal(["catching"], Feed(SyncZone.Seeking, 0.1, 3));
+    }
+
+    [Fact]
     public void Short_buffering_is_not_reported_but_two_seconds_is()
     {
         var r = new StatusReporter();

@@ -9,6 +9,9 @@ public sealed class StatusReporter
 {
     public const double BufferingDelayMs = 2000, DebounceMs = 1000;
 
+    /// <summary>A drift smaller than this is eased back quietly and still counts as in sync (seconds).</summary>
+    public const double CatchingDrift = 0.5;
+
     private string _sent = "sync";
     private string? _candidate;
     private double _candidateSince;
@@ -17,7 +20,7 @@ public sealed class StatusReporter
     public string Current => _sent;
 
     /// <summary>Returns the status to send now, or null if nothing changed.</summary>
-    public string? Update(SyncZone zone, bool mismatch, double nowMs)
+    public string? Update(SyncZone zone, bool mismatch, double nowMs, double drift = double.PositiveInfinity)
     {
         bool buffering = zone == SyncZone.Buffering;
         if (!buffering) _bufferingSince = double.NaN;
@@ -28,7 +31,7 @@ public sealed class StatusReporter
             : zone == SyncZone.Waiting ? "waiting"
             : zone == SyncZone.NoFile ? "nofile"
             : mismatch ? "mismatch"
-            : zone is SyncZone.Correcting or SyncZone.Seeking ? "catching"
+            : zone == SyncZone.Seeking || (zone == SyncZone.Correcting && Math.Abs(drift) >= CatchingDrift) ? "catching"
             : zone is SyncZone.Settling or SyncZone.Starting or SyncZone.Buffering or SyncZone.Idle ? _sent // transient: keep
             : "sync";
 

@@ -119,19 +119,15 @@ public class PlaylistEngineTests
     }
 
     [Fact]
-    public void Host_at_its_end_does_not_reanchor_the_screen_backwards()
+    public void A_shorter_copy_waits_at_its_end()
     {
         var h = new SimHarness();
-        h.Engine.IsHost = true;
-        var reanchors = new List<double>();
-        h.Engine.ReanchorRequested += (pos, _) => reanchors.Add(pos);
         h.Player.Length = 100;
         h.Player.Pos = 98; h.Player.Paused = false;
         h.Engine.ApplyAnchor(Playing("i1", 98, h.TheatreMs, 1));
 
-        h.Run(6); // the theatre would advance at 100 s; until then the host just waits
+        h.Run(6); // the theatre would advance at 100 s; until then this player just waits
 
-        Assert.Empty(reanchors);
         Assert.Equal(SyncZone.Waiting, h.Engine.Status.Zone);
     }
 }

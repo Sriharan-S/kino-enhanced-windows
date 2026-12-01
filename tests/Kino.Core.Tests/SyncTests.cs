@@ -168,19 +168,34 @@ public class SyncEngineTests
     }
 
     [Fact]
-    public void Host_reanchors_instead_of_bending_playback()
+    public void A_small_drift_is_eased_back_with_speed_not_a_seek()
     {
+        // The host too: everyone follows one timeline, and only a big drift is worth a jump.
         var h = new SimHarness();
-        h.Engine.IsHost = true;
-        double? reported = null;
-        h.Engine.ReanchorRequested += (pos, _) => reported = pos;
         h.Player.Pos = 20.6; h.Player.Paused = false;
         h.Engine.ApplyAnchor(Playing(20, h.TheatreMs));
 
+        h.Run(60);
+
+        Assert.Equal(0, h.Player.Seeks);
+        Assert.NotEmpty(h.Player.SpeedHistory);
+        Assert.All(h.Player.SpeedHistory, sp => Assert.InRange(sp, 0.95, 1.05));
+        Assert.InRange(h.TrueDrift, -0.1, 0.1);
+    }
+
+    [Fact]
+    public void A_player_that_jumps_to_0_by_itself_is_put_back_and_nothing_else_moves()
+    {
+        var h = new SimHarness();
+        h.Player.Pos = 40; h.Player.Paused = false;
+        h.Engine.ApplyAnchor(Playing(40, h.TheatreMs));
         h.Run(3);
 
-        Assert.NotNull(reported);
-        Assert.Empty(h.Player.SpeedHistory);
+        h.Player.Pos = 0; // the file reloaded
+        h.Run(3);
+
+        Assert.InRange(h.TrueDrift, -0.25, 0.25);
+        Assert.Equal(40, h.Engine.Anchor!.Position); // the shared timeline is untouched
     }
 
     // ---- Regressions from the first live test against a deployed theatre ------------------------------------
@@ -204,12 +219,9 @@ public class SyncEngineTests
     }
 
     [Fact]
-    public void Host_obeys_a_seek_that_arrives_after_its_start_time()
+    public void Obeys_a_seek_that_arrives_after_its_start_time()
     {
         var h = new SimHarness();
-        h.Engine.IsHost = true;
-        var reanchors = new List<double>();
-        h.Engine.ReanchorRequested += (pos, _) => reanchors.Add(pos);
         h.Player.Pos = 104; h.Player.Paused = false;
         h.Engine.ApplyAnchor(Playing(104, h.TheatreMs));
         h.Run(2);
@@ -218,7 +230,6 @@ public class SyncEngineTests
         h.Run(4);
 
         Assert.InRange(h.TrueDrift, -0.25, 0.25);
-        Assert.DoesNotContain(reanchors, p => p < 160); // never re-anchors back to where it was
     }
 
     [Fact]

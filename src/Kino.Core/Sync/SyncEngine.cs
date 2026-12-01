@@ -44,12 +44,10 @@ public sealed class SyncEngine
     private double _lastDisruption = double.NegativeInfinity;
     private double _lastHardSeek = double.NegativeInfinity;
     private double _lastPausedSeek = double.NegativeInfinity;
-    private double _lastReanchor = double.NegativeInfinity;
     private double _appliedSpeed = 1.0;
     private long _scheduledStartSeq = -1;
     private bool _calibrateAfterSeek;
     private bool _checkJump;        // first playing step after a new anchor: obey a big jump at once
-    private double? _anchorJump;    // |E_new − E_old| at arrival; null when there was no comparable previous anchor
     private readonly Queue<double> _seekLatencies = new();
 
     public SyncEngine(IPlayback player, Func<double> theatreNowMs, Func<double> localNowMs,
@@ -96,17 +94,11 @@ public sealed class SyncEngine
     /// <summary>The playlist item whose file is loaded in the player (set by the app).</summary>
     public string? LoadedItemId { get; set; }
 
-    /// <summary>The host's real playback defines the truth: it re-anchors instead of correcting itself.</summary>
-    public bool IsHost { get; set; }
-
     /// <summary>Local-only nudge in ms (e.g. Bluetooth delay). Positive = play later.</summary>
     public double PersonalOffsetMs { get; set; }
 
     /// <summary>Seconds a seek takes to resume playback on this player; learned from hard seeks.</summary>
     public double SeekLatency { get; private set; }
-
-    /// <summary>Raised (host only) with (position, theatreTimeMs) when the host should send a re-anchor.</summary>
-    public event Action<double, double>? ReanchorRequested;
 
     public SyncStatus Status { get; private set; } = new(SyncZone.Idle, 0, 1, 0);
 
@@ -124,10 +116,6 @@ public sealed class SyncEngine
             if (prev is not null && anchor.Seq < prev.Seq) return; // stale
             if (prev is not null && anchor.Seq == prev.Seq) { _anchor = anchor; return; }
 
-            double now = _theatreNowMs();
-            _anchorJump = prev is null || prev.ItemId != anchor.ItemId
-                ? null
-                : Math.Abs(anchor.ExpectedAt(now) - prev.ExpectedAt(now));
             _anchor = anchor;
             _checkJump = true;
             _lastHardSeek = double.NegativeInfinity; // the throttle stops seek loops, not deliberate host seeks
@@ -229,16 +217,11 @@ public sealed class SyncEngine
         }
 
         // ---- First playing step after a new anchor that arrived too late for its scheduled start (lag spike,
-        //      slow network). Obey a real jump right away instead of settling and measuring first.
-        //      Host: any jump the anchor made, since it never bends its playback and would otherwise re-anchor
-        //      straight back, undoing its own seek. Viewer: only gaps that rate correction can't close smoothly.
+        //      slow network). Obey a real jump right away (one that rate correction can't close smoothly).
         if (_checkJump)
         {
             _checkJump = false;
-            double gap = Math.Abs(pos - expected);
-            bool obey = gap > _s.HardSeek ||
-                        (IsHost && _anchorJump > _s.EnterCorrection && gap > _s.EnterCorrection);
-            if (obey) return HardSeek(expected, pos - expected, local);
+            if (Math.Abs(pos - expected) > _s.HardSeek) return HardSeek(expected, pos - expected, local);
         }
 
         if (local - _lastDisruption < _s.Settle.TotalMilliseconds)
@@ -259,19 +242,9 @@ public sealed class SyncEngine
             SeekLatency = _seekLatencies.Average();
         }
 
-        // ---- Host: never bend its own playback; publish its real position instead.
-        if (IsHost)
-        {
-            if (Math.Abs(drift) > _s.HostReanchor && local - _lastReanchor > _s.MinReanchorInterval.TotalMilliseconds)
-            {
-                _lastReanchor = local;
-                _drifts.Clear();
-                ReanchorRequested?.Invoke(pos - offset, now);
-            }
-            return new(SyncZone.Host, drift, _appliedSpeed, SeekLatency);
-        }
-
-        // ---- Viewer: hard seek when far off, otherwise smooth rate correction.
+        // ---- Everyone, host included, follows the one shared timeline: a hard seek when far off, otherwise a gentle
+        //      speed change. Nobody's player rewrites the timeline, so a glitch on one device (a reload at 0:00, a stall)
+        //      stays on that device.
         if (Math.Abs(drift) > _s.HardSeek)
         {
             if (local - _lastHardSeek > _s.MinHardSeekInterval.TotalMilliseconds)

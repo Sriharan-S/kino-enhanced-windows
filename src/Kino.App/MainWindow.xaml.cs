@@ -315,10 +315,10 @@ public sealed partial class MainWindow : Window
     {
         if (_session is null) return;
         string rtt = double.IsNaN(_session.Clock.RttMs) ? "–" : $"{_session.Clock.RttMs:0} ms";
-        OverlayTitle.Text = _session.IsHost ? "Host" : $"Viewer · {st.Zone}";
-        string line = _session.IsHost
-            ? $"rtt {rtt} · drift {st.Drift:+0.000;-0.000} s · {st.Zone}"
-            : $"drift {st.Drift:+0.000;-0.000} s · {st.Rate:0.0000}× · rtt {rtt}";
+        // Everyone, the host too, follows the one timeline; a small drift eased back with speed is still "in sync".
+        var zone = st.Zone == SyncZone.Correcting && Math.Abs(st.Drift) < StatusReporter.CatchingDrift ? SyncZone.InSync : st.Zone;
+        OverlayTitle.Text = $"{(_session.IsHost ? "Host" : "Viewer")} · {zone}";
+        string line = $"drift {st.Drift:+0.000;-0.000} s · {st.Rate:0.0000}× · rtt {rtt}";
         OverlayText.Text = PlaylistOverlayHint(st.Zone) is { } hint ? $"{hint}\n{line}" : line;
         UpdatePing();
         UpdatePlayPause();
@@ -421,12 +421,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnSeekCommitted(object sender, PointerRoutedEventArgs e) => CommitSeek();
-
-    private void OnSeekKey(object sender, KeyRoutedEventArgs e) => CommitSeek();
-
-    private void CommitSeek()
+    /// <summary>
+    /// The end of a drag on the seek bar: seek there. Only after a real press on the bar: losing pointer capture also
+    /// happens without one (the bar moving into the fullscreen popup, focus changes), and seeking then sent everyone to
+    /// wherever the bar happened to be, 0:00 right after a file reloaded. Keys are shortcuts (C-12.7), never a seek here.
+    /// </summary>
+    private void OnSeekCommitted(object sender, PointerRoutedEventArgs e)
     {
+        if (!_seekDragging) return;
         _seekDragging = false;
         SeekTo(SeekSlider.Value);
         UpdateSeekPreview();

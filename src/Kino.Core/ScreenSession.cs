@@ -111,7 +111,6 @@ public sealed class ScreenSession : IAsyncDisposable
     {
         _settings = settings ?? SyncSettings.Default;
         Engine = new SyncEngine(player, () => _clock.TheatreNowMs, () => _clock.LocalNowMs, _settings) { Enabled = false };
-        Engine.ReanchorRequested += (pos, at) => _ = _conn.SendAsync("reanchor", new { position = pos, at });
     }
 
     /// <summary>Creates a screen on the theatre and joins it as host.</summary>
@@ -441,7 +440,6 @@ public sealed class ScreenSession : IAsyncDisposable
         string? myId = self?.Id ?? Joined?.Self.Id;
         Self = viewers.FirstOrDefault(v => v.Id == myId) ?? self ?? Self;
         // Becoming acting host (or handing control back) switches the engine between correcting and re-anchoring.
-        Engine.IsHost = Self?.IsTimelineAuthority == true;
     }
 
     private void OnMessage(ServerMessage msg)
@@ -535,7 +533,7 @@ public sealed class ScreenSession : IAsyncDisposable
                 Engine.Tick((now - last) / 1000.0);
                 last = now;
                 StatusChanged?.Invoke(Engine.Status);
-                if (!IsReconnecting && _status.Update(Engine.Status.Zone, FileMismatch, now) is { } status)
+                if (!IsReconnecting && _status.Update(Engine.Status.Zone, FileMismatch, now, Engine.Status.Drift) is { } status)
                     _ = _conn.SendAsync("status", new { value = status });
 
                 if (!IsReconnecting && now - lastResync >= _settings.ResyncEvery.TotalMilliseconds)

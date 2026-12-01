@@ -17,7 +17,6 @@ public sealed record SyncSettings
         MaxDeviation = 0,
         PausedSeekTolerance = 0.25,
         InitialSeekLatency = 0.5,
-        HostReanchor = 0.75,
     };
 
     // Clock sync
@@ -48,6 +47,4 @@ public sealed record SyncSettings
     public double MinRateStep { get; init; } = 0.0005;  // don't spam the player with tiny changes
 
     // Host
-    public double HostReanchor { get; init; } = 0.25;
-    public TimeSpan MinReanchorInterval { get; init; } = TimeSpan.FromSeconds(2);
 }

@@ -5,6 +5,10 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Fixed: jumping to 0:00 and back, and play/pause flicker.** Everyone, the host too, now follows one shared timeline:
+  a small drift is eased back slowly with the speed, a big one (over 3 s) is a seek. The host no longer rewrites the
+  timeline with its own position, so a glitch on one device stays on that device. After a "wait for everyone" pause
+  ends, the screen doesn't pause again for 10 s. The seek bar no longer seeks when it merely loses the pointer.
 - **New player layout:** what's playing, the viewer count, screen, ping and theatre on top, with Screen settings on the
   right for those who may change it; below the video, the seek bar (hh:mm:ss, chapter marks) and icon buttons:
   play/pause, 10 s back and forward, previous, next and volume on the left; audio track, subtitles, chat (with the unread

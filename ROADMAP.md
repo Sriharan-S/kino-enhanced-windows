@@ -206,7 +206,7 @@ links the changelog promised (WIN-6.2).
 | WIN-11.12 | Smooth rate controller with pitch correction | C-11.12 | ✅ | `Core/Sync/RateController.cs`, `Player/MpvPlayer.cs:52,93` | unit (`Converges_smoothly_without_overshoot`: bounds 25 s, 40 s, 85 s for 0.3, 1.0, 3.0 s) |
 | WIN-11.13 | Hard seek with learned seek latency | C-11.13 | ✅ | `Core/Sync/SyncEngine.cs:253-260,275-306` | unit (`Viewer_far_off_hard_seeks_then_converges`, throttle tests) |
 | WIN-11.14 | Late anchors | C-11.14 | ✅ | `Core/Sync/SyncEngine.cs:128-132,235-242` | unit (`Host_obeys_a_seek_that_arrives_after_its_start_time`) |
-| WIN-11.15 | Host re-anchor | C-11.15 | ✅ | `Core/Sync/SyncEngine.cs:263-272` | unit (`Host_reanchors_instead_of_bending_playback`); at most every 2 s |
+| WIN-11.15 | One timeline: no host re-anchor | C-11.15 | ✅ | `Core/Sync/SyncEngine.cs`, `Core/ScreenSession.cs` | The host follows the anchor like a viewer and never sends `reanchor`. Unit (`A_player_that_jumps_to_0_by_itself_is_put_back_and_nothing_else_moves`, `A_small_drift_is_eased_back_with_speed_not_a_seek`); a scripted mixed run (Windows host, web viewer): one anchor, within 15 ms for 50 s |
 | WIN-11.16 | Late join and reconnect catch-up | C-11.16 | ✅ | `Core/Sync/SyncEngine.cs:218-229` | live |
 | WIN-11.17 | Buffering policy "Wait for everyone" | C-11.17 | ✅ | `App/MainWindow.Notices.cs:44-48,90-93` | live (`Buffering_viewer_holds_the_screen…`). "Resume anyway" shown to everyone with `playback.toggle` |
 | WIN-11.18 | Playlist transitions | C-11.18 | ✅ | `Core/Sync/SyncEngine.cs:203-215` | unit (`PlaylistEngineTests`) |

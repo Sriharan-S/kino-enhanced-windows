@@ -575,7 +575,7 @@
                 <Grid Grid.Column="1">
                     <Slider x:Name="SeekSlider" VerticalAlignment="Center" Minimum="0" Maximum="1" StepFrequency="0.1"
                             IsThumbToolTipEnabled="False" AllowFocusOnInteraction="False" AutomationProperties.Name="Seek"
-                            PointerCaptureLost="OnSeekCommitted" KeyUp="OnSeekKey" />
+                            PointerCaptureLost="OnSeekCommitted" />
                     <!-- Chapter marks over the track; they don't take the mouse. -->
                     <Canvas x:Name="ChapterTicks" IsHitTestVisible="False" Height="10" VerticalAlignment="Center" />
                 </Grid>
