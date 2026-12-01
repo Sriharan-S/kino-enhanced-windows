@@ -170,15 +170,27 @@ public sealed partial class MainWindow
         _yt?.SetMuted(muted);
     }
 
-    /// <summary>Relative seek from the active player's position (libmpv, or YouTube during YouTube items).</summary>
+    private (double Target, long At)? _pendingSeek;
+
+    /// <summary>
+    /// Relative seek from the active player's position (libmpv, or YouTube during YouTube items). For 2 s after a press
+    /// the next one builds on its target, so quick presses add up before the screen's new anchor reaches the player.
+    /// </summary>
     private void SeekBy(double seconds)
     {
-        if (_switch.Position is double pos) SeekTo(Math.Max(0, pos + seconds));
+        long now = Environment.TickCount64;
+        double? from = _pendingSeek is { } p && now - p.At < 2000
+            ? p.Target + (IsPlaying ? (now - p.At) / 1000.0 : 0)
+            : _switch.Position;
+        if (from is not double pos) return;
+        double target = Math.Max(0, pos + seconds);
+        SeekTo(target);
     }
 
     /// <summary>Solo: seek here. In a screen: seek for everyone, if allowed.</summary>
     private async void SeekTo(double seconds)
     {
+        _pendingSeek = (seconds, Environment.TickCount64); // the next relative seek builds on this one
         if (_session is null) _player.SeekAbsolute(seconds);
         else if (_session.Can(Kino.Core.Protocol.Permissions.PlaybackSeek)) await _session.SeekAsync(seconds);
     }

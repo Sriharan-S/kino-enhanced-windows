@@ -405,12 +405,10 @@ public sealed partial class MainWindow : Window
 
     private void OnSeekKey(object sender, KeyRoutedEventArgs e) => CommitSeek();
 
-    private async void CommitSeek()
+    private void CommitSeek()
     {
         _seekDragging = false;
-        double to = SeekSlider.Value;
-        if (_session is null) _player.SeekAbsolute(to);
-        else if (_session.Can(Permissions.PlaybackSeek)) await _session.SeekAsync(to);
+        SeekTo(SeekSlider.Value);
     }
 
 

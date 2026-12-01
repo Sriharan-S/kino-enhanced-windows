@@ -12,6 +12,7 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 - **Fullscreen:** the controls lie over the video and fade after 3 seconds without input while playing, taking the
   pointer with them; the mouse or any key brings them back. In a window they always show.
 - **Fixed:** in a window that isn't maximised, the pointer over the video showed a resize cursor.
+- **Fixed:** quick presses of ←/→ or J/L in a screen didn't add up (each started from the old position).
 - **Fixed:** keyboard shortcuts didn't work while a slider, a button or the YouTube video had focus, or after typing your
   name or a code; holding Space flipped between play and pause. Shortcuts now work whatever has focus, except while
   typing. A click on the video plays or pauses; a double-click toggles fullscreen.
