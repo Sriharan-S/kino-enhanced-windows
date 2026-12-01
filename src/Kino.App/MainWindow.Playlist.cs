@@ -115,7 +115,14 @@ public sealed partial class MainWindow
         if (_session is { } s && _loadingItemId is { } id)
         {
             _loadingItemId = null;
-            if (s.CurrentItem?.Id == id) { s.Engine.LoadedItemId = id; _ = RunSubtitleHooksAsync(); }
+            if (s.CurrentItem is { } cur && cur.Id == id)
+            {
+                s.Engine.LoadedItemId = id;
+                _ = RunSubtitleHooksAsync();
+                // A link added without a length: the host's player knows it now, so the screen can end it (C-14.3).
+                if (cur.Kind == "url" && cur.Duration is null && s.IsTimelineAuthority && _player.Duration is > 0 and var d && double.IsFinite(d))
+                    _ = s.SetItemDurationAsync(cur.Id, Math.Round(d, 3));
+            }
             else EnsureCurrentLoaded(); // the current item changed while loading
         }
     }

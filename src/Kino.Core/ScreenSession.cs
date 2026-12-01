@@ -346,6 +346,9 @@ public sealed class ScreenSession : IAsyncDisposable
 
     public Task UnshareSubtitleAsync(string id) => _conn.SendAsync("subs.unshare", new { id });
 
+    /// <summary>The host gives a link its length once the player knows it, so the screen can end it (C-14.3).</summary>
+    public Task SetItemDurationAsync(string id, double duration) => _conn.SendAsync("item.duration", new { id, duration });
+
     // ---- Buffering policy and ready check --------------------------------------------------------
 
     /// <summary>"Resume anyway" while the screen waits for someone (needs <c>playback.toggle</c>).</summary>

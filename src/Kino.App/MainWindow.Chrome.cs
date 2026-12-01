@@ -233,7 +233,7 @@ public sealed partial class MainWindow
     /// <summary>Above the seek bar: the drag's time, else the time under the pointer, else (with keyboard focus) the position.</summary>
     private void UpdateSeekPreview()
     {
-        bool focused = FocusManager.GetFocusedElement(Root.XamlRoot) == SeekSlider;
+        bool focused = ReferenceEquals(FocusManager.GetFocusedElement(Root.XamlRoot), SeekSlider);
         double? t = _seekDragging ? SeekSlider.Value : _seekHover ?? (focused ? SeekSlider.Value : null);
         if (t is not double seconds || !(_duration > 0) || SeekSlider.XamlRoot is null || (_fullscreen && !_controlsShown))
         {
