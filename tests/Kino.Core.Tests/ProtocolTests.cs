@@ -9,7 +9,7 @@ public class ProtocolTests
     /// Contract test: parses the canonical server examples from the kino-enhanced repo.
     /// Looks for a sibling checkout (../kino or ../kino-enhanced) or KINO_PROTOCOL_DIR.
     /// </summary>
-    private static string? ExamplesDir()
+    internal static string? ExamplesDir()
     {
         var env = Environment.GetEnvironmentVariable("KINO_PROTOCOL_DIR");
         if (env is not null) return Path.Combine(env, "examples", "server");
@@ -26,11 +26,10 @@ public class ProtocolTests
         return null;
     }
 
-    [Fact]
+    [ContractFact]
     public void Parses_all_canonical_server_examples()
     {
-        var dir = ExamplesDir();
-        if (dir is null) return; // protocol repo not checked out next to this one
+        var dir = ExamplesDir()!; // [ContractFact] skips the test when the protocol folder isn't there
 
         var files = Directory.GetFiles(dir, "*.json");
         Assert.NotEmpty(files);
@@ -123,5 +122,15 @@ public class ProtocolTests
         var secret = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
         var expected = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(secret, "abc"u8.ToArray()));
         Assert.Equal(expected, DeviceIdentity.FromSecret(secret).TokenFor("abc"));
+    }
+}
+
+/// <summary>Needs the main repo's protocol examples: skipped (not passed) when they can't be found.</summary>
+public sealed class ContractFactAttribute : FactAttribute
+{
+    public ContractFactAttribute()
+    {
+        if (ProtocolTests.ExamplesDir() is null)
+            Skip = "The protocol examples weren't found: check out kino-enhanced next to this repo, or set KINO_PROTOCOL_DIR.";
     }
 }

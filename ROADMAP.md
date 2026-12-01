@@ -32,9 +32,8 @@ Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
 Problems the audit found in the released app, in the order to fix them:
 
-1. **Live tests never run in CI and pass silently when skipped (WIN-21.3, WIN-2.3).**
-
-Fixed on 2026-12-01 (waiting for a check by hand): messages that vanished from the overlay (WIN-19.4), settings errors
+Nothing is left. Fixed on 2026-12-01: live tests now run in CI against a local theatre and show as skipped (not
+passed) without one (WIN-21.3, WIN-2.3). Also fixed on 2026-12-01 (waiting for a check by hand): messages that vanished from the overlay (WIN-19.4), settings errors
 shown nowhere (WIN-5.11.1, WIN-5.11.2, WIN-19.6), give-ups and replaced connections left on the video page (WIN-19.2,
 WIN-3.7), the name not saved (WIN-3.1), unavailable theatres pickable in Create (WIN-4.4), no "Stop sharing" for
 subtitles (WIN-17.7), keyboard shortcuts swallowed by focused controls (WIN-12.7), and the code box refusing the invite
@@ -57,7 +56,7 @@ links the changelog promised (WIN-6.2).
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WIN-2.2 | Compatibility policy | C-2.2 | ✅ | `Core/Net/TheatreNetwork.cs:10`, `Core/ScreenSession.cs:195` | unit (`ProtocolTests`: old theatre, unknown types) |
-| WIN-2.3 | Contract tests against `protocol/examples` | C-2.3 | 🟨 | `Tests/ProtocolTests.cs` | Parses `protocol/examples/server` only, and passes silently when the protocol folder is missing; client messages aren't compared with `examples/client` |
+| WIN-2.3 | Contract tests against `protocol/examples` | C-2.3 | 🟨 | `Tests/ProtocolTests.cs` | Parses `protocol/examples/server`; skipped (not passed) when the protocol folder is missing (`[ContractFact]`); client messages aren't compared with `examples/client` |
 | WIN-2.5 | Error envelope and fatal closes | C-2.5 | ✅ | `Core/ScreenSession.cs:234-282`, `App/MainWindow.xaml.cs:165-185` | Close 4001 carries the error code as the reason · 4000 = replaced |
 
 ## WIN-3. Identity and connection
@@ -375,7 +374,7 @@ links the changelog promised (WIN-6.2).
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WIN-21.2 | Client core unit tests in CI | C-21.2 | ✅ | `Tests/` | About 140 test cases (85 methods) |
-| WIN-21.3 | Live tests against a real theatre in CI | C-21.3 | 🟨 | `Tests/LiveTheatreTests.cs` | CI never sets `KINO_LIVE_THEATRE`; without it the live tests return early and count as passed |
+| WIN-21.3 | Live tests against a real theatre in CI | C-21.3 | 🟨 | `.github/workflows/ci.yml` (`live`), `Tests/LiveTheatreTests.cs`, `Tests/LiveFactAttribute.cs` | The `live` job starts `wrangler dev` from the main repo and runs the live tests against it; without `KINO_LIVE_THEATRE` they are reported as skipped, not passed |
 | WIN-21.5 | UI test suite per client | C-21.5 | ⬜ |  | None |
 | WIN-21.6 | Release test checklist per platform | C-21.6 | ⬜ |  | The manual part of the definition of done, written down |
 | WIN-21.7 | Cross-platform sync test | C-21.7 | ⬜ |  | Sub-tasks below |
@@ -496,4 +495,4 @@ links the changelog promised (WIN-6.2).
 - 2026-11-25: first version, generated from the master roadmap after a full audit of the code and tests at `0e86b29`.
 - 2026-12-01: the player relayout (WIN-12.12 to WIN-12.14, WIN-12.P4) and the keyboard fix; "Keyboard shortcuts" left
   Fix first; WIN-12.5 and WIN-12.6 went back to 🟨 until checked by hand in the new layout.
-- 2026-12-01: Fix first items 1 to 6 and 8 fixed (see above); only the CI live tests are left.
+- 2026-12-01: every Fix first item fixed (see above); live tests run in CI (the "live" job) and are skipped, not passed, without a theatre.

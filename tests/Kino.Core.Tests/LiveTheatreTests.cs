@@ -7,13 +7,13 @@ namespace Kino.Core.Tests;
 /// <summary>
 /// End-to-end checks against a real theatre. Opt-in: set KINO_LIVE_THEATRE to its URL, e.g.
 /// <c>$env:KINO_LIVE_THEATRE="https://kino-aurora.srie.workers.dev"</c> or <c>http://127.0.0.1:8787</c>.
-/// Without it, these tests return immediately.
+/// Without it, they are reported as skipped ([LiveFact]).
 /// </summary>
 public class LiveTheatreTests
 {
     private static readonly string? Url = Environment.GetEnvironmentVariable("KINO_LIVE_THEATRE");
 
-    [Fact]
+    [LiveFact]
     public async Task Private_screen_rejects_wrong_password_and_accepts_right_one()
     {
         if (Url is null) return;
@@ -43,7 +43,7 @@ public class LiveTheatreTests
         Assert.Equal(2, joined.Viewers.Count);
     }
 
-    [Fact]
+    [LiveFact]
     public async Task Co_host_takes_over_the_timeline_while_the_host_is_away()
     {
         if (Url is null) return;
@@ -74,7 +74,7 @@ public class LiveTheatreTests
         await back.CloseScreenAsync();
     }
 
-    [Fact]
+    [LiveFact]
     public async Task Network_drop_reconnects_silently_and_kick_does_not()
     {
         if (Url is null) return;
@@ -113,7 +113,7 @@ public class LiveTheatreTests
         await host.CloseScreenAsync();
     }
 
-    [Fact]
+    [LiveFact]
     public async Task Playlist_reaches_everyone_and_advances_on_the_theatre()
     {
         if (Url is null) return;
@@ -134,7 +134,7 @@ public class LiveTheatreTests
         await host.CloseScreenAsync();
     }
 
-    [Fact]
+    [LiveFact]
     public async Task Shared_subtitles_reach_viewers_intact()
     {
         if (Url is null) return;
@@ -167,7 +167,7 @@ public class LiveTheatreTests
         }
     }
 
-    [Fact]
+    [LiveFact]
     public async Task Buffering_viewer_holds_the_screen_and_ready_checks_tally()
     {
         if (Url is null) return;
