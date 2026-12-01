@@ -42,9 +42,14 @@ public sealed partial class MainWindow
             RolesMessage.Text = message;
             RolesMessage.Visibility = Visibility.Visible;
         }
+        else if (_page == Page.Screen)
+        {
+            SettingsMessage.Text = message; // next to the form (C-19.6)
+            SettingsMessage.Visibility = Visibility.Visible;
+        }
         else
         {
-            OverlayText.Text = message;
+            Toast(message);
         }
     }
 

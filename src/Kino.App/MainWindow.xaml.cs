@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Kino.Core;
+using Kino.Core.Media;
 using Kino.Core.Identity;
 using Kino.Core.Net;
 using Kino.Core.Protocol;
@@ -55,8 +56,10 @@ public sealed partial class MainWindow : Window
         string icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Kino.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
 
-        NameBox.Text = options.Name;
         InitPlayerFeatures();
+        // The saved name (C-3.1), unless --name was given; the Windows user name the first time.
+        NameBox.Text = options.NameGiven ? options.Name : _prefs.DisplayName ?? options.Name;
+        NameBox.LostFocus += (_, _) => SaveName();
         double volume = options.Volume ?? _prefs.Volume;
         VolumeSlider.Value = volume;
 
@@ -84,7 +87,7 @@ public sealed partial class MainWindow : Window
             UpdateTitle();
             UpdatePlayPause(); // libmpv reports "pause" only when it changes; a solo file starts already unpaused
         });
-        _player.Error += msg => _ui.TryEnqueue(() => OverlayText.Text = msg);
+        _player.Error += msg => _ui.TryEnqueue(() => Toast(msg, sticky: NeedsAction(msg)));
 
         SeekSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _seekDragging = true), true);
         InitChrome();
@@ -140,7 +143,19 @@ public sealed partial class MainWindow : Window
 
     // ---- Session -------------------------------------------------------------------------
 
-    private string DisplayName() => string.IsNullOrWhiteSpace(NameBox.Text) ? "Viewer" : NameBox.Text.Trim();
+    private string DisplayName()
+    {
+        SaveName();
+        return LocalPrefs.CleanName(NameBox.Text) ?? "Viewer";
+    }
+
+    /// <summary>Keeps the name for the next launch (not a --name given for one run).</summary>
+    private void SaveName()
+    {
+        if (_opt.NameGiven || LocalPrefs.CleanName(NameBox.Text) is not { } name || name == _prefs.DisplayName) return;
+        _prefs.DisplayName = name;
+        _prefs.Save(_prefsFile);
+    }
 
     private void AttachSession(ScreenSession s)
     {
@@ -182,24 +197,24 @@ public sealed partial class MainWindow : Window
         s.Closed += reason => _ui.TryEnqueue(async () =>
         {
             if (_session != s) return; // we left on purpose
-            string? why = _fatalMessage;
+            // Kicked, banned and closed come with the theatre's own words; the rest (replaced, a reconnect that gave up,
+            // a screen that's gone) get ours. Either way: back to the lobby, with the reason there (C-19.2).
+            string why = _fatalMessage is { Length: > 0 } m ? char.ToUpperInvariant(m[0]) + m[1..] + "." : SessionEnd.Describe(reason);
             await LeaveSessionAsync();
-            if (why is not null)
-            {
-                SetStatus("Not in a screen");
-                ShowJoinMessage(char.ToUpperInvariant(why[0]) + why[1..] + ".");
-            }
-            else
-            {
-                SetStatus($"Disconnected ({reason})");
-            }
+            ShowLobby(true);
+            ShowJoinMessage(why);
         });
 
         AttachPlaylist(s);
         s.Engine.PersonalOffsetMs = CurrentView.SyncOffsetMs;
         AttachChat(s);
         AttachNotices(s);
-        s.SubsChanged += subs => _ui.TryEnqueue(() => { if (_session == s) _ = RunSubtitleHooksAsync(); });
+        s.SubsChanged += subs => _ui.TryEnqueue(() =>
+        {
+            if (_session != s) return;
+            DropRemovedSharedChoices();
+            _ = RunSubtitleHooksAsync();
+        });
         OnItemChanged(s.CurrentItem);
 
         // A file opened before joining: the host of a new, empty screen makes it the first item; anyone else
@@ -245,6 +260,7 @@ public sealed partial class MainWindow : Window
         _subChoices.Clear();
         _ownSubs.Clear();
         DetachChat();
+        ClearToasts();
         NoticePopup.IsOpen = false;
         PlaylistList.ItemsSource = null;
         PreviousButton.IsEnabled = NextButton.IsEnabled = false;
@@ -273,6 +289,7 @@ public sealed partial class MainWindow : Window
     {
         if (_session is null) return;
         if (item is not null) OverlayTitle.Text = $"Now playing: {item.Name}";
+        ClearStickyToasts(); // errors about the previous item no longer apply
         UpdateTitle();
         RenderPlaylist();
         EnsureCurrentLoaded();
@@ -345,6 +362,7 @@ public sealed partial class MainWindow : Window
         NoticePopup.VerticalOffset = origin.Y + 24 + top;
         ReactionPopup.HorizontalOffset = origin.X + 16;
         ReactionPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottom - ReactionStack.Children.Count * 40);
+        LayoutToasts(origin, bottom);
     }
 
     private void OnPosition(double pos)
@@ -383,6 +401,7 @@ public sealed partial class MainWindow : Window
         _loadedFileName = pathOrUrl.Contains("://") ? pathOrUrl : Path.GetFileName(pathOrUrl);
         _duration = 0;
         _player.Load(pathOrUrl);
+        ClearStickyToasts();
         UpdateTitle();
         ShowLobby(false);
         _player.SetPaused(false); // solo playback

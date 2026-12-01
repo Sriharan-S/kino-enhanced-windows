@@ -24,9 +24,13 @@ public sealed partial record InviteLink(string TheatreId, string Code)
         return CodePattern().IsMatch(code) ? new InviteLink(m.Groups["theatre"].Value.ToLowerInvariant(), code) : null;
     }
 
-    /// <summary>Same normalisation as the theatre: upper case, and Crockford look-alikes I→1, L→1, O→0.</summary>
+    /// <summary>
+    /// Same normalisation as the theatre: upper case, and Crockford look-alikes I→1, L→1, O→0; spaces and dashes typed
+    /// for readability are dropped (C-6.2).
+    /// </summary>
     public static string NormaliseCode(string code) =>
-        code.Trim().ToUpperInvariant().Replace('I', '1').Replace('L', '1').Replace('O', '0');
+        new string(code.Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray())
+            .ToUpperInvariant().Replace('I', '1').Replace('L', '1').Replace('O', '0');
 
     [GeneratedRegex(@"^(?:kino://join/|https://[^/#?\s]+/(?:join/?)?#|)(?<theatre>[a-zA-Z][a-zA-Z0-9-]{1,30})/(?<code>[0-9A-Za-z]{6})/?$")]
     private static partial Regex LinkPattern();

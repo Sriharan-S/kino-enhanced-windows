@@ -54,6 +54,7 @@ public sealed partial class MainWindow
         ReactionPopup.IsOpen = page == Page.Video && _session is not null;
         if (page != Page.Video) NoticePopup.IsOpen = false;
         else if (_session is not null) RenderNotice();
+        UpdateToasts();
         LobbyButtonText.Text = page == Page.Video ? "Lobby" : "Back to video";
         if (page == Page.Video) FocusPlayer(); // out of the lobby's fields, so shortcuts work
 
@@ -126,22 +127,34 @@ public sealed partial class MainWindow
         return probes;
     }
 
-    /// <summary>Item 0 is "Fastest"; item i is <c>_network.Theatres[i - 1]</c>.</summary>
+    /// <summary>No theatre answered its last ping: Create says so and stays disabled (C-4.4).</summary>
+    private bool _noTheatreUsable;
+
+    /// <summary>
+    /// Item 0 is "Fastest"; item i is <c>_network.Theatres[i - 1]</c>. Unavailable theatres are shown greyed out with the
+    /// reason, and can't be picked (C-4.4).
+    /// </summary>
     private void RefreshTheatrePicker(TheatreProbe[]? probes)
     {
         int selected = Math.Max(0, TheatrePicker.SelectedIndex);
         var fastest = probes is null ? null : TheatreNetwork.Fastest(probes);
 
         TheatrePicker.Items.Clear();
-        TheatrePicker.Items.Add(fastest is null ? "Fastest theatre" : $"Fastest ({TheatreName(fastest)})");
+        TheatrePicker.Items.Add(new ComboBoxItem { Content = fastest is null ? "Fastest theatre" : $"Fastest ({TheatreName(fastest)})" });
         for (int i = 0; i < _network!.Theatres.Count; i++)
         {
             var p = probes?[i];
             string name = p is null ? _network.Theatres[i].Name : TheatreName(p);
             string state = p is null ? "" : p.Usable ? $" · {p.RttMs:0} ms" : " · unavailable";
-            TheatrePicker.Items.Add(name + state);
+            var item = new ComboBoxItem { Content = name + state, IsEnabled = p is null || p.Usable };
+            if (p is { Usable: false }) ToolTipService.SetToolTip(item, p.Failure ?? p.Info?.Status ?? "It didn't answer.");
+            TheatrePicker.Items.Add(item);
         }
-        TheatrePicker.SelectedIndex = Math.Min(selected, TheatrePicker.Items.Count - 1);
+        // A pick that has just become unavailable falls back to Fastest.
+        if (selected >= TheatrePicker.Items.Count || TheatrePicker.Items[selected] is ComboBoxItem { IsEnabled: false }) selected = 0;
+        TheatrePicker.SelectedIndex = selected;
+        _noTheatreUsable = probes is not null && fastest is null;
+        OnCreateFormChanged(this, EventArgs.Empty);
     }
 
     private static string TheatreName(TheatreProbe p) => p.Info?.Name ?? p.Theatre.Name;
@@ -289,9 +302,12 @@ public sealed partial class MainWindow
             return;
         }
 
-        string code = CodeBox.Text.Trim();
-        if (code.Length == 0) { ShowJoinMessage("Enter a screen code."); return; }
-        await JoinByCodeAsync(code);
+        string text = CodeBox.Text.Trim();
+        if (text.Length == 0) { ShowJoinMessage("Enter a screen code."); return; }
+        // A pasted invite link (app, invite page or web app) joins that screen on that theatre; a typed code ignores
+        // spaces, dashes and case (C-6.2).
+        if (InviteLink.TryParse(text) is { } link) await JoinInviteAsync(link);
+        else await JoinByCodeAsync(InviteLink.NormaliseCode(text));
     }
 
     /// <summary>Codes are looked up on every theatre in parallel, so the viewer never has to pick one.</summary>
@@ -374,7 +390,9 @@ public sealed partial class MainWindow
         if (CreateButton is null) return; // XAML still initialising
         var priv = CreatePrivate ? Visibility.Visible : Visibility.Collapsed;
         CreatePasswordBox.Visibility = HideFromLobbyBox.Visibility = priv;
-        CreateButton.IsEnabled = ScreenNameBox.Text.Trim().Length > 0 && (!CreatePrivate || CreatePasswordBox.Password.Length > 0);
+        CreateButton.IsEnabled = !_noTheatreUsable && ScreenNameBox.Text.Trim().Length > 0 && (!CreatePrivate || CreatePasswordBox.Password.Length > 0);
+        if (_noTheatreUsable) ShowCreateMessage("No theatre is available right now; try again in a moment.");
+        else if (CreateMessage.Text.StartsWith("No theatre is available", StringComparison.Ordinal)) CreateMessage.Visibility = Visibility.Collapsed;
     }
 
     private async void OnCreateClick(object sender, RoutedEventArgs e)
@@ -404,6 +422,12 @@ public sealed partial class MainWindow
             CreateMessage.Text = text;
             CreateMessage.Visibility = Visibility.Visible;
         });
+
+    private void ShowCreateMessage(string text)
+    {
+        CreateMessage.Text = text;
+        CreateMessage.Visibility = Visibility.Visible;
+    }
 
     // ---- Shared ----------------------------------------------------------------------------------
 

@@ -21,7 +21,7 @@ public sealed partial class MainWindow
             _yt = new YouTubePlayer(YouTubeView, _ui);
             _yt.VideoReady += id => _ui.TryEnqueue(() => OnYouTubeReady(id));
             _yt.VideoEnded += id => _ui.TryEnqueue(() => OnYouTubeEnded(id));
-            _yt.Error += msg => _ui.TryEnqueue(() => OverlayText.Text = msg);
+            _yt.Error += msg => _ui.TryEnqueue(() => Toast(msg, sticky: true));
             _yt.SetVolume(Math.Min(100, VolumeSlider.Value));
             return _yt;
         }
@@ -71,7 +71,7 @@ public sealed partial class MainWindow
         _loadedFileName = item.Name;
         if (YouTube.VideoId(item.Url) is not { } id)
         {
-            OverlayText.Text = "This YouTube link isn't valid.";
+            Toast("This YouTube link isn't valid.", sticky: true);
             s.Engine.LoadedItemId = null;
             return;
         }

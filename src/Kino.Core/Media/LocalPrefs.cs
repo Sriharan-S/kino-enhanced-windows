@@ -17,6 +17,17 @@ public sealed class LocalPrefs
     public Dictionary<string, ViewSettings> PerFile { get; set; } = [];
     public double Volume { get; set; } = 100;
 
+    /// <summary>The name others see (C-3.1), kept for the next launch; null until one is used.</summary>
+    public string? DisplayName { get; set; }
+
+    /// <summary>A name as it is used and saved: trimmed, at most 32 characters, or null when nothing is left.</summary>
+    public static string? CleanName(string? name)
+    {
+        string t = (name ?? "").Trim();
+        if (t.Length > 32) t = t[..32].TrimEnd();
+        return t.Length == 0 ? null : t;
+    }
+
     /// <summary>The one-time volume-boost disclaimer was accepted (spec §16).</summary>
     public bool BoostAccepted { get; set; }
 

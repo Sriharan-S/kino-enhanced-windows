@@ -43,4 +43,12 @@ public class InviteLinkTests
         Assert.Equal("https://kino-directory.srie.workers.dev/join#aurora/7K3QXM", link.WebLink);
         Assert.Equal(link, InviteLink.TryParse(link.WebLink));
     }
+
+    [Theory]
+    [InlineData(" 7k3 qxm ", "7K3QXM")]
+    [InlineData("7K3-QXM", "7K3QXM")]
+    [InlineData("s7k3qx", "S7K3QX")]
+    [InlineData("1oil23", "101123")]
+    public void Typed_codes_ignore_spaces_dashes_and_case(string typed, string code) =>
+        Assert.Equal(code, InviteLink.NormaliseCode(typed));
 }

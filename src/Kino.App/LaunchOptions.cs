@@ -15,6 +15,9 @@ public sealed record LaunchOptions
     public string? Theatre { get; init; }
     public string? Directory { get; init; }
     public string Name { get; init; } = Environment.UserName;
+
+    /// <summary>--name was given: it wins over the saved name (tests use it per window).</summary>
+    public bool NameGiven { get; init; }
     public string? Create { get; init; }
     public string? Join { get; init; }
     public bool AutoPlay { get; init; }
@@ -60,7 +63,7 @@ public sealed record LaunchOptions
                 "--sub-share" => o with { SubShare = true },
                 "--sub-pick" => o with { SubPick = Next() },
                 "--youtube" => o with { YouTubeLink = Next() },
-                "--name" => o with { Name = Next() },
+                "--name" => o with { Name = Next(), NameGiven = true },
                 "--create" => o with { Create = Next() },
                 "--join" => o with { Join = Next() },
                 "--autoplay" => o with { AutoPlay = true },

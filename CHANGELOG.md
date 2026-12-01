@@ -16,6 +16,16 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 - **Fixed:** keyboard shortcuts didn't work while a slider, a button or the YouTube video had focus, or after typing your
   name or a code; holding Space flipped between play and pause. Shortcuts now work whatever has focus, except while
   typing. A click on the video plays or pauses; a double-click toggles fullscreen.
+- **Notices that stay:** rejected actions, rate limits and "Resumed at" show for 6 seconds at the bottom of the video;
+  a file, codec or YouTube error stays until you dismiss it or the item changes. They used to vanish within a moment.
+- **Back to the lobby with the reason** whenever a screen ends for you: kicked, banned, closed, opened again elsewhere,
+  or a reconnect that gave up after a minute. Errors on the screen settings page now show on that page.
+- **Your name is remembered** between launches.
+- **Join a screen** accepts a pasted invite link (app, invite page or web app), and ignores spaces, dashes and case in
+  typed codes.
+- **Create a screen:** unavailable theatres are greyed out with the reason; with none available, Create says so.
+- **Subtitles:** "Stop sharing this file" removes a file you shared (or, with the permission, someone below you shared);
+  anyone showing it goes back to Off.
 - **Web viewers:** Kino recognises invite links from [Kino for the web](https://kino-web.srie.workers.dev)
   (`https://…/#<theatre>/<code>`) when it is started with one. Web and Windows viewers can share a screen.
 

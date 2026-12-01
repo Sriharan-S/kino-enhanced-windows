@@ -364,8 +364,8 @@
                     <StackPanel Spacing="8">
                         <TextBlock Text="Join a screen" Style="{ThemeResource SubtitleTextBlockStyle}" />
                         <TextBlock x:Name="JoinTargetText" Opacity="0.8" TextWrapping="Wrap" Visibility="Collapsed" />
-                        <TextBox x:Name="CodeBox" PlaceholderText="Screen code, e.g. 7K3QXM" MaxLength="12"
-                                 CharacterCasing="Upper" TextChanged="OnCodeChanged" KeyUp="OnCodeKeyUp" />
+                        <TextBox x:Name="CodeBox" PlaceholderText="Screen code or invite link, e.g. 7K3QXM" MaxLength="300"
+                                 TextChanged="OnCodeChanged" KeyUp="OnCodeKeyUp" />
                         <PasswordBox x:Name="JoinPasswordBox" PlaceholderText="Password" Visibility="Collapsed"
                                      KeyUp="OnJoinPasswordKeyUp" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -529,6 +529,11 @@
             </Border>
         </Popup>
 
+        <!-- Notices over the bottom of the video (C-19.4): MainWindow.Toasts.cs. -->
+        <Popup x:Name="ToastPopup" ShouldConstrainToRootBounds="False">
+            <StackPanel x:Name="ToastStack" Spacing="6" />
+        </Popup>
+
         <!-- Floating reactions over the video (windowed popup, like the sync overlay). -->
         <Popup x:Name="ReactionPopup" ShouldConstrainToRootBounds="False" IsHitTestVisible="False">
             <StackPanel x:Name="ReactionStack" Spacing="4" />
@@ -647,6 +652,8 @@
                                             <Button Content="Load a file…" Click="OnLoadSubtitleClick" />
                                             <CheckBox x:Name="ShareSubBox" Content="Also share with viewers" />
                                         </StackPanel>
+                                        <Button x:Name="UnshareSubButton" Content="Stop sharing this file" Click="OnUnshareSubClick" Visibility="Collapsed"
+                                                ToolTipService.ToolTip="Removes it for everyone; anyone showing it goes back to Off" />
                                         <TextBlock x:Name="SubStatus" FontSize="12" Opacity="0.8" TextWrapping="Wrap" Visibility="Collapsed" />
                                         <TextBlock Text="Only on this PC" FontSize="12" Opacity="0.7" Margin="0,8,0,0" />
                                         <NumberBox x:Name="SubOffsetBox" Header="Timing offset (ms, + = later)" Minimum="-10000" Maximum="10000"

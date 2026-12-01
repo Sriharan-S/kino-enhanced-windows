@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         if (_session is null && _prefs.ResumeAt(_viewKey) is double at)
         {
             _player.SeekAbsolute(at);
-            OverlayText.Text = $"Resumed at {PlaylistRow.Format(at)} · Home restarts";
+            Toast($"Resumed at {PlaylistRow.Format(at)} · Home restarts");
         }
     }
 

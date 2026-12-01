@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 178 · 🟨 44 · ⬜ 64 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 178 · 🟨 45 · ⬜ 63 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -32,20 +32,13 @@ Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
 Problems the audit found in the released app, in the order to fix them:
 
-1. **Messages vanish in a screen (WIN-19.4).** Action errors, rate limits, codec errors and YouTube errors are written to
-   `OverlayText`, which `OnSyncStatus` rewrites every 250 ms (`App/MainWindow.xaml.cs:300`), so they disappear almost
-   at once; the overlay is also hidden when toggled off.
-2. **Settings errors are invisible (WIN-5.11.1, WIN-5.11.2, WIN-19.6).** "The screen needs a name" and "Set a password"
-   go to the overlay, which is hidden behind the settings page; `SettingsMessage` is never filled.
-3. **Giving up on a reconnect, or being replaced, leaves you on the video page (WIN-19.2, WIN-3.7)** with "Disconnected
-   (…)" instead of returning to the lobby.
-4. **The display name isn't saved (WIN-3.1)**: it resets to the Windows user name at every launch.
-5. **Unavailable theatres can be picked in Create (WIN-4.4).**
-6. **No "Stop sharing" for subtitles (WIN-17.7)**, although `ScreenSession.UnshareSubtitleAsync` exists.
-7. **Live tests never run in CI and pass silently when skipped (WIN-21.3, WIN-2.3).**
-8. **CHANGELOG "Unreleased" is inaccurate:** it says web-app invite links work in "Join a screen", but only launch
-   arguments are parsed (`App/LaunchOptions.cs:79`); the code box (`MaxLength 12`) doesn't accept links (WIN-6.2).
+1. **Live tests never run in CI and pass silently when skipped (WIN-21.3, WIN-2.3).**
 
+Fixed on 2026-12-01 (waiting for a check by hand): messages that vanished from the overlay (WIN-19.4), settings errors
+shown nowhere (WIN-5.11.1, WIN-5.11.2, WIN-19.6), give-ups and replaced connections left on the video page (WIN-19.2,
+WIN-3.7), the name not saved (WIN-3.1), unavailable theatres pickable in Create (WIN-4.4), no "Stop sharing" for
+subtitles (WIN-17.7), keyboard shortcuts swallowed by focused controls (WIN-12.7), and the code box refusing the invite
+links the changelog promised (WIN-6.2).
 
 ## WIN-0. Foundation and governance
 
@@ -71,13 +64,13 @@ Problems the audit found in the released app, in the order to fix them:
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WIN-3.1 | Display name, 1–32 characters, saved locally | C-3.1 | 🟨 | `App/MainWindow.xaml:26` (`NameBox`), `App/MainWindow.xaml.cs:58,131` | Not saved: resets to the Windows user name (or `--name`) each launch; an empty box becomes "Viewer" |
+| WIN-3.1 | Display name, 1–32 characters, saved locally | C-3.1 | 🟨 | `App/MainWindow.xaml:26` (`NameBox`), `App/MainWindow.xaml.cs:58,131` | Saved per profile (`prefs.json`, `LocalPrefs.DisplayName`), trimmed to 32; `--name` wins for one run; the box is in the lobby. Unit; by-hand check pending |
 | WIN-3.2 | Change the display name at any time | C-3.2 | 🟨 | `Core/ScreenSession.cs:33,152,197` | Editing `NameBox` in a screen does nothing until the next join; needs the protocol's `rename` (C-3.2) |
 | WIN-3.3 | Device secret | C-3.3 | ✅ | `Core/Identity/DeviceIdentity.cs:17-32`, `Core/KinoPaths.cs` | UI: manual. `%LOCALAPPDATA%\Kino\<profile>\device.key` (portable: `Data\<profile>\`), raw bytes, not DPAPI-protected |
 | WIN-3.4 | Per-screen token | C-3.4 | ✅ | `Core/Identity/DeviceIdentity.cs:38-39` | unit (`Tokens_are_stable_per_screen…`, `Token_matches_theatre_side_hmac`) |
 | WIN-3.5 | Reconnect restores everything | C-3.5 | ✅ | `Core/ScreenSession.cs` | live (`Network_drop_reconnects_silently_and_kick_does_not`) |
 | WIN-3.6 | Host ownership by owner token (one-time claim) | C-3.6 | ✅ | `Core/ScreenSession.cs` (create, `hello.claim`) | live |
-| WIN-3.7 | Automatic reconnect after a network drop | C-3.7 | 🟨 | `Core/ScreenSession.cs:16-19,234-282`, `Core/Net/ScreenConnection.cs` | live. Delays 300 ms, 1 s, 2 s, 3 s, then 5 s for 60 s. Re-syncs with 3 samples, not 8; a give-up leaves you on the video page |
+| WIN-3.7 | Automatic reconnect after a network drop | C-3.7 | 🟨 | `Core/ScreenSession.cs:16-19,234-282`, `Core/Net/ScreenConnection.cs` | live. Delays 300 ms, 1 s, 2 s, 3 s, then 5 s for 60 s. Re-syncs with 3 samples, not 8; a give-up now returns to the lobby with the reason (WIN-19.2) |
 | WIN-3.8 | One live session per viewer | C-3.8 | ✅ | `Core/ScreenSession.cs` (close 4000) | Stops on 4000, but shows "Disconnected (…)" on the video page (WIN-19.2) |
 | WIN-3.9 | Profiles: separate identities on one device | C-3.9 | ✅ | `App/LaunchOptions.cs:55`, `Core/Media/LocalPrefs.cs:63`, `App/SingleInstance.cs:21-27` | live (profiles `test-live-host`, `test-live-viewer`). Shared by all profiles: `settings.json` (GIPHY key), `servers.json`, WebView2 data |
 | WIN-3.P1 | Command-line options and test hooks | Platform-only | ✅ | `App/LaunchOptions.cs` | `--profile`, `--name`, `--theatre`, `--directory`, `--create`, `--join`, `--window`, `--panel`, `--synclog`, `--perturb`, `--seeks`, `--sub*`, `--youtube`; used by the live sync tests in the README |
@@ -89,7 +82,7 @@ Problems the audit found in the released app, in the order to fix them:
 | WIN-4.1 | Theatre list: live, then cached, then bundled | C-4.1 | ✅ | `Core/Net/TheatreDirectory.cs`, `App/MainWindow.Lobby.cs:80-106` | unit (`TheatreDirectoryTests`, 5). Cache `%LOCALAPPDATA%\Kino\servers.json`; directory fetch uses the 10 s HTTP timeout |
 | WIN-4.2 | Parallel `/info` probes and theatre latency | C-4.2 | ✅ | `Core/Net/TheatreNetwork.cs:43-63` | unit (`Fastest_skips_unhealthy_and_incompatible_theatres`). Probes reused for 60 s when creating |
 | WIN-4.3 | Incompatible theatres are unusable, and say why | C-4.3 | 🟨 | `Core/Net/TheatreNetwork.cs:10` | An incompatible theatre just looks "unavailable" |
-| WIN-4.4 | Unavailable theatres greyed out and not usable for create | C-4.4 | 🟨 | `App/MainWindow.Lobby.cs:128-158,203-221` | Picker items get " · unavailable" but stay selectable; the lobby strip greys a theatre only when `/lobby` fails |
+| WIN-4.4 | Unavailable theatres greyed out and not usable for create | C-4.4 | 🟨 | `App/MainWindow.Lobby.cs:128-158,203-221` | Create's picker shows unavailable theatres greyed out with the reason and can't pick them; with none usable, Create is disabled with "No theatre is available right now; try again in a moment". The lobby strip still greys a theatre only when `/lobby` fails. by-hand check pending |
 | WIN-4.5 | Create suggests the fastest usable theatre | C-4.5 | ✅ | `App/MainWindow.Lobby.cs:131-134,160` | unit |
 | WIN-4.6 | Unified lobby across theatres | C-4.6 | ✅ | `Core/Lobby/LobbyView.cs`, `App/MainWindow.Lobby.cs:195-201` | unit (`LobbyViewTests`, `Lobby_fetch_survives_a_down_theatre`) |
 | WIN-4.7 | Listing fields | C-4.7 | ✅ | `App/LobbyRow.cs`, `App/MainWindow.xaml:260-281` | UI: manual |
@@ -116,8 +109,8 @@ Problems the audit found in the released app, in the order to fix them:
 | WIN-5.8 | Leave frees the seat at once | C-5.8 | ✅ | `Core/ScreenSession.cs:552-560` | Live |
 | WIN-5.9 | 60 s reconnect grace, shown to others | C-5.9 | ✅ | `App/ViewerRow.cs:50,79` | Clients UI: manual |
 | WIN-5.11 | Screen settings | C-5.11 | 🟨 | `App/MainWindow.Screen.cs:29-91`, `App/MainWindow.xaml:417-444` | UI: manual; theatre side Th smoke |
-| WIN-5.11.1 | Rename the screen | C-5.11.1 | 🟨 | `SettingsNameBox` | The "needs a name" error goes to the overlay, hidden behind the settings page |
-| WIN-5.11.2 | Visibility and password | C-5.11.2 | 🟨 | `SettingsPrivateSwitch`, `SettingsPasswordBox` | The "Set a password" error goes to the hidden overlay |
+| WIN-5.11.1 | Rename the screen | C-5.11.1 | 🟨 | `SettingsNameBox` | The "needs a name" error shows on the settings page (WIN-19.6); by-hand check pending |
+| WIN-5.11.2 | Visibility and password | C-5.11.2 | 🟨 | `SettingsPrivateSwitch`, `SettingsPasswordBox` | The "Set a password" error shows on the settings page (WIN-19.6); by-hand check pending |
 | WIN-5.11.3 | Hide from lobby | C-5.11.3 | ✅ | `SettingsHiddenBox` | UI: manual |
 | WIN-5.11.4 | Max viewers | C-5.11.4 | ✅ | `SettingsMaxViewersBox` | UI: manual |
 | WIN-5.11.5 | Show devices | C-5.11.5 | ✅ | `SettingsDevicesSwitch` | UI: manual |
@@ -131,7 +124,7 @@ Problems the audit found in the released app, in the order to fix them:
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WIN-6.2 | Code entry: normalised, and accepts a pasted link | C-6.2 | 🟨 | `App/MainWindow.Lobby.cs:282-332`, `Core/InviteLink.cs:28-29` | Typed codes aren't normalised client-side (the theatre does it); a link pasted into the code box isn't parsed |
+| WIN-6.2 | Code entry: normalised, and accepts a pasted link | C-6.2 | 🟨 | `App/MainWindow.Lobby.cs:282-332`, `Core/InviteLink.cs:28-29` | Spaces, dashes and case ignored (`InviteLink.NormaliseCode`); a pasted app, invite-page or web-app link joins that screen on that theatre. Unit; by-hand check pending |
 | WIN-6.3 | Invite link formats | C-6.3 | ✅ | `Core/InviteLink.cs:18-35` | unit (`InviteLinkTests`) |
 | WIN-6.5 | Join by code across every theatre | C-6.5 | ✅ | `Core/Net/TheatreNetwork.cs:98-130` | unit (`Resolve_finds_the_code…`, `Resolve_reports_unreachable…`) |
 | WIN-6.6 | Private join: password prompt in place | C-6.6 | ✅ | `App/MainWindow.Lobby.cs:282-332` (`JoinPasswordBox`) | live |
@@ -322,7 +315,7 @@ Problems the audit found in the released app, in the order to fix them:
 | WIN-17.3 | Formats: SRT, WebVTT, ASS/SSA | C-17.3 | ✅ | `Core/ScreenSession.cs:330-334` | unit (`Subtitle_formats_come_from_the_extension`) |
 | WIN-17.4 | Embedded tracks ("In the file") | C-17.4 | ✅ | `App/MainWindow.Subtitles.cs:96-97` | UI: manual |
 | WIN-17.6 | "Also share with viewers" (upload) | C-17.6 | ✅ | `Core/Net/TheatreApi.cs:35-60`, `App/MainWindow.Subtitles.cs:151-163` | live (`Shared_subtitles_reach_viewers_intact`). Tick "Also share" before loading; 1 MiB checked client-side |
-| WIN-17.7 | Stop sharing (unshare) | C-17.7 | ⬜ | `Core/ScreenSession.cs:347` (no caller) | No UI calls it |
+| WIN-17.7 | Stop sharing (unshare) | C-17.7 | 🟨 | `Core/ScreenSession.cs:347` (no caller) | "Stop sharing this file" in Subtitles for the chosen shared file (yours, or with `subtitles.share`; the theatre checks the rank); anyone showing it goes back to Off. by-hand check pending |
 | WIN-17.8 | Download shared subtitles | C-17.8 | ✅ | `Core/Net/TheatreApi.cs` | live. Cached in `%TEMP%\Kino\subs\<code>\` |
 | WIN-17.9 | Viewer's choice per item | C-17.9 | ✅ | `App/MainWindow.Subtitles.cs:83-136` | UI: manual |
 | WIN-17.10 | Timing offset per file, ±10 s | C-17.10 | ✅ | `App/MainWindow.Subtitles.cs:167-174` | unit (`Style_maps_to_libmpv_properties`) |
@@ -349,11 +342,11 @@ Problems the audit found in the released app, in the order to fix them:
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WIN-19.1 | Plain-language text for every error code | C-19.1 | 🟨 | `App/MainWindow.Lobby.cs:434-444` | `rate_limited` and `forbidden` show the theatre's raw text |
-| WIN-19.2 | Kicked, banned, closed or replaced: back to the lobby with the reason | C-19.2 | 🟨 | `App/MainWindow.xaml.cs:165-185` | Kicked, banned, closed: lobby with the reason. Replaced and give-ups: stay on the video page |
+| WIN-19.2 | Kicked, banned, closed or replaced: back to the lobby with the reason | C-19.2 | 🟨 | `App/MainWindow.xaml.cs:165-185` | Every end goes to the lobby with the reason: kicked, banned and closed in the theatre's words; replaced, a reconnect that gave up, and the rest from `SessionEnd` (unit). by-hand check pending |
 | WIN-19.3 | Reconnecting indicator, visible everywhere | C-19.3 | 🟨 | `App/MainWindow.xaml.cs` (`Reconnecting`), `App/MainWindow.Chrome.cs` (`SetStatus`) | On the top bar, so in fullscreen only while the bars show; the overlay copy is overwritten on the next tick |
-| WIN-19.4 | Errors and notices stay long enough to read | C-19.4 | 🟨 | `App/MainWindow.xaml.cs:300`, `App/MainWindow.Viewers.cs:44-55` | No toasts; errors go to `OverlayText`, rewritten every 250 ms |
+| WIN-19.4 | Errors and notices stay long enough to read | C-19.4 | 🟨 | `App/MainWindow.xaml.cs:300`, `App/MainWindow.Viewers.cs:44-55` | A notice area over the bottom of the video (`MainWindow.Toasts.cs`): rejected actions, rate limits and "Resumed at" stay 6 s; file, codec and YouTube errors stay until dismissed or the item changes; at most 3. Checked from a scripted screenshot (a file that won't play); by-hand check pending |
 | WIN-19.5 | `update_required` tells people to update | C-19.5 | ✅ | `App/MainWindow.Lobby.cs:440` | "This version of Kino is too old for that theatre. Please update." (no link) |
-| WIN-19.6 | Form errors shown where the form is | C-19.6 | 🟨 | `App/MainWindow.Screen.cs:77-78` | Settings-page errors go to the hidden overlay; `SettingsMessage` is never filled |
+| WIN-19.6 | Form errors shown where the form is | C-19.6 | 🟨 | `App/MainWindow.Screen.cs:77-78` | Settings-page errors (and the theatre's refusals while it is open) show on the page; create and join errors already did. by-hand check pending |
 | WIN-19.7 | Progress for slow actions | C-19.7 | ✅ | `SessionText`, `JoinMessage` | Connecting, joining, creating, reading files |
 | WIN-19.P1 | Local crash log | Platform-only | ✅ | `App/App.xaml.cs:13-28` | `crash.log` in the data folder; unobserved task exceptions are swallowed |
 
@@ -503,3 +496,4 @@ Problems the audit found in the released app, in the order to fix them:
 - 2026-11-25: first version, generated from the master roadmap after a full audit of the code and tests at `0e86b29`.
 - 2026-12-01: the player relayout (WIN-12.12 to WIN-12.14, WIN-12.P4) and the keyboard fix; "Keyboard shortcuts" left
   Fix first; WIN-12.5 and WIN-12.6 went back to 🟨 until checked by hand in the new layout.
+- 2026-12-01: Fix first items 1 to 6 and 8 fixed (see above); only the CI live tests are left.

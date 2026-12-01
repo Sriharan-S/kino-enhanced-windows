@@ -80,12 +80,23 @@ public class LocalPrefsTests
         {
             p.SetResume("x", 123.4, 600, T0);
             p.BoostAccepted = true;
+            p.DisplayName = "Alice";
             p.Save(file);
             var back = LocalPrefs.Load(file);
             Assert.Equal(FitMode.Fill, back.ViewFor("x").Fit);
             Assert.Equal(123.4, back.ResumeAt("x"));
             Assert.True(back.BoostAccepted);
+            Assert.Equal("Alice", back.DisplayName);
         }
         finally { File.Delete(file); }
     }
+
+    [Theory]
+    [InlineData("  Alice  ", "Alice")]
+    [InlineData("", null)]
+    [InlineData("   ", null)]
+    [InlineData(null, null)]
+    [InlineData("abcdefghijklmnopqrstuvwxyz0123456789", "abcdefghijklmnopqrstuvwxyz012345")]
+    public void Names_are_trimmed_and_at_most_32_characters(string? input, string? expected) =>
+        Assert.Equal(expected, LocalPrefs.CleanName(input));
 }

@@ -1,0 +1,98 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
+
+namespace Kino;
+
+/// <summary>
+/// Notices over the bottom of the video (C-19.4): a rejected action, a rate limit, "Resumed at…" stay 6 s; errors that
+/// need an action (a file that won't play, a codec, YouTube) stay until dismissed or the item changes. At most 3. Nothing
+/// else writes here, unlike the sync overlay, which rewrites itself every tick.
+/// </summary>
+public sealed partial class MainWindow
+{
+    private const int ToastSeconds = 6, MaxToasts = 3;
+    private const double ToastWidth = 380;
+
+    /// <summary>Shows a notice; the same text again replaces the old one (and restarts its time).</summary>
+    private void Toast(string text, bool sticky = false)
+    {
+        foreach (var old in ToastStack.Children.OfType<Border>().Where(b => (b.Tag as ToastTag)?.Text == text).ToList())
+            ToastStack.Children.Remove(old);
+
+        var message = new TextBlock { Text = text, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var grid = new Grid { ColumnSpacing = 8 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(message);
+        var box = new Border
+        {
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xE6, 0x20, 0x20, 0x20)),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12, 8, 8, 8),
+            Child = grid,
+            Tag = new ToastTag(text, sticky),
+        };
+        if (sticky)
+        {
+            var close = new Button { Content = "Dismiss", Padding = new Thickness(8, 2, 8, 2), RequestedTheme = ElementTheme.Dark };
+            close.Click += (_, _) => RemoveToast(box);
+            Grid.SetColumn(close, 1);
+            grid.Children.Add(close);
+        }
+        ToastStack.Children.Add(box);
+        while (ToastStack.Children.Count > MaxToasts) ToastStack.Children.RemoveAt(0);
+        if (!sticky)
+        {
+            var timer = _ui.CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(ToastSeconds);
+            timer.IsRepeating = false;
+            timer.Tick += (_, _) => RemoveToast(box);
+            timer.Start();
+        }
+        UpdateToasts();
+    }
+
+    private void RemoveToast(Border box)
+    {
+        ToastStack.Children.Remove(box);
+        UpdateToasts();
+    }
+
+    /// <summary>A new item or file: errors about the old one no longer apply.</summary>
+    private void ClearStickyToasts()
+    {
+        foreach (var b in ToastStack.Children.OfType<Border>().Where(b => (b.Tag as ToastTag)?.Sticky == true).ToList())
+            ToastStack.Children.Remove(b);
+        UpdateToasts();
+    }
+
+    private void ClearToasts()
+    {
+        ToastStack.Children.Clear();
+        UpdateToasts();
+    }
+
+    private void UpdateToasts()
+    {
+        ToastPopup.IsOpen = ToastStack.Children.Count > 0 && _page == Page.Video;
+        if (ToastPopup.IsOpen) LayoutOverlays();
+    }
+
+    /// <summary>Bottom centre of the video, clear of the fullscreen bars. Called from <see cref="LayoutOverlays"/>.</summary>
+    private void LayoutToasts(Point origin, double bottomInset)
+    {
+        double width = Math.Min(ToastWidth, Math.Max(200, VideoArea.ActualWidth - 32));
+        ToastStack.Width = width;
+        ToastStack.Measure(new Size(width, double.PositiveInfinity));
+        ToastPopup.HorizontalOffset = origin.X + Math.Max(16, (VideoArea.ActualWidth - width) / 2);
+        ToastPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottomInset - ToastStack.DesiredSize.Height);
+    }
+
+    private sealed record ToastTag(string Text, bool Sticky);
+
+    /// <summary>libmpv's errors: a file or codec it can't play needs an action; a failed command is only worth a moment.</summary>
+    private static bool NeedsAction(string playerError) =>
+        playerError.StartsWith("Can't play", StringComparison.Ordinal) || playerError.Contains("codec", StringComparison.OrdinalIgnoreCase);
+}

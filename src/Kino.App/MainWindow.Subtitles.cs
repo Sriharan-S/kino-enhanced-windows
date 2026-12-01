@@ -112,6 +112,7 @@ public sealed partial class MainWindow
 
         bool canShare = _session is { CurrentItem: not null } ss && ss.Can(Permissions.SubtitlesShare);
         ShareSubBox.Visibility = canShare ? Visibility.Visible : Visibility.Collapsed;
+        UpdateUnshareButton();
 
         var st = _prefs.Subtitles.Clamped();
         SubOffsetBox.Value = CurrentSubOffset;
@@ -132,7 +133,39 @@ public sealed partial class MainWindow
         int i = SubSourceChoice.SelectedIndex;
         if (i < 0 || i >= _subOptions.Count) return;
         _subChoices[key] = _subOptions[i];
+        UpdateUnshareButton();
         await ApplyChoiceAsync(_subOptions[i]);
+    }
+
+    /// <summary>The shared file chosen now, if this viewer may stop sharing it: their own, or with `subtitles.share` (C-17.7).</summary>
+    private SubMeta? UnshareableSub()
+    {
+        int i = SubSourceChoice.SelectedIndex;
+        if (_session is not { } s || i < 0 || i >= _subOptions.Count || _subOptions[i] is not SubShared sh) return null;
+        var meta = s.Subs.FirstOrDefault(x => x.Id == sh.Id);
+        return meta is not null && (meta.From == s.Self?.Id || s.Can(Permissions.SubtitlesShare)) ? meta : null;
+    }
+
+    private void UpdateUnshareButton() =>
+        UnshareSubButton.Visibility = UnshareableSub() is null ? Visibility.Collapsed : Visibility.Visible;
+
+    private async void OnUnshareSubClick(object sender, RoutedEventArgs e)
+    {
+        if (_session is not { } s || UnshareableSub() is not { } meta) return;
+        await s.UnshareSubtitleAsync(meta.Id); // the theatre checks the rank; a refusal comes back as a notice
+        ShowSubStatus($"Stopped sharing {meta.Name}.");
+    }
+
+    /// <summary>A shared file was removed: anyone showing it goes back to Off (C-17.7).</summary>
+    private void DropRemovedSharedChoices()
+    {
+        if (_session is not { } s) return;
+        foreach (var (key, choice) in _subChoices.ToList())
+        {
+            if (choice is not SubShared sh || s.Subs.Any(x => x.Id == sh.Id)) continue;
+            _subChoices[key] = new SubOff();
+            if (key == SubKey) _player.SelectSubtitle(null);
+        }
     }
 
     private async void OnLoadSubtitleClick(object sender, RoutedEventArgs e)
