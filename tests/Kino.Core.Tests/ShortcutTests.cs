@@ -91,4 +91,17 @@ public class ShortcutTests
     [InlineData(-3, "00:00:00")]
     [InlineData(double.NaN, "00:00:00")]
     public void Time_labels_are_hh_mm_ss(double seconds, string text) => Assert.Equal(text, TimeText.Format(seconds));
+
+    [Fact]
+    public void Seek_bar_maps_the_pointer_to_a_time_with_the_thumb_inset()
+    {
+        Assert.Equal(0, SeekBar.TimeAt(9, 218, 100));
+        Assert.Equal(100, SeekBar.TimeAt(209, 218, 100));
+        Assert.Equal(50, SeekBar.TimeAt(109, 218, 100));
+        Assert.Equal(0, SeekBar.TimeAt(-30, 218, 100)); // clamped
+        Assert.Equal(100, SeekBar.TimeAt(900, 218, 100));
+        Assert.Null(SeekBar.TimeAt(109, 218, 0)); // unknown length
+        Assert.Equal(109, SeekBar.XAt(50, 218, 100));
+        Assert.Equal(37.5, SeekBar.TimeAt(SeekBar.XAt(37.5, 218, 100), 218, 100)!.Value, 6);
+    }
 }

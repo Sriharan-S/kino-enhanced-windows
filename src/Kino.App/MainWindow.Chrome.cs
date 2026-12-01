@@ -63,6 +63,11 @@ public sealed partial class MainWindow
         TransportBar.SizeChanged += (_, _) => { if (_fullscreen) LayoutOverlays(); };
         SeekSlider.SizeChanged += (_, _) => DrawChapters();
         TimeTextConverter.Label = ChapterAt;
+        // The slider handles the pointer itself, so listen to handled events too.
+        SeekSlider.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnSeekPointer), true);
+        SeekSlider.AddHandler(UIElement.PointerExitedEvent, new PointerEventHandler((_, _) => { _seekHover = null; UpdateSeekPreview(); }), true);
+        SeekSlider.GotFocus += (_, _) => UpdateSeekPreview();
+        SeekSlider.LostFocus += (_, _) => UpdateSeekPreview();
 
         // Shortcuts are handled on the way down (preview), before a focused control can take the key. The bars are
         // registered too: in fullscreen they live in popups, outside Root's tree.
@@ -213,6 +218,38 @@ public sealed partial class MainWindow
             item.Click += (_, _) => _player.SelectAudio(id);
             AudioMenu.Items.Add(item);
         }
+    }
+
+    // ---- Seek bar preview (C-12.4) ---------------------------------------------------------------------
+
+    private double? _seekHover; // the time under the pointer
+
+    private void OnSeekPointer(object sender, PointerRoutedEventArgs e)
+    {
+        _seekHover = SeekBar.TimeAt(e.GetCurrentPoint(SeekSlider).Position.X, SeekSlider.ActualWidth, _duration);
+        UpdateSeekPreview();
+    }
+
+    /// <summary>Above the seek bar: the drag's time, else the time under the pointer, else (with keyboard focus) the position.</summary>
+    private void UpdateSeekPreview()
+    {
+        bool focused = FocusManager.GetFocusedElement(Root.XamlRoot) == SeekSlider;
+        double? t = _seekDragging ? SeekSlider.Value : _seekHover ?? (focused ? SeekSlider.Value : null);
+        if (t is not double seconds || !(_duration > 0) || SeekSlider.XamlRoot is null || (_fullscreen && !_controlsShown))
+        {
+            SeekPreviewPopup.IsOpen = false;
+            return;
+        }
+        SeekPreviewText.Text = TimeTextConverter.Label?.Invoke(seconds) is { } chapter
+            ? $"{TimeText.Format(seconds)} · {chapter}"
+            : TimeText.Format(seconds);
+        SeekPreviewBox.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = SeekPreviewBox.DesiredSize;
+        Point origin = SeekSlider.TransformToVisual(null).TransformPoint(new Point(0, 0));
+        double x = origin.X + SeekBar.XAt(seconds, SeekSlider.ActualWidth, _duration) - size.Width / 2;
+        SeekPreviewPopup.HorizontalOffset = Math.Max(0, x);
+        SeekPreviewPopup.VerticalOffset = origin.Y - size.Height - 2;
+        SeekPreviewPopup.IsOpen = true;
     }
 
     // ---- Chapters on the seek bar -----------------------------------------------------------------------
@@ -390,6 +427,7 @@ public sealed partial class MainWindow
     {
         _controlsShown = false;
         _videoHost.CursorHidden = true;
+        SeekPreviewPopup.IsOpen = false;
         LayoutOverlays();
         Fade(0, _animations ? 200 : 100, () =>
         {

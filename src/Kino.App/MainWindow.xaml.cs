@@ -350,6 +350,7 @@ public sealed partial class MainWindow : Window
     private void OnPosition(double pos)
     {
         if (!_seekDragging) SeekSlider.Value = Math.Min(pos, SeekSlider.Maximum);
+        if (SeekPreviewPopup.IsOpen && _seekHover is null) UpdateSeekPreview(); // the focused value moved
         ElapsedText.Text = TimeTextConverter.Format(pos);
         TotalText.Text = TimeTextConverter.Format(_duration);
     }
@@ -409,6 +410,7 @@ public sealed partial class MainWindow : Window
     {
         _seekDragging = false;
         SeekTo(SeekSlider.Value);
+        UpdateSeekPreview();
     }
 
 

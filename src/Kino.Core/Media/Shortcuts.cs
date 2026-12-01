@@ -88,3 +88,21 @@ public static class TimeText
         return $"{s / 3600:00}:{s / 60 % 60:00}:{s % 60:00}";
     }
 }
+
+/** Seek bar geometry (C-12.4): the thumb's centre runs from half its width to the bar's width minus half of it. */
+public static class SeekBar
+{
+    /** WinUI's horizontal slider thumb width. */
+    public const double ThumbWidth = 18;
+
+    /// <summary>The time under a pointer at <paramref name="x"/> from the bar's left edge, clamped; null if the length is unknown.</summary>
+    public static double? TimeAt(double x, double width, double duration, double thumb = ThumbWidth)
+    {
+        if (!(duration > 0) || !(width > thumb)) return null;
+        return Math.Clamp((x - thumb / 2) / (width - thumb), 0, 1) * duration;
+    }
+
+    /// <summary>Where the thumb's centre is for a time: the inverse of <see cref="TimeAt"/>.</summary>
+    public static double XAt(double seconds, double width, double duration, double thumb = ThumbWidth) =>
+        thumb / 2 + (duration > 0 ? Math.Clamp(seconds / duration, 0, 1) : 0) * (width - thumb);
+}

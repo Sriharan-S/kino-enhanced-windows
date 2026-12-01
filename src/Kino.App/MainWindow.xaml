@@ -569,8 +569,7 @@
                            AutomationProperties.Name="Elapsed" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                 <Grid Grid.Column="1">
                     <Slider x:Name="SeekSlider" VerticalAlignment="Center" Minimum="0" Maximum="1" StepFrequency="0.1"
-                            IsThumbToolTipEnabled="True" ThumbToolTipValueConverter="{StaticResource TimeText}"
-                            AllowFocusOnInteraction="False" AutomationProperties.Name="Seek"
+                            IsThumbToolTipEnabled="False" AllowFocusOnInteraction="False" AutomationProperties.Name="Seek"
                             PointerCaptureLost="OnSeekCommitted" KeyUp="OnSeekKey" />
                     <!-- Chapter marks over the track; they don't take the mouse. -->
                     <Canvas x:Name="ChapterTicks" IsHitTestVisible="False" Height="10" VerticalAlignment="Center" />
@@ -732,5 +731,12 @@
         <!-- Fullscreen: the bars move in here, over the video (windowed popups draw above the video window). -->
         <Popup x:Name="TopBarPopup" ShouldConstrainToRootBounds="False" />
         <Popup x:Name="BottomBarPopup" ShouldConstrainToRootBounds="False" />
+
+        <!-- The time under the pointer above the seek bar (C-12.4); also while dragging and with keyboard focus. -->
+        <Popup x:Name="SeekPreviewPopup" ShouldConstrainToRootBounds="False" IsHitTestVisible="False">
+            <Border x:Name="SeekPreviewBox" Background="#E6101218" CornerRadius="6" Padding="7,2">
+                <TextBlock x:Name="SeekPreviewText" Foreground="White" FontFamily="Consolas" FontSize="12" />
+            </Border>
+        </Popup>
     </Grid>
 </Window>
