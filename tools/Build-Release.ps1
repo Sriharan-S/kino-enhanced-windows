@@ -35,6 +35,16 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 $iscc = if ($SkipInstaller) { $null } else { & (Join-Path $PSScriptRoot 'Get-InnoSetup.ps1') }
 $platform = @{ x64 = 'x64'; x86 = 'x86'; arm64 = 'ARM64' }
 
+# A Kino started from dist\publish holds its files open: deleting the folder would fail half-way and leave that copy
+# missing files. Refuse before anything is deleted.
+if (-not $PackageFrom) {
+    $busy = foreach ($x in $Arch) {
+        $folder = Join-Path $dist "publish\$x\Kino"
+        Get-Process Kino -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($folder, [StringComparison]::OrdinalIgnoreCase) }
+    }
+    if ($busy) { throw "Kino is running from dist\publish (process $(@($busy.Id) -join ', ')). Close it and run again; nothing was deleted." }
+}
+
 foreach ($a in $Arch) {
     Write-Host "`n=== $a ==="
     if ($PackageFrom) {
