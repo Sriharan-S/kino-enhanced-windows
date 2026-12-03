@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 184 · 🟨 50 · ⬜ 57 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 185 · 🟨 50 · ⬜ 56 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -195,7 +195,7 @@ links the changelog promised (WIN-6.2).
 | WIN-11.1 | Sync only, never stream | C-11.1 | ✅ |  | By design: no media is ever sent |
 | WIN-11.2 | Clock sync burst on join | C-11.2 | ✅ | `Core/Sync/ClockSync.cs`, `Core/ScreenSession.cs:510-519` | unit (`ClockSyncTests`) |
 | WIN-11.3 | Periodic re-sync and smoothing | C-11.3 | ✅ | `Core/Sync/ClockSync.cs:47-49`, `Core/ScreenSession.cs:538-542` | unit (`Blends_small_changes_and_replaces_large_jumps`) |
-| WIN-11.4 | Immediate re-sync when RTT jumps by more than 50% | C-11.4 | ⬜ |  | No such code |
+| WIN-11.4 | Immediate re-sync when RTT jumps by more than 50% | C-11.4 | ✅ | `Core/Sync/ClockSync.cs` (`RttJumped`), `Core/ScreenSession.cs` (`PingBurstAsync`) | As defined in §14.3: a 3-sample re-sync round whose RTT (median of its best 3) is over 1.5 × the committed RTT and at least 20 ms more is not committed; an 8-sample burst runs at once instead (at most once per 10 s). No extra messages (§20). Unit tests; live test against Aurora |
 | WIN-11.5 | Anchors and `seq` ordering | C-11.5 | ✅ | `Core/Sync/SyncEngine.cs:119-137` | unit (`Stale_anchors_are_ignored`) |
 | WIN-11.6 | Expected position (latency compensation) | C-11.6 | ✅ | `Core/Sync/SyncEngine.cs` | unit (`SyncEngineTests`) |
 | WIN-11.7 | Scheduled start | C-11.7 | ✅ | `Core/Sync/SyncEngine.cs:192-197` | unit (scheduled start on time) |

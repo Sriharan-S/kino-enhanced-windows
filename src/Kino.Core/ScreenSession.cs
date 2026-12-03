@@ -554,6 +554,19 @@ public sealed class ScreenSession : IAsyncDisposable
             await Task.Delay(_settings.BurstInterval);
         }
         await Task.Delay(500); // let the last pongs arrive
+
+        // A re-sync round that saw the RTT jump (C-11.4): don't let it move the clock; measure the new path fully.
+        double pending = _clock.PendingRttMs;
+        if (samples < _settings.BurstSamples && _clock.IsSynced && ClockSync.RttJumped(pending, _clock.RttMs)
+            && _clock.LocalNowMs - _lastRttJumpBurst >= SyncSettings.RttJumpCooldown.TotalMilliseconds)
+        {
+            _lastRttJumpBurst = _clock.LocalNowMs;
+            RttJumpBursts++;
+            Diag.Add("clock", $"rtt jumped to {pending:0.0} ms (was {_clock.RttMs:0.0}): full burst");
+            _clock.DiscardSamples();
+            await PingBurstAsync(_settings.BurstSamples);
+            return;
+        }
         if (_clock.Commit())
         {
             Diag.Add("clock", $"offset={_clock.Offset:0.0} rtt={_clock.RttMs:0.0}");
@@ -571,6 +584,14 @@ public sealed class ScreenSession : IAsyncDisposable
 
     /// <summary>Test hook: the next tick comes this much later than it did, as after a sleep.</summary>
     internal void SimulateTickGap(double ms) => Interlocked.Exchange(ref _tickGapForTest, ms);
+
+    private double _lastRttJumpBurst = double.NegativeInfinity;
+
+    /// <summary>Full clock bursts run because a re-sync round saw the RTT jump (C-11.4).</summary>
+    internal int RttJumpBursts { get; private set; }
+
+    /// <summary>Test hook: runs one re-sync round now, as the 2-minute timer does.</summary>
+    internal Task ResyncNowAsync() => PingBurstAsync(_settings.ResyncSamples);
 
     /// <summary>Full clock bursts run because of a tick gap (C-11.23).</summary>
     internal int GapBursts { get; private set; }

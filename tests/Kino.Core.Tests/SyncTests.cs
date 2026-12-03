@@ -304,6 +304,29 @@ public class AnchorTests
     }
 }
 
+public class RttJumpTests
+{
+    [Theory]
+    [InlineData(80, 50, true)]
+    [InlineData(74, 50, false)]           // under 1.5 ×
+    [InlineData(19, 10, false)]           // 1.9 × but only 9 ms more: noise
+    [InlineData(31, 10, true)]
+    [InlineData(80, double.NaN, false)]   // nothing committed yet
+    public void A_jump_is_over_one_and_a_half_times_and_at_least_20_ms_more(double round, double committed, bool jumped) =>
+        Assert.Equal(jumped, ClockSync.RttJumped(round, committed));
+
+    [Fact]
+    public void The_pending_round_shows_its_RTT_and_can_be_dropped()
+    {
+        var clock = new ClockSync(() => 0);
+        foreach (double rtt in new[] { 90.0, 30, 70, 40 }) clock.AddSample(0, 0, rtt);
+        Assert.Equal(40, clock.PendingRttMs); // median of the best 3: 30, 40, 70
+        clock.DiscardSamples();
+        Assert.True(double.IsNaN(clock.PendingRttMs));
+        Assert.False(clock.Commit());
+    }
+}
+
 public class TickGapTests
 {
     [Theory]

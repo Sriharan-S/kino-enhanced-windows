@@ -31,6 +31,32 @@ public sealed class ClockSync
         lock (_gate) _samples.Add((rtt, ts - (t0 + t1) / 2.0));
     }
 
+    /// <summary>The RTT the collected samples would commit (median of the best 3), or NaN with none.</summary>
+    public double PendingRttMs
+    {
+        get
+        {
+            lock (_gate) return Median(_samples.OrderBy(s => s.Rtt).Take(3).Select(s => s.Rtt));
+        }
+    }
+
+    /// <summary>Test hook: as if the last commit had measured this RTT.</summary>
+    internal void SetCommittedRttForTest(double ms) => RttMs = ms;
+
+    /// <summary>Drops the collected samples without committing them.</summary>
+    public void DiscardSamples()
+    {
+        lock (_gate) _samples.Clear();
+    }
+
+    /// <summary>
+    /// C-11.4: the round's RTT is over 1.5 × the committed RTT and at least 20 ms more (below that it is noise). Its
+    /// offsets would carry the new path's delay, so a full burst measures the new path instead.
+    /// </summary>
+    public static bool RttJumped(double roundRttMs, double committedRttMs) =>
+        committedRttMs > 0 && roundRttMs > SyncSettings.RttJumpFactor * committedRttMs
+        && roundRttMs - committedRttMs >= SyncSettings.RttJumpMinMs;
+
     /// <summary>Applies the collected samples: best 3 by RTT, median offset; blended unless the jump is large.</summary>
     public bool Commit()
     {

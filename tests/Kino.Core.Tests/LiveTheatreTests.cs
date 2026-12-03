@@ -74,6 +74,22 @@ public class LiveTheatreTests
     }
 
     [LiveFact]
+    public async Task A_resync_round_that_sees_the_RTT_jump_runs_a_full_burst_instead()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, _) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("RTT jump test", "public"), "Host");
+        await using var _session = host;
+        host.Clock.SetCommittedRttForTest(1); // as if the last commit had measured 1 ms: any real path is a jump (C-11.4)
+        await host.ResyncNowAsync();
+        Assert.Equal(1, host.RttJumpBursts);
+        Assert.True(host.Clock.RttMs > 1); // the full burst committed the real path
+        await host.ResyncNowAsync(); // within 10 s: an ordinary round, committed
+        Assert.Equal(1, host.RttJumpBursts);
+    }
+
+    [LiveFact]
     public async Task A_long_gap_between_ticks_runs_a_full_clock_burst()
     {
         if (Url is null) return;

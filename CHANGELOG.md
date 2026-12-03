@@ -5,6 +5,8 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Network changes:** when a clock re-sync sees the ping time jump (over 1.5 × and 20 ms more), the clock is measured
+  again fully at once instead of being nudged by the slower samples.
 - **Show sync details over the video** (Picture and sound) is now remembered between launches. It stays on by default
   for now.
 - **After sleep or a lock:** the clock re-syncs fully as soon as Kino notices the gap, as the web does, instead of

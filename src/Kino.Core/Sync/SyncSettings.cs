@@ -27,6 +27,12 @@ public sealed record SyncSettings
     public const double OffsetReplaceThresholdMs = 100;
     public const double OffsetBlendOld = 0.8;
 
+    // RTT jump (C-11.4): a re-sync round whose RTT is this much above the committed one is set aside for a full burst.
+    // Judged on the re-sync's own samples, so it costs no extra messages (§20).
+    public const double RttJumpFactor = 1.5;
+    public const double RttJumpMinMs = 20;
+    public static readonly TimeSpan RttJumpCooldown = TimeSpan.FromSeconds(10);
+
     // Drift measurement
     public TimeSpan Tick { get; init; } = TimeSpan.FromMilliseconds(250);
     public int DriftWindow { get; init; } = 5;
