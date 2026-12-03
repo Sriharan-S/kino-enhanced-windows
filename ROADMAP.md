@@ -337,7 +337,7 @@ links the changelog promised (WIN-6.2).
 | WIN-18.7 | Chat permissions and muted state | C-18.7 | ✅ | `App/MainWindow.Chat.cs:75-83` | Input disabled, "You are muted in this screen" |
 | WIN-18.8 | Chat pop-ups over the video | C-18.8 | 🟨 | `App/MainWindow.Chat.cs` (`PopChat`, `LayoutChatPops`), `ChatPopPopup` | A windowed popup bottom left (above libmpv), also in fullscreen, clear of the bars; reactions float above it. Built; checked by code review on 2026-12-03, not by hand |
 | WIN-18.9 | Mute someone's pop-ups, only for you | C-18.9 | 🟨 | `Core/Media/LocalPrefs.cs` (`ChatQuiet`), `App/MainWindow.Chat.cs` (`SetQuiet`, `AddQuietItems`) | Viewer menu, the pop-up's Mute button, a message's right-click; kept per screen in `prefs.json`; the viewer row says "pop-ups muted". Unit (prefs); UI not checked by hand |
-| WIN-18.10 | Hide someone's chat, only for you | C-18.10 | 🟨 | same | Messages and reactions not shown, no unread, "N messages from people you hid"; "chat hidden" on the row. Unit (prefs); UI not checked by hand |
+| WIN-18.10 | Hide someone's chat, only for you | C-18.10 | 🟨 | same | Messages and reactions not shown, no unread, "N messages from people you hid" with Show them (also for people who have left); "chat hidden" on the row. Unit (prefs); UI not checked by hand |
 
 ## WIN-19. Notices, errors and resilience
 
