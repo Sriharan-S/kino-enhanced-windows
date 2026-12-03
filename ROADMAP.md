@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 180 · 🟨 45 · ⬜ 62 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 180 · 🟨 48 · ⬜ 63 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -335,6 +335,9 @@ links the changelog promised (WIN-6.2).
 | WIN-18.5 | Pasted GIF links | C-18.5 | ✅ | `Core/Chat/GifSearch.cs:53-56` | unit (`Gif_links_match_the_theatre_allow_list`) |
 | WIN-18.6 | System messages | C-18.6 | ✅ | `App/ChatRow.cs:20-25` | UI: manual |
 | WIN-18.7 | Chat permissions and muted state | C-18.7 | ✅ | `App/MainWindow.Chat.cs:75-83` | Input disabled, "You are muted in this screen" |
+| WIN-18.8 | Chat pop-ups over the video | C-18.8 | 🟨 | `App/MainWindow.Chat.cs` (`PopChat`, `LayoutChatPops`), `ChatPopPopup` | A windowed popup bottom left (above libmpv), also in fullscreen, clear of the bars; reactions float above it. Built; checked by code review on 2026-12-03, not by hand |
+| WIN-18.9 | Mute someone's pop-ups, only for you | C-18.9 | 🟨 | `Core/Media/LocalPrefs.cs` (`ChatQuiet`), `App/MainWindow.Chat.cs` (`SetQuiet`, `AddQuietItems`) | Viewer menu, the pop-up's Mute button, a message's right-click; kept per screen in `prefs.json`; the viewer row says "pop-ups muted". Unit (prefs); UI not checked by hand |
+| WIN-18.10 | Hide someone's chat, only for you | C-18.10 | 🟨 | same | Messages and reactions not shown, no unread, "N messages from people you hid"; "chat hidden" on the row. Unit (prefs); UI not checked by hand |
 
 ## WIN-19. Notices, errors and resilience
 
@@ -360,6 +363,7 @@ links the changelog promised (WIN-6.2).
 | WIN-20.4 | Update notice | C-20.4 | ✅ | `Core/Updates.cs`, `App/MainWindow.Updates.cs` | unit (`UpdatesTests`). Once per launch, 5 s after start; no UI to turn it off |
 | WIN-20.6 | Bundled theatre list matches `servers.json` | C-20.6 | ✅ | `Core/Net/TheatreDirectory.cs` (`Bundled`) | Aurora and Nova |
 | WIN-20.7 | About: version, licence, credits, privacy | C-20.7 | 🟨 | `App/MainWindow.Updates.cs:13,21` (`VersionText`) | `VersionText` "Kino 0.1.0" in the lobby only; no About page |
+| WIN-20.8 | Production defaults: only media, controls and interactions on by default | C-20.8 | ⬜ |  | The connection overlay off by default; at the final production release |
 | WIN-20.P1 | Installer: per user, no admin, uninstaller | Platform-only (C-20.1) | ✅ | `installer/Kino.iss` | `PrivilegesRequired=lowest`; admins may install for all users; uninstall offers to delete `%LOCALAPPDATA%\Kino`; Windows 10 19041+ |
 | WIN-20.P2 | Portable edition | Platform-only (C-20.1) | ✅ | `Core/KinoPaths.cs:10-16`, `tools/Build-Release.ps1:63-88` | A `portable` file next to `Kino.exe` puts data in `Data\`; own single-instance pipe |
 | WIN-20.P3 | x64, x86 and ARM64 builds | Platform-only (C-20.1) | ✅ | `App/Kino.App.csproj:13-17`, `.github/workflows/release.yml:51-53` |  |
@@ -427,7 +431,7 @@ links the changelog promised (WIN-6.2).
 | WIN-23.7 | Screen-by-screen redesign | C-23.7 | ⬜ |  | Sub-tasks C-23.7.1 to C-23.7.22 below |
 | WIN-23.8 | Accessibility, WCAG 2.2 AA | C-23.8 | ⬜ |  |  |
 | WIN-23.9 | Localisation readiness | C-23.9 | ⬜ |  |  |
-| WIN-23.10 | Per-platform implementation | C-23.10 | ⬜ |  | Detail in each platform roadmap (WIN-23, WEB-23) |
+| WIN-23.10 | Per-platform implementation | C-23.10 | ⬜ |  | Native WinUI 3 / Fluent controls with the Kino accent, at least for now (owner, 2026-12-03); includes the side panel relayout |
 | WIN-23.11 | Visual regression testing | C-23.11 | ⬜ |  |  |
 | WIN-23.12 | Usability testing | C-23.12 | ⬜ |  |  |
 | WIN-23.13 | Rollout | C-23.13 | ⬜ |  |  |
