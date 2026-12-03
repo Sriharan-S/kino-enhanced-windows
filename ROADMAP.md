@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 179 · 🟨 45 · ⬜ 62 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 180 · 🟨 45 · ⬜ 62 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -347,6 +347,7 @@ links the changelog promised (WIN-6.2).
 | WIN-19.5 | `update_required` tells people to update | C-19.5 | ✅ | `App/MainWindow.Lobby.cs:440` | "This version of Kino is too old for that theatre. Please update." (no link) |
 | WIN-19.6 | Form errors shown where the form is | C-19.6 | 🟨 | `App/MainWindow.Screen.cs:77-78` | Settings-page errors (and the theatre's refusals while it is open) show on the page; create and join errors already did. by-hand check pending |
 | WIN-19.7 | Progress for slow actions | C-19.7 | ✅ | `SessionText`, `JoinMessage` | Connecting, joining, creating, reading files |
+| WIN-19.8 | Diagnostics log anyone can save | C-19.8 | ✅ | `Core/Diag.cs`, `App/MainWindow.Screen.cs` (`OnSaveDiagnosticsClick`) | Screen settings → Save diagnostics…: the last 3000 lines of what was received, sent and done (anchors, commands, clock, zones, seeks, play, pause, speed, loads), a position jump the player made by itself marked `JUMP`; no chat, file names scrubbed. Unit (`SessionEndTests`); checked by code review and tests on 2026-12-02, not by hand. `--synclog` stays for the engine's every tick |
 | WIN-19.P1 | Local crash log | Platform-only | ✅ | `App/App.xaml.cs:13-28` | `crash.log` in the data folder; unobserved task exceptions are swallowed |
 
 ## WIN-20. Builds, distribution and updates
