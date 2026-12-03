@@ -74,6 +74,21 @@ public class LiveTheatreTests
     }
 
     [LiveFact]
+    public async Task A_long_gap_between_ticks_runs_a_full_clock_burst()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, _) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Gap test", "public"), "Host");
+        await using var _session = host;
+        host.SimulateTickGap(10_000); // as if the PC slept for 10 s (C-11.23)
+        await WaitFor(host, () => host.GapBursts == 1);
+        await Task.Delay(3000); // 8 pings, then the commit
+        Assert.True(host.Clock.IsSynced);
+        Assert.Equal(1, host.GapBursts);
+    }
+
+    [LiveFact]
     public async Task Network_drop_reconnects_silently_and_kick_does_not()
     {
         if (Url is null) return;

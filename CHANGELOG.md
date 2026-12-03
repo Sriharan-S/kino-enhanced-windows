@@ -5,6 +5,8 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **After sleep or a lock:** the clock re-syncs fully as soon as Kino notices the gap, as the web does, instead of
+  waiting for the next periodic re-sync.
 - **Media keys and Windows' media overlay:** they show what's playing and in which screen; play, pause, next and
   previous go through the screen like the buttons do (with the same permissions).
 - **Drag files in** from Explorer: on the video, a hint says what the drop does. One file while the current item needs

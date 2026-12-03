@@ -561,6 +561,20 @@ public sealed class ScreenSession : IAsyncDisposable
         }
     }
 
+    /// <summary>A tick this late means the PC slept, was locked into a suspend, or the app froze (§14.11; as the web).</summary>
+    public const double GapMs = 3000;
+
+    /// <summary>The engine's step for a tick: capped at 1 s, so a long gap isn't one huge correction step.</summary>
+    public static double EngineStep(double elapsedMs) => Math.Min(Math.Max(elapsedMs, 0), 1000) / 1000.0;
+
+    private double _tickGapForTest;
+
+    /// <summary>Test hook: the next tick comes this much later than it did, as after a sleep.</summary>
+    internal void SimulateTickGap(double ms) => Interlocked.Exchange(ref _tickGapForTest, ms);
+
+    /// <summary>Full clock bursts run because of a tick gap (C-11.23).</summary>
+    internal int GapBursts { get; private set; }
+
     private async Task RunLoop()
     {
         using var timer = new PeriodicTimer(_settings.Tick);
@@ -572,10 +586,18 @@ public sealed class ScreenSession : IAsyncDisposable
             while (await timer.WaitForNextTickAsync(_cts.Token).ConfigureAwait(false))
             {
                 double now = _clock.LocalNowMs;
-                double gap = now - last;
-                Engine.Tick(gap / 1000.0);
+                double gap = now - last + Interlocked.Exchange(ref _tickGapForTest, 0);
+                Engine.Tick(EngineStep(gap));
                 last = now;
                 if (gap > 1000) Diag.Add("tick", $"late by {gap:0} ms");
+                // The clock may have jumped while the PC slept, and the connection may have survived it (a short
+                // suspend, a lock): re-sync the clock fully, as on joining, rather than wait for the next re-sync.
+                if (gap > GapMs && !IsReconnecting)
+                {
+                    lastResync = now;
+                    GapBursts++;
+                    _ = PingBurstAsync(_settings.BurstSamples);
+                }
                 if (Engine.Status.Zone != _lastZone)
                 {
                     Diag.Add("zone", $"{_lastZone?.ToString() ?? "none"} → {Engine.Status.Zone} drift={Engine.Status.Drift:0.000} rate={Engine.Status.Rate:0.0000}");

@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 183 · 🟨 49 · ⬜ 59 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 184 · 🟨 48 · ⬜ 59 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -219,7 +219,7 @@ links the changelog promised (WIN-6.2).
 | WIN-11.20 | Personal sync offset | C-11.20 | ✅ | `Core/Sync/SyncEngine.cs:103`, `App/MainWindow.Player.cs:68` | unit (`Personal_offset_shifts_target`). Enabled only in a screen |
 | WIN-11.21 | Sync readout for the viewer | C-11.21 | ✅ | `App/MainWindow.xaml.cs:292-300` | Debug-style overlay: drift, rate, RTT, zone |
 | WIN-11.22 | Shared sync test vectors across engines | C-11.22 | ⬜ |  |  |
-| WIN-11.23 | Sleep, lock and background behaviour | C-11.23 | 🟨 | `Core/ScreenSession.cs` (reconnect) | Sleep drops the socket and the reconnect recovers; no test |
+| WIN-11.23 | Sleep, lock and background behaviour | C-11.23 | ✅ | `Core/ScreenSession.cs` (`RunLoop`, `GapMs`, `EngineStep`) | As on the web: a tick over 3 s late (sleep, a suspend, a frozen app) runs a full clock burst at once, and the engine step is capped at 1 s; a sleep long enough to drop the socket also reconnects. Unit tests for the step; live test `A_long_gap_between_ticks_runs_a_full_clock_burst` (passed against Aurora) |
 
 ## WIN-12. Media player
 

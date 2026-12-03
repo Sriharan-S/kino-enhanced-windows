@@ -303,3 +303,18 @@ public class AnchorTests
         Assert.Equal(10, (a with { State = "paused" }).ExpectedAt(9000));
     }
 }
+
+public class TickGapTests
+{
+    [Theory]
+    [InlineData(250, 0.25)]
+    [InlineData(1000, 1.0)]
+    [InlineData(10_000, 1.0)] // a sleep: one capped step, not ten seconds of correction at once
+    [InlineData(-5, 0.0)]    // the clock went backwards
+    public void Engine_step_is_capped_at_one_second(double elapsedMs, double step) =>
+        Assert.Equal(step, ScreenSession.EngineStep(elapsedMs), 6);
+
+    [Fact]
+    public void A_gap_is_the_same_as_on_the_web() => Assert.Equal(3000, ScreenSession.GapMs);
+}
+
