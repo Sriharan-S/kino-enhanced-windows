@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         _identity = DeviceIdentity.LoadOrCreate(options.Profile);
 
+        ApplyMinimumSize(GetDpiForWindow(_hwnd) / 96.0); // before the first size, so a smaller --window is raised to it
         if (options.Window is [int x, int y, int w, int h])
             AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, w, h));
         else
@@ -91,6 +92,7 @@ public sealed partial class MainWindow : Window
 
         SeekSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _seekDragging = true), true);
         InitChrome();
+        InitFileDrop();
 
         VideoArea.SizeChanged += (_, _) =>
         {
@@ -99,6 +101,7 @@ public sealed partial class MainWindow : Window
         };
         Root.Loaded += async (_, _) =>
         {
+            Root.XamlRoot.Changed += (_, _) => ApplyMinimumSize(Root.XamlRoot.RasterizationScale); // moved to another display
             LayoutOverlays();
             bool direct = _opt.Media is not null || _opt.Create is not null || _opt.Join is not null || _opt.Invite is not null;
             ShowLobby(!direct);

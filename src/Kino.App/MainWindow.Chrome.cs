@@ -341,6 +341,24 @@ public sealed partial class MainWindow
         return false;
     }
 
+    // ---- Minimum window size (WIN-12.P2) ------------------------------------------------------------------
+
+    /// <summary>Below this (in DIPs) the transport bar and the side panel overlap (C-23.6.1 proposes 720 × 480).</summary>
+    private const double MinWindowWidth = 720, MinWindowHeight = 480;
+    private double _minSizeScale;
+
+    /// <summary>
+    /// Sets the smallest size the window can be dragged to. The presenter takes physical pixels, so it is set again
+    /// when the window moves to a display with another scale, and when the window leaves fullscreen.
+    /// </summary>
+    private void ApplyMinimumSize(double scale, bool force = false)
+    {
+        if (!(scale > 0) || (scale == _minSizeScale && !force) || AppWindow.Presenter is not OverlappedPresenter p) return;
+        _minSizeScale = scale;
+        p.PreferredMinimumWidth = (int)Math.Ceiling(MinWindowWidth * scale);
+        p.PreferredMinimumHeight = (int)Math.Ceiling(MinWindowHeight * scale);
+    }
+
     // ---- Fullscreen -------------------------------------------------------------------------------------
 
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => SetFullscreen(!_fullscreen);
@@ -381,6 +399,7 @@ public sealed partial class MainWindow
             Root.Children.Add(TopBar);
             Root.Children.Add(TransportBar);
             if (SideColumn.Width.Value == 0) SideColumn.Width = _sideWidthBeforeFullscreen;
+            if (Root.XamlRoot is not null) ApplyMinimumSize(Root.XamlRoot.RasterizationScale, force: true);
             _controlsShown = true;
             _videoHost.CursorHidden = false;
         }
@@ -566,6 +585,9 @@ public sealed partial class MainWindow
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ClientToScreen(IntPtr hwnd, ref POINT pt);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 }
 
 /// <summary>Seconds as hh:mm:ss, for the time labels and the seek bar's tooltip (with the chapter, if any).</summary>

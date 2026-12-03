@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 180 · 🟨 48 · ⬜ 63 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 182 · 🟨 49 · ⬜ 60 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -239,7 +239,7 @@ links the changelog promised (WIN-6.2).
 | WIN-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `App/MainWindow.Chrome.cs` (`OnChromeTick`, `ShowControls`, `HideControls`) | Polls the pointer every 200 ms; 200 ms fade (100 ms with animations off). Scripted run: shown, hidden after 3 s idle, back on a key. The pointer isn't hidden over the YouTube view. By-hand check pending |
 | WIN-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | 🟨 | `Player/VideoHost.cs` (`Clicked`, `DoubleClicked`), `App/MainWindow.Chrome.cs` | 300 ms wait before a click toggles; the YouTube view passes clicks to the area under it. Scripted run (posted clicks): click pauses, double-click enters fullscreen. By-hand check pending |
 | WIN-12.P1 | Video in a child window; overlays as windowed popups (airspace) | Platform-only (C-12.1) | ✅ | `Player/VideoHost.cs`, `App/MainWindow.xaml` (popups) | The native window is hidden on non-video pages; in fullscreen the bars are windowed popups too; WIN-23.P3 revisits this |
-| WIN-12.P2 | Minimum window size | Platform-only | ⬜ |  | None set; at small sizes the transport bar and side panel overlap (720×480 proposed in C-23.6.1) |
+| WIN-12.P2 | Minimum window size | Platform-only | ✅ | `App/MainWindow.Chrome.cs` (`ApplyMinimumSize`) | 720 × 480 (C-23.6.1), scaled for the display and set again on a display change and after fullscreen. Scripted run at 125%: a 400 × 300 `--window` opened at 900 × 600, a smaller move was refused, a larger one taken |
 | WIN-12.P3 | DPI changes move the video window correctly | Platform-only | 🟨 | `App/MainWindow.xaml.cs:323-331` | Uses `RasterizationScale` on `SizeChanged` only; moving to a monitor with another scale doesn't reposition until a resize. Initial 1280×800 isn't DPI-scaled |
 | WIN-12.P4 | The video window owns the mouse | Platform-only (C-12.14) | 🟨 | `Player/VideoHost.cs` | Its own window class (`KinoVideoHost`) answers hit tests as client area and sets the cursor: the STATIC control it replaces answered "transparent", so in a window the frame's resize cursor showed over the video. Windows libmpv might create inside it are disabled so the mouse reaches it. Checked with a hit-test probe (client area, not transparent); by-hand check pending |
 
@@ -252,7 +252,7 @@ links the changelog promised (WIN-6.2).
 | WIN-13.3 | Multi-select files | C-13.3 | ✅ | `App/MainWindow.Playlist.cs:187-226` | UI: manual |
 | WIN-13.4 | Natural A–Z order, ignoring case | C-13.4 | ✅ | `Core/Media/MediaMatch.cs:30-34` | Unit |
 | WIN-13.5 | The same media file types on every platform | C-13.5 | ✅ | `Core/Media/MediaMatch.cs` | Identical 26-extension lists |
-| WIN-13.6 | Drag files in from the system | C-13.6 | ⬜ |  | No drag and drop from Explorer |
+| WIN-13.6 | Drag files in from the system | C-13.6 | 🟨 | `Core/Media/DropPlan.cs`, `Player/FileDropTarget.cs`, `App/MainWindow.Drop.cs` | Over the video (its own OLE drop target) a hint says what will happen; elsewhere the drag caption does. One file while the current item needs a copy: your copy; else added (or, without permission, matched); outside a screen: played here. Folders add their top-level media. The YouTube view can't be navigated away by a drop. Rules unit-tested; the drop target's registration checked by a scripted run; not dropped by hand |
 | WIN-13.7 | Host-defined order: drag and drop, Move up and Move down | C-13.7 | ✅ | `App/MainWindow.Playlist.cs:278-279,297-309` | UI: manual |
 | WIN-13.8 | Remove an item | C-13.8 | ✅ | `App/MainWindow.Playlist.cs:343` | UI: manual |
 | WIN-13.9 | Play an item now | C-13.9 | ✅ | `App/MainWindow.Playlist.cs:332` | UI: manual |
@@ -284,7 +284,7 @@ links the changelog promised (WIN-6.2).
 | WIN-14.9 | YouTube titles | C-14.9 | ✅ | `App/MainWindow.YouTube.cs:106` | oEmbed, else "YouTube video {id}" |
 | WIN-14.10 | YouTube errors explained | C-14.10 | ✅ | `App/YouTubePlayer.cs` | 101/150 embedding disabled, 100 private |
 | WIN-14.P1 | YouTube page served from the directory site (an https origin) | Platform-only (C-14.5) | ✅ | `App/YouTubePlayer.cs:53-66`, main repo `directory/public/yt.html` | Devtools and context menu off, pop-ups blocked |
-| WIN-14.P2 | Missing WebView2 runtime is explained | Platform-only | ⬜ |  | No runtime check found in the code; Windows 10 PCs without the Evergreen runtime would get no YouTube and no explanation |
+| WIN-14.P2 | Missing WebView2 runtime is explained | Platform-only | ✅ | `App/YouTubePlayer.cs` (`RuntimeVersion`, `StartFailure`) | A YouTube item without the runtime says what to install (Microsoft's link) and that own files still play, instead of ending the app; tried again on the next item. The runtime version is in Save diagnostics. Scripted run with the runtime hidden (`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` at an empty folder): the message shows, the app stays up |
 
 ## WIN-15. Codecs and formats
 

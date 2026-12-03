@@ -552,6 +552,15 @@
 
         <!-- Floating reactions: one small windowed popup each, made in MainWindow.Chat.cs (ShowReaction). -->
 
+        <!-- Files dragged over the video (C-13.6): what dropping them will do. It takes the drop too (MainWindow.Drop.cs). -->
+        <Popup x:Name="DropPopup" ShouldConstrainToRootBounds="False">
+            <Border x:Name="DropHint" AllowDrop="True" Background="#E8202020" CornerRadius="12" Padding="24,14"
+                    BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}">
+                <TextBlock x:Name="DropHintText" Foreground="White" FontSize="18" FontWeight="SemiBold"
+                           TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420" />
+            </Border>
+        </Popup>
+
         <!-- Sync overlay: a windowed popup renders in its own HWND, so it sits above the video. -->
         <Popup x:Name="OverlayPopup" ShouldConstrainToRootBounds="False">
             <Border Background="#B0202020" CornerRadius="8" Padding="12,8">

@@ -5,6 +5,11 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Drag files in** from Explorer: on the video, a hint says what the drop does. One file while the current item needs
+  your copy becomes your copy; otherwise files (or a folder's media) are added to the playlist, or matched if you may
+  not add; outside a screen the file plays here.
+- **Minimum window size** (720 × 480), so the controls and the side panel no longer overlap in a tiny window.
+- **No WebView2 Runtime:** a YouTube item now says what to install instead of closing Kino.
 - **Chat pop-ups:** while the chat isn't in view (a closed panel, another tab, or fullscreen), others' messages and GIFs
   pop up over the bottom right of the video for a few seconds (a GIF on its own, with the sender's name on it); click
   one to open the chat.

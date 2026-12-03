@@ -50,6 +50,21 @@ internal sealed class YouTubePlayer : IPlayback
     /// <summary>Creates the WebView2 (once) and opens the player page.</summary>
     private Task EnsureInitAsync() => _init ??= InitAsync();
 
+    /// <summary>Where the Evergreen WebView2 Runtime installer is (Microsoft's short link).</summary>
+    public const string RuntimeDownload = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
+
+    /// <summary>The installed WebView2 Runtime's version, or null when there is none (WIN-14.P2).</summary>
+    public static string? RuntimeVersion()
+    {
+        try { return CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+        catch (Exception) { return null; } // WebView2RuntimeNotFoundException, or a COM error from the loader
+    }
+
+    /// <summary>What to tell the viewer when the WebView2 can't start.</summary>
+    public static string StartFailure(Exception e) => RuntimeVersion() is null
+        ? $"YouTube items need the Microsoft Edge WebView2 Runtime, which isn't on this PC. Install it from {RuntimeDownload} and open the item again. Your own files still play."
+        : $"YouTube couldn't start on this PC ({e.Message}). Your own files still play.";
+
     private async Task InitAsync()
     {
         string data = Kino.Core.KinoPaths.For("WebView2");
@@ -62,6 +77,11 @@ internal sealed class YouTubePlayer : IPlayback
         core.Settings.IsStatusBarEnabled = false;
         core.WebMessageReceived += OnMessage;
         core.NewWindowRequested += (_, e) => e.Handled = true; // no pop-ups from the embed
+        // The page stays the player: a file dropped on it (C-13.6) or a link aimed at the top frame would replace it.
+        core.NavigationStarting += (_, e) =>
+        {
+            if (!e.Uri.StartsWith(YouTube.PlayerPage.GetLeftPart(UriPartial.Authority) + "/", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
+        };
         core.Navigate(YouTube.PlayerPage.ToString());
     }
 
@@ -77,7 +97,18 @@ internal sealed class YouTubePlayer : IPlayback
             _timeAt = Stopwatch.GetTimestamp();
             _wantPlaying = false;
         }
-        await EnsureInitAsync();
+        try
+        {
+            await EnsureInitAsync();
+        }
+        catch (Exception e)
+        {
+            // Without a runtime (Windows 10 PCs may have none) this would end the app from an async void. Say why
+            // instead, and try again next time: the runtime may have been installed in the meantime.
+            _init = null;
+            Error?.Invoke(StartFailure(e));
+            return;
+        }
         if (_pageReady) Send(new { cmd = "load", id = videoId });
         else _pendingVideo = videoId;
     }

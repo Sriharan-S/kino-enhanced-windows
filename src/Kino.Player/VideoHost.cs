@@ -107,6 +107,20 @@ public sealed partial class VideoHost : IDisposable
         return n;
     }
 
+    private bool _dropsRegistered;
+
+    /// <summary>
+    /// Takes files dragged from Explorer over the video (C-13.6). <paramref name="enter"/> gets the paths and says
+    /// whether a drop would do anything; <paramref name="leave"/> runs when the drag leaves or is refused;
+    /// <paramref name="drop"/> gets the paths on a drop. All on this window's thread. False if OLE refused.
+    /// </summary>
+    public bool AcceptFileDrops(Func<IReadOnlyList<string>, bool> enter, Action leave, Action<IReadOnlyList<string>> drop)
+    {
+        if (_dropsRegistered) return true;
+        _dropsRegistered = FileDropTarget.Register(Hwnd, new FileDropTarget(enter, leave, drop));
+        return _dropsRegistered;
+    }
+
     private void ApplyCursor() => SetCursor(_cursorHidden ? IntPtr.Zero : LoadCursorW(IntPtr.Zero, IDC_ARROW));
 
     private IntPtr OnMessage(uint msg, IntPtr wParam, IntPtr lParam)
@@ -136,6 +150,7 @@ public sealed partial class VideoHost : IDisposable
         if (Hwnd != IntPtr.Zero)
         {
             Hosts.Remove(Hwnd);
+            if (_dropsRegistered) FileDropTarget.Revoke(Hwnd);
             DestroyWindow(Hwnd);
         }
         Hwnd = IntPtr.Zero;

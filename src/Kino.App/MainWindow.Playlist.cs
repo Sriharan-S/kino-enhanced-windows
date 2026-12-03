@@ -358,8 +358,13 @@ public sealed partial class MainWindow
         picker.FileTypeFilter.Add("*");
         WinRT.Interop.InitializeWithWindow.Initialize(picker, _hwnd);
         var picked = await picker.PickSingleFileAsync();
-        if (picked is null) return;
-        var file = await ProbeAsync(picked.Path);
+        if (picked is not null) await UseFileForAsync(item, picked.Path);
+    }
+
+    /// <summary>Makes a file your copy of an item (picked, or dropped on the window).</summary>
+    private async Task UseFileForAsync(Item item, string path)
+    {
+        var file = await ProbeAsync(path);
         _manual[item.Id] = file;
         Remap();
         if (MediaMatch.Compare(item, file) == MatchKind.Mismatch)
@@ -381,7 +386,7 @@ public sealed partial class MainWindow
     {
         if (_session is not { CurrentItem: { } item }) return null;
         if (zone == SyncZone.NoFile)
-            return item.IsLocal && !_mapping.ContainsKey(item.Id) ? $"Pick your file for “{item.Name}” (Playlist tab)" : $"Loading “{item.Name}”…";
+            return item.IsLocal && !_mapping.ContainsKey(item.Id) ? $"Pick your file for “{item.Name}” (Playlist tab), or drop it here" : $"Loading “{item.Name}”…";
         if (zone == SyncZone.Waiting) return "Your copy has ended. Waiting for the others…";
         if (item.IsLocal && _mapping.TryGetValue(item.Id, out var f) && MediaMatch.Compare(item, f) == MatchKind.Mismatch)
             return "⚠ Your file's length differs from the host's";

@@ -35,6 +35,7 @@ public sealed partial class MainWindow
         string[] header =
         [
             $"Kino for Windows {Kino.Core.Updates.CurrentVersion} ({System.Runtime.InteropServices.RuntimeInformation.OSDescription})",
+            $"WebView2 Runtime {YouTubePlayer.RuntimeVersion() ?? "not installed"}",
             $"screen {_session?.Code ?? "-"} · theatre {_sessionTheatre?.Name ?? "-"} · me {_session?.Self?.Id[..Math.Min(6, _session.Self.Id.Length)] ?? "-"} ({role})",
             $"clock offset {_session?.Clock.Offset:0.0} ms · rtt {_session?.Clock.RttMs:0.0} ms · personal offset {_session?.Engine.PersonalOffsetMs:0} ms",
         ];
