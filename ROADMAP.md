@@ -291,7 +291,7 @@ links the changelog promised (WIN-6.2).
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WIN-15.1 | Full codec support through libmpv / FFmpeg | C-15.1 | ✅ | `Player/MpvPlayer.cs:50`, `tools/Fetch-LibMpv.ps1` | `hwdec=auto-safe` |
-| WIN-15.2 | Unsupported formats: a message that names the codec | C-15.2 | 🟨 | `Player/MpvPlayer.cs:225-261` | "This file uses the {codec} codec…", but in the overlay that is rewritten every 250 ms |
+| WIN-15.2 | Unsupported formats: a message that names the codec | C-15.2 | 🟨 | `Player/MpvPlayer.cs` (`CodecProblem`), `App/MainWindow.Toasts.cs` (`NeedsAction`) | "This file uses the {codec} codec, which Kino can't decode on this PC. Try another copy of the file." in a notice that stays until dismissed. Whether the viewer then reports `nofile` isn't verified; by-hand check pending |
 
 ## WIN-16. Viewer customisation (local only)
 

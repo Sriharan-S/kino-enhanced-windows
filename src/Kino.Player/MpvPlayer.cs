@@ -313,8 +313,8 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     {
         if (log is null) return null;
         var m = System.Text.RegularExpressions.Regex.Match(log, @"Failed to initialize a decoder for codec '([^']+)'");
-        if (m.Success) return $"This file uses the {m.Groups[1].Value} codec, which Kino can't decode on this PC.";
-        if (log.Contains("Could not open codec", StringComparison.OrdinalIgnoreCase)) return "A codec in this file couldn't be opened.";
+        if (m.Success) return $"This file uses the {m.Groups[1].Value} codec, which Kino can't decode on this PC. Try another copy of the file.";
+        if (log.Contains("Could not open codec", StringComparison.OrdinalIgnoreCase)) return "A codec in this file couldn't be opened. Try another copy of the file.";
         return null;
     }
 
