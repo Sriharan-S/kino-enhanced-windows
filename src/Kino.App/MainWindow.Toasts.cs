@@ -81,13 +81,16 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Bottom centre of the video, clear of the fullscreen bars. Called from <see cref="LayoutOverlays"/>.</summary>
-    private void LayoutToasts(Point origin, double bottomInset)
+    /// <remarks>Chat pop-ups (bottom left, <paramref name="popsRight"/> wide and <paramref name="popsHeight"/> tall) push the notices up when they would overlap.</remarks>
+    private void LayoutToasts(Point origin, double bottomInset, double popsRight = 0, double popsHeight = 0)
     {
         double width = Math.Min(ToastWidth, Math.Max(200, VideoArea.ActualWidth - 32));
         ToastStack.Width = width;
         ToastStack.Measure(new Size(width, double.PositiveInfinity));
-        ToastPopup.HorizontalOffset = origin.X + Math.Max(16, (VideoArea.ActualWidth - width) / 2);
-        ToastPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottomInset - ToastStack.DesiredSize.Height);
+        double left = Math.Max(16, (VideoArea.ActualWidth - width) / 2);
+        double lift = popsHeight > 0 && left < popsRight + 8 ? popsHeight : 0;
+        ToastPopup.HorizontalOffset = origin.X + left;
+        ToastPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottomInset - lift - ToastStack.DesiredSize.Height);
     }
 
     private sealed record ToastTag(string Text, bool Sticky);

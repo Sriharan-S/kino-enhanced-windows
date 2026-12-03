@@ -168,7 +168,11 @@ public sealed partial class MainWindow
         var body = new StackPanel { Spacing = 2 };
         body.Children.Add(new TextBlock { Text = m.Name ?? "", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 12, Foreground = white });
         if (m.Gif is { } gif && Uri.TryCreate(gif.Url, UriKind.Absolute, out var uri))
-            body.Children.Add(new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(uri), MaxWidth = 180, MaxHeight = 130, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left });
+        {
+            // A known size from the start, so the pop-up doesn't grow (and move) when the GIF arrives.
+            var (w, h) = PopGifSize(gif.Width, gif.Height);
+            body.Children.Add(new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(uri), Width = w, Height = h, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left });
+        }
         else
             body.Children.Add(new TextBlock { Text = m.Text ?? "", TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = white });
 
@@ -179,6 +183,7 @@ public sealed partial class MainWindow
             ChatPopStack.Children.Clear();
             ChatPopPopup.IsOpen = false;
             OpenSideTab(ChatTab, toggle: false);
+            LayoutOverlays();
         };
         var mute = new Button { Content = "Mute", Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Top, RequestedTheme = ElementTheme.Dark };
         ToolTipService.SetToolTip(mute, $"Mute pop-ups from {m.Name} (their messages stay in the chat)");
@@ -211,9 +216,24 @@ public sealed partial class MainWindow
         {
             ChatPopStack.Children.Remove(box);
             if (ChatPopStack.Children.Count == 0) ChatPopPopup.IsOpen = false;
-            else LayoutOverlays();
+            LayoutOverlays(); // notices lifted above the pop-ups come back down
         };
         timer.Start();
+    }
+
+    /// <summary>A GIF's size in a pop-up: its own shape within 180 × 130, or that box when the size isn't known.</summary>
+    internal static (double Width, double Height) PopGifSize(int? width, int? height)
+    {
+        const double MaxW = 180, MaxH = 130;
+        if (width is not > 0 || height is not > 0) return (MaxW, MaxH);
+        double scale = Math.Min(MaxW / width.Value, MaxH / height.Value);
+        return (Math.Round(width.Value * scale), Math.Round(height.Value * scale));
+    }
+
+    /// <summary>A GIF arrives after the pop-up was placed, so it grows: place it again, bottom-aligned.</summary>
+    private void OnChatPopsSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (ChatPopPopup.IsOpen) LayoutOverlays();
     }
 
     /// <summary>Bottom left of the video, clear of the fullscreen bars; returns the height taken.</summary>
@@ -221,7 +241,7 @@ public sealed partial class MainWindow
     {
         if (ChatPopStack.Children.Count == 0) return 0;
         ChatPopStack.Measure(new Windows.Foundation.Size(360, double.PositiveInfinity));
-        double h = ChatPopStack.DesiredSize.Height;
+        double h = Math.Max(ChatPopStack.DesiredSize.Height, ChatPopStack.ActualHeight);
         ChatPopPopup.HorizontalOffset = origin.X + 16;
         ChatPopPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottomInset - h);
         return h + 8;
@@ -236,6 +256,7 @@ public sealed partial class MainWindow
         foreach (var b in ChatPopStack.Children.OfType<Border>().Where(b => quiet is not null && (b.Tag as string) == viewerId).ToList())
             ChatPopStack.Children.Remove(b);
         if (ChatPopStack.Children.Count == 0) ChatPopPopup.IsOpen = false;
+        LayoutOverlays();
         RebuildChat();
         RenderViewers();
     }

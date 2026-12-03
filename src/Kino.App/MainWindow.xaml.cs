@@ -363,7 +363,7 @@ public sealed partial class MainWindow : Window
         double pops = LayoutChatPops(origin, bottom); // bottom left; reactions float above them
         ReactionPopup.HorizontalOffset = origin.X + 16;
         ReactionPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottom - pops - ReactionStack.Children.Count * 40);
-        LayoutToasts(origin, bottom);
+        LayoutToasts(origin, bottom, pops > 0 ? 16 + ChatPopStack.ActualWidth : 0, pops);
     }
 
     private void OnPosition(double pos)

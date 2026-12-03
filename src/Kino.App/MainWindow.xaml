@@ -544,7 +544,7 @@
 
         <!-- Others' chat messages and GIFs over the bottom left of the video, also in fullscreen (C-18.8). -->
         <Popup x:Name="ChatPopPopup" ShouldConstrainToRootBounds="False">
-            <StackPanel x:Name="ChatPopStack" Spacing="6" />
+            <StackPanel x:Name="ChatPopStack" Spacing="6" SizeChanged="OnChatPopsSizeChanged" />
         </Popup>
 
         <!-- Floating reactions over the video (windowed popup, like the sync overlay). -->
