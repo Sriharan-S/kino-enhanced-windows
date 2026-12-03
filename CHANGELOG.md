@@ -5,6 +5,12 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Chat pop-ups:** while the chat isn't in view (a closed panel, another tab, or fullscreen), others' messages and GIFs
+  pop up over the bottom left of the video for a few seconds; click one to open the chat.
+- **Mute or hide someone, only for you:** from the viewers list, a pop-up's Mute button, or right-clicking a message.
+  Muted: no pop-ups, their messages stay in the chat. Hidden: their messages, GIFs and reactions aren't shown; the
+  viewers list marks them and shows them again. Nothing is sent; others don't know.
+- The codec error now suggests trying another copy of the file.
 - **Save diagnostics…** (Screen settings): a text log of what this PC received, sent and did in the screen, with any
   jump the player made by itself marked JUMP. No chat and no file names; it stays on your PC until you save it.
 - **YouTube quality:** "Show YouTube's controls" (the audio button during YouTube items) brings back YouTube's own

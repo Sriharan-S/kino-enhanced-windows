@@ -91,6 +91,32 @@ public class LocalPrefsTests
         finally { File.Delete(file); }
     }
 
+    [Fact]
+    public void Chat_mute_and_hide_are_kept_per_screen_and_undone()
+    {
+        var p = new LocalPrefs();
+        p.SetQuiet("s1", "bob", "mute");
+        p.SetQuiet("s1", "eve", "hide");
+        Assert.True(p.Silenced("s1", "bob"));
+        Assert.False(p.Hidden("s1", "bob"));
+        Assert.True(p.Silenced("s1", "eve") && p.Hidden("s1", "eve"));
+        Assert.Null(p.QuietOf("s2", "eve"));
+        Assert.Null(p.QuietOf("s1", null));
+
+        string file = Path.Combine(Path.GetTempPath(), $"kino-prefs-{Guid.NewGuid():N}.json");
+        try
+        {
+            p.Save(file);
+            Assert.Equal("hide", LocalPrefs.Load(file).QuietOf("s1", "eve"));
+        }
+        finally { File.Delete(file); }
+
+        p.SetQuiet("s1", "bob", null);
+        p.SetQuiet("s1", "eve", null);
+        Assert.Empty(p.ChatQuiet);
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.SetQuiet("s1", "x", "block"));
+    }
+
     [Theory]
     [InlineData("  Alice  ", "Alice")]
     [InlineData("", null)]

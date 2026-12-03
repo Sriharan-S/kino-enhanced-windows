@@ -67,6 +67,36 @@ public sealed class LocalPrefs
                 Resume.Remove(old);
     }
 
+    // ---- Chat: mute someone's pop-ups or hide their chat, on this device only (C-18.9, C-18.10) -----------------
+
+    public const int MaxQuietScreens = 200;
+
+    /// <summary>Per screen id, per viewer id: "mute" (no pop-ups; messages stay in the chat) or "hide" (not shown).</summary>
+    public Dictionary<string, Dictionary<string, string>> ChatQuiet { get; set; } = [];
+
+    /// <summary>"mute", "hide" or null.</summary>
+    public string? QuietOf(string screenId, string? viewerId) =>
+        viewerId is not null && ChatQuiet.TryGetValue(screenId, out var m) && m.TryGetValue(viewerId, out var q) ? q : null;
+
+    /// <summary>No pop-ups from them (muted or hidden).</summary>
+    public bool Silenced(string screenId, string? viewerId) => QuietOf(screenId, viewerId) is not null;
+
+    public bool Hidden(string screenId, string? viewerId) => QuietOf(screenId, viewerId) == "hide";
+
+    public void SetQuiet(string screenId, string viewerId, string? quiet)
+    {
+        if (quiet is not (null or "mute" or "hide")) throw new ArgumentOutOfRangeException(nameof(quiet));
+        if (!ChatQuiet.TryGetValue(screenId, out var m))
+        {
+            if (quiet is null) return;
+            ChatQuiet[screenId] = m = [];
+        }
+        if (quiet is null) m.Remove(viewerId);
+        else m[viewerId] = quiet;
+        if (m.Count == 0) ChatQuiet.Remove(screenId);
+        while (ChatQuiet.Count > MaxQuietScreens) ChatQuiet.Remove(ChatQuiet.Keys.First());
+    }
+
     // ---- Storage --------------------------------------------------------------------------------
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = false };

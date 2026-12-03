@@ -28,7 +28,7 @@ internal static class RoleColours
 /// <summary>Display model for one viewer in the side panel (x:Bind source).</summary>
 public sealed class ViewerRow
 {
-    public ViewerRow(ViewerInfo viewer, IReadOnlyList<Role> roles, bool isSelf)
+    public ViewerRow(ViewerInfo viewer, IReadOnlyList<Role> roles, bool isSelf, string? quiet = null)
     {
         Viewer = viewer;
         Name = viewer.Name + (isSelf ? " (you)" : "");
@@ -39,6 +39,8 @@ public sealed class ViewerRow
         if (viewer.ActingHost) badges.Add("Acting host");
         if (viewer.CoHost is int n) badges.Add($"Co-host #{n}");
         badges.AddRange(custom.Select(r => r.Name));
+        if (quiet == "mute") badges.Add("pop-ups muted");
+        if (quiet == "hide") badges.Add("chat hidden");
         Badges = string.Join(" · ", badges);
 
         string? colour = viewer.IsHost ? RoleColours.Host

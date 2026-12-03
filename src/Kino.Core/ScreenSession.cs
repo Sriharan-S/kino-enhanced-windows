@@ -30,6 +30,9 @@ public sealed class ScreenSession : IAsyncDisposable
     private TheatreApi? _api;
     private DeviceIdentity? _identity;
     private string _screenId = "";
+
+    /// <summary>The screen's id (stable across new codes): what this device's per-screen choices are kept by.</summary>
+    public string ScreenId => _screenId;
     private string _name = "";
 
     public SyncEngine Engine { get; }

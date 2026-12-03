@@ -21,7 +21,7 @@ public sealed partial class MainWindow
             .OrderByDescending(v => Permissions.RankOf(v, roles))
             .ThenBy(v => v.CoHost ?? int.MaxValue)
             .ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase);
-        ViewersList.ItemsSource = ordered.Select(v => new ViewerRow(v, roles, v.Id == s.Self?.Id)).ToList();
+        ViewersList.ItemsSource = ordered.Select(v => new ViewerRow(v, roles, v.Id == s.Self?.Id, _prefs.QuietOf(s.ScreenId, v.Id))).ToList();
         ViewersHeader.Text = $"Viewers ({s.Viewers.Count})";
 
         var present = s.Viewers.Select(v => v.Id).ToHashSet();
@@ -140,6 +140,13 @@ public sealed partial class MainWindow
         {
             if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
             foreach (var add in moderation) add();
+        }
+
+        // Only for you (C-18.9, C-18.10): nothing is sent.
+        if (!self)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+            AddQuietItems(menu, target.Id);
         }
 
         if (menu.Items.Count == 0)

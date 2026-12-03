@@ -23,7 +23,12 @@ public sealed partial class MainWindow
         ChatList.ItemsSource = _chatItems;
         RebuildChat();
         BuildReactionBar();
-        s.ChatReceived += m => _ui.TryEnqueue(() => { if (_session == s) AppendChat(m, countUnread: true); });
+        s.ChatReceived += m => _ui.TryEnqueue(() =>
+        {
+            if (_session != s) return;
+            AppendChat(m, countUnread: true);
+            PopChat(m);
+        });
         s.ChatReset += () => _ui.TryEnqueue(() => { if (_session == s) RebuildChat(); });
         s.ReactionReceived += r => _ui.TryEnqueue(() => { if (_session == s) ShowReaction(r); });
         ReactionPopup.IsOpen = _page == Page.Video;
@@ -36,6 +41,8 @@ public sealed partial class MainWindow
         UpdateChatBadge();
         ReactionPopup.IsOpen = false;
         ReactionStack.Children.Clear();
+        ChatPopStack.Children.Clear();
+        ChatPopPopup.IsOpen = false;
         GifPicker.Visibility = Visibility.Collapsed;
         GifToggle.IsChecked = false;
     }
@@ -47,10 +54,18 @@ public sealed partial class MainWindow
         if (_session is not { } s) return;
         _chatItems.Clear();
         foreach (var m in s.Chat) AppendChat(m, countUnread: false);
+        int hidden = s.Chat.Count(m => !m.IsSystem && _prefs.Hidden(s.ScreenId, m.From));
+        ChatHiddenText.Text = hidden == 0 ? "" : $"{hidden} message{(hidden == 1 ? "" : "s")} from people you hid. Show them again from the viewers list.";
+        ChatHiddenText.Visibility = hidden == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void AppendChat(ChatMessage m, bool countUnread)
     {
+        if (_session is { } cur && !m.IsSystem && _prefs.Hidden(cur.ScreenId, m.From))
+        {
+            if (countUnread) RebuildChat(); // updates the "messages from people you hid" line
+            return;
+        }
         var last = _chatItems.LastOrDefault()?.Message;
         bool continuation = last is { IsSystem: false } && !m.IsSystem && last.From == m.From && m.At - last.At < 120_000;
         _chatItems.Add(new ChatRow(m, NameBrushFor(m.From), continuation));
@@ -116,6 +131,7 @@ public sealed partial class MainWindow
     /// <summary>Floats "🎉 Alex" over the video for a few seconds.</summary>
     private void ShowReaction(Reaction r)
     {
+        if (_session is { } s && _prefs.Hidden(s.ScreenId, r.From)) return;
         var bubble = new Border
         {
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xB0, 0x20, 0x20, 0x20)),
@@ -133,6 +149,120 @@ public sealed partial class MainWindow
         timer.IsRepeating = false;
         timer.Tick += (_, _) => ReactionStack.Children.Remove(bubble);
         timer.Start();
+    }
+
+    // ---- Pop-ups over the video, and muting or hiding someone here (C-18.8 to C-18.10) ----------------------
+
+    private const int MaxChatPops = 3;
+
+    /// <summary>
+    /// Someone else's message or GIF while the chat isn't in view (a closed panel, another tab, fullscreen): it shows
+    /// over the bottom left of the video for 6 s (a GIF 8 s), at most 3, unless its sender is muted or hidden here.
+    /// </summary>
+    private void PopChat(ChatMessage m)
+    {
+        if (_session is not { } s || m.IsSystem || m.From is null || m.From == s.Self?.Id) return;
+        if (_prefs.Silenced(s.ScreenId, m.From) || (ChatVisible && !_fullscreen)) return;
+
+        var white = new SolidColorBrush(Microsoft.UI.Colors.White);
+        var body = new StackPanel { Spacing = 2 };
+        body.Children.Add(new TextBlock { Text = m.Name ?? "", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 12, Foreground = white });
+        if (m.Gif is { } gif && Uri.TryCreate(gif.Url, UriKind.Absolute, out var uri))
+            body.Children.Add(new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(uri), MaxWidth = 180, MaxHeight = 130, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left });
+        else
+            body.Children.Add(new TextBlock { Text = m.Text ?? "", TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = white });
+
+        var open = new Button { Content = body, Background = null, BorderThickness = new Thickness(0), Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Left };
+        ToolTipService.SetToolTip(open, "Open chat");
+        open.Click += (_, _) =>
+        {
+            ChatPopStack.Children.Clear();
+            ChatPopPopup.IsOpen = false;
+            OpenSideTab(ChatTab, toggle: false);
+        };
+        var mute = new Button { Content = "Mute", Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Top, RequestedTheme = ElementTheme.Dark };
+        ToolTipService.SetToolTip(mute, $"Mute pop-ups from {m.Name} (their messages stay in the chat)");
+        string from = m.From;
+        mute.Click += (_, _) => SetQuiet(from, "mute");
+
+        var grid = new Grid { ColumnSpacing = 6, MaxWidth = 340 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(open);
+        Grid.SetColumn(mute, 1);
+        grid.Children.Add(mute);
+        var box = new Border
+        {
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xD8, 0x18, 0x1A, 0x26)),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 6, 6, 6),
+            Child = grid,
+            Tag = from,
+        };
+        ChatPopStack.Children.Add(box);
+        while (ChatPopStack.Children.Count > MaxChatPops) ChatPopStack.Children.RemoveAt(0);
+        ChatPopPopup.IsOpen = _page == Page.Video;
+        LayoutOverlays();
+
+        var timer = _ui.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(m.Gif is null ? 6 : 8);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            ChatPopStack.Children.Remove(box);
+            if (ChatPopStack.Children.Count == 0) ChatPopPopup.IsOpen = false;
+            else LayoutOverlays();
+        };
+        timer.Start();
+    }
+
+    /// <summary>Bottom left of the video, clear of the fullscreen bars; returns the height taken.</summary>
+    private double LayoutChatPops(Windows.Foundation.Point origin, double bottomInset)
+    {
+        if (ChatPopStack.Children.Count == 0) return 0;
+        ChatPopStack.Measure(new Windows.Foundation.Size(360, double.PositiveInfinity));
+        double h = ChatPopStack.DesiredSize.Height;
+        ChatPopPopup.HorizontalOffset = origin.X + 16;
+        ChatPopPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottomInset - h);
+        return h + 8;
+    }
+
+    /// <summary>Mute (no pop-ups) or hide (not shown) someone's chat on this device, or undo it (null).</summary>
+    private void SetQuiet(string viewerId, string? quiet)
+    {
+        if (_session is not { } s) return;
+        _prefs.SetQuiet(s.ScreenId, viewerId, quiet);
+        _prefs.Save(_prefsFile);
+        foreach (var b in ChatPopStack.Children.OfType<Border>().Where(b => quiet is not null && (b.Tag as string) == viewerId).ToList())
+            ChatPopStack.Children.Remove(b);
+        if (ChatPopStack.Children.Count == 0) ChatPopPopup.IsOpen = false;
+        RebuildChat();
+        RenderViewers();
+    }
+
+    /// <summary>"Mute chat pop-ups" and "Hide their chat", as toggles (viewer menu and a message's menu).</summary>
+    private void AddQuietItems(MenuFlyout menu, string viewerId)
+    {
+        if (_session is not { } s) return;
+        string? q = _prefs.QuietOf(s.ScreenId, viewerId);
+        var mute = new ToggleMenuFlyoutItem { Text = "Mute chat pop-ups (only for you)", IsChecked = q == "mute" };
+        mute.Click += (_, _) => SetQuiet(viewerId, q == "mute" ? null : "mute");
+        var hide = new ToggleMenuFlyoutItem { Text = "Hide their chat (only for you)", IsChecked = q == "hide" };
+        hide.Click += (_, _) => SetQuiet(viewerId, q == "hide" ? null : "hide");
+        menu.Items.Add(mute);
+        menu.Items.Add(hide);
+    }
+
+    /// <summary>Right-click a message: mute or hide its sender here.</summary>
+    private void OnChatRightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e)
+    {
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is not ChatRow { Message: { IsSystem: false, From: { } from } } row) return;
+        if (_session is not { } s || from == s.Self?.Id) return;
+        var menu = new MenuFlyout { ShouldConstrainToRootBounds = false };
+        menu.Items.Add(new MenuFlyoutItem { Text = row.Name, IsEnabled = false });
+        AddQuietItems(menu, from);
+        menu.ShowAt((FrameworkElement)e.OriginalSource, e.GetPosition((FrameworkElement)e.OriginalSource));
+        e.Handled = true;
     }
 
     // ---- GIF picker ------------------------------------------------------------------------------

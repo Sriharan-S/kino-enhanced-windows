@@ -166,7 +166,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <ListView x:Name="ChatList" Grid.Row="0" SelectionMode="None">
+                    <ListView x:Name="ChatList" Grid.Row="0" SelectionMode="None" RightTapped="OnChatRightTapped">
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
                                 <Setter Property="Padding" Value="4,2" />
@@ -190,7 +190,11 @@
                         </ListView.ItemTemplate>
                     </ListView>
 
-                    <StackPanel x:Name="ReactionBar" Grid.Row="1" Orientation="Horizontal" Spacing="2" />
+                    <StackPanel Grid.Row="1" Spacing="4">
+                        <TextBlock x:Name="ChatHiddenText" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <StackPanel x:Name="ReactionBar" Orientation="Horizontal" Spacing="2" />
+                    </StackPanel>
 
                     <Grid x:Name="GifPicker" Grid.Row="2" RowSpacing="6" Visibility="Collapsed">
                         <Grid.RowDefinitions>
@@ -536,6 +540,11 @@
         <!-- Notices over the bottom of the video (C-19.4): MainWindow.Toasts.cs. -->
         <Popup x:Name="ToastPopup" ShouldConstrainToRootBounds="False">
             <StackPanel x:Name="ToastStack" Spacing="6" />
+        </Popup>
+
+        <!-- Others' chat messages and GIFs over the bottom left of the video, also in fullscreen (C-18.8). -->
+        <Popup x:Name="ChatPopPopup" ShouldConstrainToRootBounds="False">
+            <StackPanel x:Name="ChatPopStack" Spacing="6" />
         </Popup>
 
         <!-- Floating reactions over the video (windowed popup, like the sync overlay). -->

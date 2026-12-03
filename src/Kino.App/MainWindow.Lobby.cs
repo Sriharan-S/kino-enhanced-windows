@@ -52,6 +52,7 @@ public sealed partial class MainWindow
         _videoHost.Visible = page == Page.Video && !_ytActive;
         OverlayPopup.IsOpen = page == Page.Video && OverlayToggle.IsChecked == true;
         ReactionPopup.IsOpen = page == Page.Video && _session is not null;
+        ChatPopPopup.IsOpen = page == Page.Video && ChatPopStack.Children.Count > 0;
         if (page != Page.Video) NoticePopup.IsOpen = false;
         else if (_session is not null) RenderNotice();
         UpdateToasts();
