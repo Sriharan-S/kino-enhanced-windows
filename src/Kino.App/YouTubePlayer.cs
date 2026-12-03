@@ -88,6 +88,22 @@ internal sealed class YouTubePlayer : IPlayback
         if (_pageReady) Post(new { cmd = "stop" });
     }
 
+    /// <summary>YouTube's own controls on this PC (its gear sets the quality; the IFrame API can't any more).</summary>
+    public bool NativeControls { get; private set; }
+
+    public void SetNativeControls(bool on)
+    {
+        NativeControls = on;
+        double at;
+        bool playing;
+        lock (_lock)
+        {
+            at = Position ?? 0;
+            playing = _wantPlaying;
+        }
+        if (_pageReady) Post(new { cmd = "controls", on, id = _videoId, at, playing });
+    }
+
     public void SetVolume(double percent) { if (_pageReady) Post(new { cmd = "volume", v = Math.Clamp(percent, 0, 100) }); }
     public void SetMuted(bool muted) { if (_pageReady) Post(new { cmd = "mute", on = muted }); }
 

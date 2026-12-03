@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Globalization;
+using Kino.Core;
 using Kino.Core.Media;
 using Kino.Core.Sync;
 
@@ -73,24 +74,44 @@ public sealed class MpvPlayer : IDisposable, IPlayback
 
     // ---- Commands -------------------------------------------------------------------------
 
+    private long _lastCommandAt; // Stopwatch timestamp of Kino's last seek or load
+    private double _lastPos = double.NaN;
+    private long _lastPosAt;
+    private double _loggedSpeed = 1;
+
     public void Load(string pathOrUrl)
     {
+        Diag.Add("player", pathOrUrl.Contains("://", StringComparison.Ordinal) ? "load a link" : "load a file");
+        _lastCommandAt = System.Diagnostics.Stopwatch.GetTimestamp();
         Duration = double.NaN; // unknown until the new file reports it
         Command("loadfile", pathOrUrl, "replace");
     }
 
     public void SetPaused(bool paused)
     {
+        if (paused != _paused) Diag.Add("player", $"{(paused ? "pause" : "play")} at {GetPosition():0.000}");
         _paused = paused; // optimistic; the observed property confirms it shortly after
         int flag = paused ? 1 : 0;
         LibMpv.SetProperty(_ctx, "pause", LibMpv.Format.Flag, ref flag);
     }
 
-    public void SeekAbsolute(double seconds) =>
+    public void SeekAbsolute(double seconds)
+    {
+        Diag.Add("player", $"seek {GetPosition():0.000} → {seconds:0.000}");
+        _lastCommandAt = System.Diagnostics.Stopwatch.GetTimestamp();
         Command("seek", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture), "absolute+exact");
+    }
 
     /// <summary>Playback rate. The sync engine uses fine steps (e.g. 0.95–1.05); pitch is preserved.</summary>
-    public void SetSpeed(double speed) => LibMpv.SetProperty(_ctx, "speed", LibMpv.Format.Double, ref speed);
+    public void SetSpeed(double speed)
+    {
+        if (Math.Abs(speed - _loggedSpeed) >= 0.005 || (speed == 1 && _loggedSpeed != 1))
+        {
+            Diag.Add("player", $"speed {speed:0.0000}");
+            _loggedSpeed = speed;
+        }
+        LibMpv.SetProperty(_ctx, "speed", LibMpv.Format.Double, ref speed);
+    }
 
     public void SetVolume(double percent) => LibMpv.SetProperty(_ctx, "volume", LibMpv.Format.Double, ref percent);
 
@@ -231,10 +252,12 @@ public sealed class MpvPlayer : IDisposable, IPlayback
                 case LibMpv.EventId.Shutdown:
                     return;
                 case LibMpv.EventId.FileLoaded:
+                    Diag.Add("player", "file loaded");
                     FileLoaded?.Invoke("loaded");
                     break;
                 case LibMpv.EventId.EndFile:
                     var ef = Marshal.PtrToStructure<LibMpv.EventEndFile>(ev.Data);
+                    Diag.Add("player", $"end of file (error {ef.Error})");
                     if (ef.Error < 0) Error?.Invoke($"Can't play this file: {LibMpv.Error(ef.Error)}");
                     break;
                 case LibMpv.EventId.LogMessage:
@@ -254,13 +277,35 @@ public sealed class MpvPlayer : IDisposable, IPlayback
 
         switch (id)
         {
-            case Prop.TimePos: PositionChanged?.Invoke(ReadDouble(p.Data)); break;
+            case Prop.TimePos:
+                double pos = ReadDouble(p.Data);
+                CheckJump(pos);
+                PositionChanged?.Invoke(pos);
+                break;
             case Prop.Duration: Duration = ReadDouble(p.Data); DurationChanged?.Invoke(Duration); break;
             case Prop.Speed: SpeedChanged?.Invoke(ReadDouble(p.Data)); break;
             case Prop.Pause: _paused = Marshal.ReadInt32(p.Data) != 0; PausedChanged?.Invoke(_paused); break;
             case Prop.PausedForCache: _buffering = Marshal.ReadInt32(p.Data) != 0; BufferingChanged?.Invoke(_buffering); break;
             case Prop.EofReached: EofChanged?.Invoke(Marshal.ReadInt32(p.Data) != 0); break;
         }
+    }
+
+    /// <summary>
+    /// Logs a jump libmpv made by itself: the position moved more than 1.5 s from where it should be with no seek or load
+    /// from Kino in the last 2 s (the sign of what the 0:00-and-back reports describe).
+    /// </summary>
+    private void CheckJump(double pos)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double since = System.Diagnostics.Stopwatch.GetElapsedTime(_lastPosAt, now).TotalSeconds;
+        if (double.IsFinite(_lastPos))
+        {
+            double expected = _lastPos + (_paused ? 0 : since);
+            bool commanded = System.Diagnostics.Stopwatch.GetElapsedTime(_lastCommandAt, now).TotalSeconds < 2;
+            if (Math.Abs(pos - expected) > 1.5 && !commanded) Diag.Add("JUMP", $"player position {_lastPos:0.000} → {pos:0.000} by itself (paused={_paused})");
+        }
+        _lastPos = pos;
+        _lastPosAt = now;
     }
 
     /// <summary>Turns libmpv decoder warnings into a message that names the codec (spec §15.5), or null.</summary>

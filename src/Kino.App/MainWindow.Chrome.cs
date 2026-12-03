@@ -209,8 +209,20 @@ public sealed partial class MainWindow
     {
         AudioMenu.Items.Clear();
         var tracks = _ytActive ? [] : _player.Tracks("audio");
+        if (_ytActive && _yt is { } yt)
+        {
+            // Quality: YouTube doesn't let other apps set it, but its own gear can, so offer YouTube's controls.
+            var native = new ToggleMenuFlyoutItem { Text = "Show YouTube's controls (quality, captions)", IsChecked = yt.NativeControls };
+            native.Click += (_, _) =>
+            {
+                yt.SetNativeControls(native.IsChecked);
+                YouTubeView.IsHitTestVisible = native.IsChecked;
+            };
+            AudioMenu.Items.Add(native);
+            return;
+        }
         if (tracks.Count == 0)
-            AudioMenu.Items.Add(new MenuFlyoutItem { Text = _ytActive ? "YouTube plays its own audio" : "No audio track", IsEnabled = false });
+            AudioMenu.Items.Add(new MenuFlyoutItem { Text = "No audio track", IsEnabled = false });
         foreach (var t in tracks)
         {
             var item = new RadioMenuFlyoutItem { Text = t.Label, GroupName = "audio", IsChecked = t.Selected, IsEnabled = tracks.Count > 1 };

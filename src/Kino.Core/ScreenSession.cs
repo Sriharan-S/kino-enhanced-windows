@@ -442,8 +442,43 @@ public sealed class ScreenSession : IAsyncDisposable
         // Becoming acting host (or handing control back) switches the engine between correcting and re-anchoring.
     }
 
+    private string? _lastViewersLog;
+    private SyncZone? _lastZone;
+
+    /// <summary>What arrived, for the diagnostics log (C-19.8): no chat, no names of files.</summary>
+    private void LogMessage(ServerMessage msg)
+    {
+        switch (msg)
+        {
+            case ServerMessage.PongMsg or ServerMessage.ChatMsg or ServerMessage.ReactMsg or ServerMessage.RolesMsg: return;
+            case ServerMessage.AnchorMsg a:
+                Diag.Add("recv", $"anchor {Diag.Short(a.Data)} theatreNow={_clock.TheatreNowMs:0}");
+                return;
+            case ServerMessage.ItemMsg i:
+                Diag.Add("recv", i.Data is { } it ? $"item {it.Id} {it.Kind} duration={it.Duration}" : "item none");
+                return;
+            case ServerMessage.PlaylistMsg pl:
+                Diag.Add("recv", $"playlist {string.Join(" ", pl.Data.Select(x => $"{x.Id}:{x.Kind}:{x.Duration}"))}");
+                return;
+            case ServerMessage.SubsMsg sb:
+                Diag.Add("recv", $"subs {sb.Data.Length}");
+                return;
+            case ServerMessage.ViewersMsg v:
+                string line = string.Join(" ", v.Data.Select(x =>
+                    $"{x.Id[..Math.Min(6, x.Id.Length)]}{(x.IsHost ? "(host)" : x.ActingHost ? "(acting)" : "")}:{x.Device}:{x.Status}:{(x.Connected ? "on" : "away")}"));
+                if (line == _lastViewersLog) return;
+                _lastViewersLog = line;
+                Diag.Add("recv", $"viewers {line}");
+                return;
+            default:
+                Diag.Add("recv", $"{msg.GetType().Name.Replace("Msg", "").ToLowerInvariant()} {Diag.Short(msg, 200)}");
+                return;
+        }
+    }
+
     private void OnMessage(ServerMessage msg)
     {
+        LogMessage(msg);
         switch (msg)
         {
             case ServerMessage.PongMsg p:
@@ -516,7 +551,11 @@ public sealed class ScreenSession : IAsyncDisposable
             await Task.Delay(_settings.BurstInterval);
         }
         await Task.Delay(500); // let the last pongs arrive
-        if (_clock.Commit()) await _conn.SendAsync("rtt", new { value = Math.Round(_clock.RttMs, 1) });
+        if (_clock.Commit())
+        {
+            Diag.Add("clock", $"offset={_clock.Offset:0.0} rtt={_clock.RttMs:0.0}");
+            await _conn.SendAsync("rtt", new { value = Math.Round(_clock.RttMs, 1) });
+        }
     }
 
     private async Task RunLoop()
@@ -530,8 +569,15 @@ public sealed class ScreenSession : IAsyncDisposable
             while (await timer.WaitForNextTickAsync(_cts.Token).ConfigureAwait(false))
             {
                 double now = _clock.LocalNowMs;
-                Engine.Tick((now - last) / 1000.0);
+                double gap = now - last;
+                Engine.Tick(gap / 1000.0);
                 last = now;
+                if (gap > 1000) Diag.Add("tick", $"late by {gap:0} ms");
+                if (Engine.Status.Zone != _lastZone)
+                {
+                    Diag.Add("zone", $"{_lastZone?.ToString() ?? "none"} → {Engine.Status.Zone} drift={Engine.Status.Drift:0.000} rate={Engine.Status.Rate:0.0000}");
+                    _lastZone = Engine.Status.Zone;
+                }
                 StatusChanged?.Invoke(Engine.Status);
                 if (!IsReconnecting && _status.Update(Engine.Status.Zone, FileMismatch, now, Engine.Status.Drift) is { } status)
                     _ = _conn.SendAsync("status", new { value = status });

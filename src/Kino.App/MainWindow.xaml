@@ -508,6 +508,10 @@
                                 Style="{ThemeResource AccentButtonStyle}" />
                         <Button Content="Done" Click="OnScreenDoneClick" />
                     </StackPanel>
+                    <TextBlock Text="Diagnostics" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,16,0,0" />
+                    <TextBlock Opacity="0.7" TextWrapping="Wrap"
+                               Text="A text log of what this PC received, sent and did in this screen (no chat, no file names). It stays on this PC until you save it." />
+                    <Button x:Name="SaveDiagnosticsButton" Content="Save diagnostics…" Click="OnSaveDiagnosticsClick" />
                     <TextBlock x:Name="SettingsMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                TextWrapping="Wrap" Visibility="Collapsed" />
                 </StackPanel>

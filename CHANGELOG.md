@@ -5,6 +5,10 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Save diagnostics…** (Screen settings): a text log of what this PC received, sent and did in the screen, with any
+  jump the player made by itself marked JUMP. No chat and no file names; it stays on your PC until you save it.
+- **YouTube quality:** "Show YouTube's controls" (the audio button during YouTube items) brings back YouTube's own
+  controls, whose gear sets the quality. YouTube doesn't let other apps set it directly.
 - **Fixed: jumping to 0:00 and back, and play/pause flicker.** Everyone, the host too, now follows one shared timeline:
   a small drift is eased back slowly with the speed, a big one (over 3 s) is a seek. The host no longer rewrites the
   timeline with its own position, so a glitch on one device stays on that device. After a "wait for everyone" pause

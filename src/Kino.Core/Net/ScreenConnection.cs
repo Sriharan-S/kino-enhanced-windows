@@ -44,6 +44,7 @@ public sealed class ScreenConnection : IAsyncDisposable
     public async Task SendAsync(string type, object? data = null)
     {
         if (!IsOpen) return;
+        if (type is not ("ping" or "chat.send" or "chat.gif")) Diag.Add("send", $"{type} {Diag.Short(data, 200)}");
         string json = JsonSerializer.Serialize(new { type, data = data ?? new { } }, ProtocolInfo.Json);
         var bytes = Encoding.UTF8.GetBytes(json);
         await _sendLock.WaitAsync();

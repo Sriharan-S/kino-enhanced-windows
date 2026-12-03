@@ -33,6 +33,7 @@ public sealed partial class MainWindow
         if (on == _ytActive) return;
         _ytActive = on;
         YouTubeView.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        YouTubeView.IsHitTestVisible = on && _yt?.NativeControls == true; // only with YouTube's own controls on
         _videoHost.Visible = !on && _page == Page.Video;
         if (on)
         {

@@ -95,6 +95,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        Kino.Core.Diag.Add("media", $"load {item.Id} ({item.Kind}) — was loaded={(_loadedPath == source ? "same" : _loadedPath is null ? "none" : "other")} loading={(_loadingPath is null ? "no" : "yes")} duration={_player.Duration}");
         _loadingItemId = item.Id;
         _loadingPath = source;
         s.Engine.LoadedItemId = null;

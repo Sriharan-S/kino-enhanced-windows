@@ -22,6 +22,27 @@ public sealed partial class MainWindow
 
     private void OnScreenDoneClick(object sender, RoutedEventArgs e) => ShowPage(Page.Video);
 
+    /// <summary>Saves the diagnostics log (C-19.8) where the user chooses: the same format as the web client's.</summary>
+    private async void OnSaveDiagnosticsClick(object sender, RoutedEventArgs e)
+    {
+        var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Desktop };
+        picker.FileTypeChoices.Add("Text", [".txt"]);
+        picker.SuggestedFileName = $"kino-diagnostics-{_session?.Code ?? "none"}-{DateTime.Now:yyyyMMdd-HHmmss}";
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, _hwnd);
+        var file = await picker.PickSaveFileAsync();
+        if (file is null) return;
+        string role = _session is null ? "not in a screen" : _session.IsHost ? "host" : _session.IsTimelineAuthority ? "acting host" : "viewer";
+        string[] header =
+        [
+            $"Kino for Windows {Kino.Core.Updates.CurrentVersion} ({System.Runtime.InteropServices.RuntimeInformation.OSDescription})",
+            $"screen {_session?.Code ?? "-"} · theatre {_sessionTheatre?.Name ?? "-"} · me {_session?.Self?.Id[..Math.Min(6, _session.Self.Id.Length)] ?? "-"} ({role})",
+            $"clock offset {_session?.Clock.Offset:0.0} ms · rtt {_session?.Clock.RttMs:0.0} ms · personal offset {_session?.Engine.PersonalOffsetMs:0} ms",
+        ];
+        await Windows.Storage.FileIO.WriteTextAsync(file, Kino.Core.Diag.Text(header));
+        SettingsMessage.Text = $"Saved {Kino.Core.Diag.Count} entries to {file.Name}.";
+        SettingsMessage.Visibility = Visibility.Visible;
+    }
+
     private InviteLink? CurrentInvite() =>
         _session is { Code.Length: > 0 } s && _sessionTheatre is { } t ? new InviteLink(t.Id, s.Code) : null;
 
