@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 184 · 🟨 49 · ⬜ 58 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 184 · 🟨 50 · ⬜ 57 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -381,7 +381,7 @@ links the changelog promised (WIN-6.2).
 | WIN-21.2 | Client core unit tests in CI | C-21.2 | ✅ | `Tests/` | About 140 test cases (85 methods) |
 | WIN-21.3 | Live tests against a real theatre in CI | C-21.3 | ✅ | `.github/workflows/ci.yml` (`live`), `Tests/LiveTheatreTests.cs`, `Tests/LiveFactAttribute.cs` | The `live` job starts `wrangler dev` from the main repo and runs the live tests against it (passing); without `KINO_LIVE_THEATRE` they are reported as skipped, not passed |
 | WIN-21.5 | UI test suite per client | C-21.5 | ⬜ |  | None |
-| WIN-21.6 | Release test checklist per platform | C-21.6 | ⬜ |  | The manual part of the definition of done, written down |
+| WIN-21.6 | Release test checklist per platform | C-21.6 | 🟨 | `RELEASE-CHECKLIST.md` | Written (install, screens, playback and a 5-minute sync check, chat, subtitles, YouTube, leave, uninstall) with a record table; not yet run for a release |
 | WIN-21.7 | Cross-platform sync test | C-21.7 | ⬜ |  | Sub-tasks below |
 | WIN-21.7.1 | Test plan and matrix | C-21.7.1 | ⬜ |  |  |
 | WIN-21.7.2 | Windows and Web in one screen: sync | C-21.7.2 | ⬜ |  |  |
