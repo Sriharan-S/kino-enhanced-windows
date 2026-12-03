@@ -163,7 +163,7 @@ public sealed partial class MainWindow
         {
             // Don't add the same file twice: skip files that match an item already on the playlist.
             _mapping = MediaMatch.AutoMap(s.Playlist, _candidates, _manual);
-            var mapped = _mapping.Values.Select(m => m.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var mapped = MediaMatch.AlreadyOnPlaylist(s.Playlist, _mapping); // same name: matching by length alone isn't enough
             var fresh = files.Where(f => !mapped.Contains(f.Path)).ToList();
             if (openNow && fresh.Count == 1)
             {

@@ -109,6 +109,18 @@ public static class MediaMatch
         return map;
     }
 
+    /// <summary>
+    /// Files that are already on the playlist, so adding them again would duplicate an item: those mapped to an item of
+    /// the same name. A file that matches only by length is added (another episode can be as long as one with no copy
+    /// here; a duplicate can be removed, a file that silently isn't added can't be noticed).
+    /// </summary>
+    public static HashSet<string> AlreadyOnPlaylist(IEnumerable<Item> items, IReadOnlyDictionary<string, LocalFile> mapping)
+    {
+        var names = items.Where(i => i.IsLocal).ToDictionary(i => i.Id, i => i.Name);
+        return mapping.Where(m => names.TryGetValue(m.Key, out var n) && NameMatches(n, m.Value.Name))
+            .Select(m => m.Value.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>3 = duration and name, 2 = duration only, 1 = name only (shown as a mismatch), 0 = no match.</summary>
     private static int Score(Item item, LocalFile file)
     {

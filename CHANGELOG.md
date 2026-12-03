@@ -21,6 +21,8 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
   - In fullscreen the bars come back when someone pauses, and stay while paused.
   - Screen settings: changes from others no longer wipe what you're typing.
   - Chat pop-ups don't show while the chat is open beside the video in fullscreen.
+  - Adding files no longer skips a file just because it is about as long as an item with no copy here (another
+    episode); only a file with the same name counts as already on the playlist.
   - Dropping files says how many were added and how many were already on the playlist.
   - The diagnostics log also leaves out chat text, GIF titles, ready-check names and secrets (the same list as the web).
 - **Network changes:** when a clock re-sync sees the ping time jump (over 1.5 × and 20 ms more), the clock is measured

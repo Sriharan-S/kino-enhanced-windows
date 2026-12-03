@@ -10,6 +10,20 @@ public class MediaMatchTests
     private static LocalFile File(string name, double? duration) => new($@"C:\Videos\{name}", duration);
 
     [Fact]
+    public void Only_a_file_with_the_same_name_counts_as_already_on_the_playlist()
+    {
+        // Episode 1 is on the playlist, with no copy here; episode 2 is about as long.
+        var items = new[] { Local("i1", "Show S01E01.mkv", 1320.0) };
+        var ep1 = File("Show S01E01.mkv", 1321.0);
+        var ep2 = File("Show S01E02.mkv", 1323.0);
+        var byLength = MediaMatch.AutoMap(items, [ep2]);
+        Assert.Equal(ep2, byLength["i1"]); // as a copy, a length match is right (a renamed file)...
+        Assert.Empty(MediaMatch.AlreadyOnPlaylist(items, byLength)); // ...but adding it must not drop it
+        var byName = MediaMatch.AutoMap(items, [ep1]);
+        Assert.Contains(ep1.Path, MediaMatch.AlreadyOnPlaylist(items, byName));
+    }
+
+    [Fact]
     public void Tolerance_is_the_larger_of_2_s_and_half_a_percent()
     {
         Assert.True(MediaMatch.DurationMatches(100, 101.9));   // short files: 2 s floor
