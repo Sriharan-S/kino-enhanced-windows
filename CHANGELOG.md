@@ -5,6 +5,8 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Media keys and Windows' media overlay:** they show what's playing and in which screen; play, pause, next and
+  previous go through the screen like the buttons do (with the same permissions).
 - **Drag files in** from Explorer: on the video, a hint says what the drop does. One file while the current item needs
   your copy becomes your copy; otherwise files (or a folder's media) are added to the playlist, or matched if you may
   not add; outside a screen the file plays here.

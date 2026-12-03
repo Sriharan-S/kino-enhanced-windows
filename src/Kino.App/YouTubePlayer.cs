@@ -68,7 +68,7 @@ internal sealed class YouTubePlayer : IPlayback
     private async Task InitAsync()
     {
         string data = Kino.Core.KinoPaths.For("WebView2");
-        var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required" };
+        var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling,MediaSessionService" };
         var env = await CoreWebView2Environment.CreateWithOptionsAsync(null, data, options);
         await _view.EnsureCoreWebView2Async(env);
         var core = _view.CoreWebView2;

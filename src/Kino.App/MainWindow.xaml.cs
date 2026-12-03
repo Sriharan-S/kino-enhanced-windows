@@ -93,6 +93,7 @@ public sealed partial class MainWindow : Window
         SeekSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _seekDragging = true), true);
         InitChrome();
         InitFileDrop();
+        InitMediaControls();
 
         VideoArea.SizeChanged += (_, _) =>
         {
@@ -116,6 +117,7 @@ public sealed partial class MainWindow : Window
             RememberPosition();
             _prefs.Save(_prefsFile);
             _syncLog?.Dispose();
+            DisposeMediaControls();
             _player.Dispose();
             _videoHost.Dispose();
         };
@@ -267,6 +269,7 @@ public sealed partial class MainWindow : Window
         NoticePopup.IsOpen = false;
         PlaylistList.ItemsSource = null;
         PreviousButton.IsEnabled = NextButton.IsEnabled = false;
+        UpdateMediaControls();
         PlayPauseButton.IsEnabled = SeekSlider.IsEnabled = true;
         UpdateSessionChrome();
         UpdatePlayPause();

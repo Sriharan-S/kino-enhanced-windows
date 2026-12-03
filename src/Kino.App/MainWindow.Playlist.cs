@@ -290,6 +290,7 @@ public sealed partial class MainWindow
         int index = s.Playlist.ToList().FindIndex(i => i.Id == s.CurrentItem?.Id);
         PreviousButton.IsEnabled = skip && index > 0;
         NextButton.IsEnabled = skip && index >= 0 && index < s.Playlist.Count - 1;
+        UpdateMediaControls();
     }
 
     // ---- Drag-and-drop reorder (§13.3, playlist.reorder) ---------------------------------------------

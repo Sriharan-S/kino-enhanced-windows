@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 182 · 🟨 49 · ⬜ 60 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 183 · 🟨 49 · ⬜ 59 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -233,7 +233,7 @@ links the changelog promised (WIN-6.2).
 | WIN-12.6 | Fullscreen | C-12.6 | 🟨 | `App/MainWindow.Chrome.cs` (`SetFullscreen`) | F, F11, button, double-click; Esc leaves; the bars move into popups over the video and fade (WIN-12.13); by-hand check pending |
 | WIN-12.7 | Keyboard shortcuts | C-12.7 | 🟨 | `Core/Media/Shortcuts.cs`, `App/MainWindow.Chrome.cs` (`OnShortcutKey`) | Handled on the way down (preview), so they work whatever has focus except text entry; bar buttons and sliders don't take focus on click; the YouTube view never takes focus; leaving the lobby or a page puts focus on the player; held toggles don't repeat; seeks use the active player (YouTube too). Unit: `ShortcutTests`. By-hand check pending |
 | WIN-12.9 | Buffering and end-of-file detection | C-12.9 | 🟨 | `Player/MpvPlayer.cs:248` | Only `paused-for-cache` |
-| WIN-12.10 | System media controls go through the screen | C-12.10 | ⬜ |  | No System Media Transport Controls; media keys do nothing |
+| WIN-12.10 | System media controls go through the screen | C-12.10 | ✅ | `App/MainWindow.MediaKeys.cs` | Windows' media overlay shows the item and the screen; play, pause, next and previous take the same path (and permissions) as the buttons. The YouTube view's own media session is off, so the keys can't skip the screen. Scripted run through Windows' media session API: alone, pause and play acted; in a screen they went through the theatre (the timeline's sequence went up each time); during a YouTube item only Kino's session showed. Hardware keys not pressed by hand |
 | WIN-12.11 | Keep the display awake while playing | C-12.11 | 🟨 | `Player/MpvPlayer.cs` (libmpv defaults) | libmpv's default `stop-screensaver` is assumed to work with `wid`; not verified |
 | WIN-12.12 | Player layout | C-12.12 | 🟨 | `App/MainWindow.xaml` (`TopBar`, `TransportBar`), `App/MainWindow.Chrome.cs`, `App/Icons.g.cs` | The owner's layout of 2026-12-01; checked from screenshots of a scripted run, in and out of a screen. Your name moved to the lobby. By-hand check pending |
 | WIN-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `App/MainWindow.Chrome.cs` (`OnChromeTick`, `ShowControls`, `HideControls`) | Polls the pointer every 200 ms; 200 ms fade (100 ms with animations off). Scripted run: shown, hidden after 3 s idle, back on a key. The pointer isn't hidden over the YouTube view. By-hand check pending |

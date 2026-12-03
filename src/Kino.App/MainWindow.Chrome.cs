@@ -93,6 +93,7 @@ public sealed partial class MainWindow
         string? name = _session is { } s ? s.CurrentItem?.Name : _loadedFileName;
         TitleText.Text = string.IsNullOrWhiteSpace(name) ? "Kino" : name;
         ToolTipService.SetToolTip(TitleText, string.IsNullOrWhiteSpace(name) ? null : name);
+        UpdateMediaControls();
     }
 
     /// <summary>"3 viewers | Movie night | 42 ms ● Aurora", the title, and which buttons apply.</summary>
@@ -184,6 +185,7 @@ public sealed partial class MainWindow
     private void UpdatePlayPause()
     {
         bool playing = IsPlaying;
+        UpdateMediaControls();
         if (_shownPlaying == playing) return;
         _shownPlaying = playing;
         IconPath.SetIcon(PlayPauseIcon, playing ? "Pause" : "Play");
