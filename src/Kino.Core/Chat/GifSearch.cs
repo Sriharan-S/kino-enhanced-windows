@@ -32,9 +32,20 @@ public sealed class GiphyClient(string apiKey, HttpClient? http = null)
     internal static IReadOnlyList<GifResult> Parse(Response? response) =>
         (response?.Data ?? [])
             .Select(d => (d, preview: d.Images?.FixedWidthSmall ?? d.Images?.FixedWidth, send: d.Images?.FixedHeight ?? d.Images?.Original))
-            .Where(x => x.preview?.Url is not null && x.send?.Url is not null)
-            .Select(x => new GifResult(x.preview!.Url!, new Gif(x.send!.Url!, ParseInt(x.send.Width), ParseInt(x.send.Height), string.IsNullOrWhiteSpace(x.d.Title) ? null : x.d.Title)))
+            // Only links the theatre accepts (its host allow-list), with titles cut to its 100 characters, as on the web.
+            .Where(x => x.preview?.Url is not null && x.send?.Url is not null && IsGifLink(x.send.Url))
+            .Select(x => new GifResult(x.preview!.Url!, new Gif(x.send!.Url!, ParseInt(x.send.Width), ParseInt(x.send.Height), CleanTitle(x.d.Title))))
             .ToList();
+
+    /// <summary>The theatre's limit for a GIF title (`theatre/src/protocol.ts`).</summary>
+    public const int MaxTitleLength = 100;
+
+    internal static string? CleanTitle(string? title)
+    {
+        string t = (title ?? "").Trim();
+        if (t.Length == 0) return null;
+        return t.Length > MaxTitleLength ? t[..MaxTitleLength].TrimEnd() : t;
+    }
 
     private static int? ParseInt(string? s) => int.TryParse(s, out int v) && v > 0 ? v : null;
 

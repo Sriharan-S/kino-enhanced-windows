@@ -489,6 +489,12 @@ public sealed partial class MainWindow
     {
         _videoHost.ReleaseChildInput();
         if (!_fullscreen) return;
+        // Paused (by anyone, from anywhere): the bars come back and stay, as on the web (§15.4).
+        if (!_controlsShown && !IsPlaying && _page == Page.Video)
+        {
+            ShowControls();
+            return;
+        }
         bool known = GetCursorPos(out var pt); // fails on a locked or disconnected desktop: then nothing moved
         if (known && (pt.X != _lastCursor.X || pt.Y != _lastCursor.Y))
         {

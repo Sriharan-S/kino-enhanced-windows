@@ -54,3 +54,23 @@ public class ChatTests
         Assert.Equal("🎉", react.Emoji);
     }
 }
+
+public class GifSearchParseTests
+{
+    private static GiphyClient.Datum Gif(string? title, string url) =>
+        new(title, new GiphyClient.Images(new GiphyClient.Rendition(url, "480", "270"), null, new GiphyClient.Rendition(url, "200", "150"), null));
+
+    [Fact]
+    public void Results_keep_only_allowed_hosts_and_titles_fit_the_theatre()
+    {
+        var parsed = GiphyClient.Parse(new GiphyClient.Response([
+            Gif(new string('x', 150), "https://media1.giphy.com/media/a/giphy.gif"),
+            Gif("elsewhere", "https://example.com/a.gif"),
+            Gif("   ", "https://i.giphy.com/b.gif"),
+        ]));
+        Assert.Equal(2, parsed.Count);
+        Assert.Equal(GiphyClient.MaxTitleLength, parsed[0].Gif.Title!.Length);
+        Assert.Null(parsed[1].Gif.Title);
+    }
+}
+

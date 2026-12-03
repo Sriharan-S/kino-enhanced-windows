@@ -71,8 +71,12 @@ public sealed partial class MainWindow
                 Toast($"Using {Path.GetFileName(media[0])} as your copy of {item.Name}.");
                 break;
             case DropAction.Add:
-                await OfferFilesAsync(media, addToPlaylist: true);
-                Toast(media.Count == 1 ? $"Added {Path.GetFileName(media[0])}." : $"Added {media.Count} files.");
+                int added = await OfferFilesAsync(media, addToPlaylist: true);
+                int matchedOnly = media.Count - added;
+                Toast(added == 0 ? (media.Count == 1 ? "Already on the playlist: matched as your copy." : "Already on the playlist: matched as your copies.")
+                    : added == 1 && media.Count == 1 ? $"Added {Path.GetFileName(media[0])}."
+                    : matchedOnly > 0 ? $"Added {added} file{(added == 1 ? "" : "s")}; {matchedOnly} already on the playlist."
+                    : $"Added {added} files.");
                 break;
             case DropAction.Match:
                 await OfferFilesAsync(media, addToPlaylist: false);

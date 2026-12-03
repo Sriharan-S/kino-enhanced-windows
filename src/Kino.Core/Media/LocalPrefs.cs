@@ -82,6 +82,25 @@ public sealed class LocalPrefs
     /// <summary>When each screen's choices were last changed: the oldest go first past <see cref="MaxQuietScreens"/>.</summary>
     public Dictionary<string, DateTimeOffset> ChatQuietUsed { get; set; } = [];
 
+    /// <summary>At most this many screens are remembered as joined (newest first), as on the web.</summary>
+    public const int MaxJoinedScreens = 100;
+
+    /// <summary>
+    /// Screens this device has joined or created (screen ids, newest first). The theatre lets members back into a
+    /// private screen without its password (C-6.8), so these don't ask for it again.
+    /// </summary>
+    public List<string> JoinedScreens { get; set; } = [];
+
+    public bool IsMember(string screenId) => JoinedScreens?.Contains(screenId) == true;
+
+    public void RememberMember(string screenId)
+    {
+        JoinedScreens ??= [];
+        JoinedScreens.Remove(screenId);
+        JoinedScreens.Insert(0, screenId);
+        if (JoinedScreens.Count > MaxJoinedScreens) JoinedScreens.RemoveRange(MaxJoinedScreens, JoinedScreens.Count - MaxJoinedScreens);
+    }
+
     /// <summary>"mute", "hide" or null.</summary>
     public string? QuietOf(string screenId, string? viewerId) =>
         viewerId is not null && ChatQuiet.TryGetValue(screenId, out var m) && m is not null && m.TryGetValue(viewerId, out var q) ? q : null;

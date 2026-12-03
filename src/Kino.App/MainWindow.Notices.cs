@@ -8,17 +8,24 @@ namespace Kino;
 public sealed partial class MainWindow
 {
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _noticeTimer;
-    private DateTimeOffset _hideNoticeAt = DateTimeOffset.MaxValue;
+    private DateTimeOffset _hideNoticeAt = DateTimeOffset.MinValue;
+    private long _openReadyId = -1, _doneReadyId = -1; // a result shows (5 s) only for a check seen open here
     private long _answeredReady = -1;
 
     private void AttachNotices(ScreenSession s)
     {
         _answeredReady = -1;
+        _openReadyId = _doneReadyId = -1;
         s.HoldChanged += _ => _ui.TryEnqueue(() => { if (_session == s) RenderNotice(); });
         s.ReadyChanged += r => _ui.TryEnqueue(() =>
         {
             if (_session != s) return;
-            if (r is { Done: true }) _hideNoticeAt = DateTimeOffset.Now.AddSeconds(5);
+            if (r is { Done: false }) _openReadyId = r.Id;
+            else if (r is { Done: true } && r.Id == _openReadyId && r.Id != _doneReadyId)
+            {
+                _doneReadyId = r.Id;
+                _hideNoticeAt = DateTimeOffset.Now.AddSeconds(5);
+            }
             RenderNotice();
         });
         if (_noticeTimer is null)
@@ -46,11 +53,15 @@ public sealed partial class MainWindow
             text = $"Waiting for {string.Join(", ", hold)}…";
             if (s.Can(Permissions.PlaybackToggle)) ResumeAnywayButton.Visibility = Visibility.Visible;
         }
-        else if (s.Ready is { } r && (!r.Done || DateTimeOffset.Now < _hideNoticeAt))
+        else if (s.Ready is { } r && (!r.Done || (r.Id == _doneReadyId && DateTimeOffset.Now < _hideNoticeAt)))
         {
-            int present = s.Viewers.Count(v => v.Connected);
-            int ready = r.Answers.Count(a => a.Value);
-            double left = Math.Max(0, (r.Deadline - DateTimeOffset.Now.ToUnixTimeMilliseconds()) / 1000);
+            // Only people here now: an answer from someone who has left doesn't make "everyone" ready.
+            var here = s.Viewers.Where(v => v.Connected).Select(v => v.Id).ToHashSet();
+            int present = here.Count;
+            int ready = r.Answers.Count(a => a.Value && here.Contains(a.Key));
+            // The deadline is theatre time: count down on the synced clock, not this PC's.
+            double now = s.Clock.IsSynced ? s.Clock.TheatreNowMs : DateTimeOffset.Now.ToUnixTimeMilliseconds();
+            double left = Math.Max(0, (r.Deadline - now) / 1000);
             if (r.Done)
             {
                 text = ready >= present ? "✅ Everyone is ready" : $"Ready check: {ready} of {present} ready";

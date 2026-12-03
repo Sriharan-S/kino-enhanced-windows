@@ -77,6 +77,18 @@ public sealed class TheatreApi(Uri baseUrl, HttpClient? http = null)
     {
         if (res.IsSuccessStatusCode) return;
         string body = await res.Content.ReadAsStringAsync(ct);
+        // The theatre answers errors as {"error":{"code","message"}}; anything else (a proxy, a Cloudflare page) as is.
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("error", out var err) && err.ValueKind == System.Text.Json.JsonValueKind.Object
+                && err.TryGetProperty("message", out var m) && m.GetString() is { Length: > 0 } message)
+            {
+                string? code = err.TryGetProperty("code", out var c) ? c.GetString() : null;
+                throw new TheatreException((int)res.StatusCode, message, code ?? $"http_{(int)res.StatusCode}");
+            }
+        }
+        catch (System.Text.Json.JsonException) { }
         throw new TheatreException((int)res.StatusCode, body);
     }
 }

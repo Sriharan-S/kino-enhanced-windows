@@ -84,8 +84,17 @@ public sealed class ScreenConnection : IAsyncDisposable
 
                 ServerMessage msg;
                 try { msg = ServerMessage.Parse(text); }
-                catch (JsonException) { continue; } // ignore malformed messages
-                Message?.Invoke(msg);
+                catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or NotSupportedException)
+                {
+                    Diag.Add("net", $"ignored a malformed message ({e.GetType().Name})");
+                    continue; // e.g. no "type", or a field of the wrong kind: skip it, keep the connection
+                }
+                // A bug in a handler must not end the receive loop without Closed (the session would look connected).
+                try { Message?.Invoke(msg); }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    Diag.Add("net", $"handling {msg.GetType().Name} failed: {e.GetType().Name}: {e.Message}");
+                }
             }
         }
         catch (OperationCanceledException) { reason = "disconnected"; }

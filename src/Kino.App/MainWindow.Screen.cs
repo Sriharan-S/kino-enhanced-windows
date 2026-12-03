@@ -69,6 +69,7 @@ public sealed partial class MainWindow
             c.IsEnabled = canEdit;
 
         if (!resetFields) return;
+        _settingsFilledFrom = screen;
         SettingsNameBox.Text = screen.Name;
         SettingsPrivateSwitch.IsOn = screen.IsPrivate;
         SettingsMaxViewersBox.Value = screen.MaxViewers;
@@ -79,6 +80,26 @@ public sealed partial class MainWindow
         SettingsPasswordBox.Password = "";
         OnSettingsPrivateToggled(this, new RoutedEventArgs());
     }
+
+    private ScreenInfo? _settingsFilledFrom;
+
+    /// <summary>
+    /// The form still shows <paramref name="screen"/>: refilling it loses nothing. Compared against what the form was
+    /// last filled with, and against the new values (after your own save the form already shows them).
+    /// </summary>
+    private bool SettingsFormShows(ScreenInfo? screen) =>
+        screen is not null && SettingsPasswordBox.Password.Length == 0
+        && SettingsNameBox.Text.Trim() == screen.Name
+        && SettingsPrivateSwitch.IsOn == screen.IsPrivate
+        && (double.IsNaN(SettingsMaxViewersBox.Value) || (int)Math.Round(SettingsMaxViewersBox.Value) == screen.MaxViewers)
+        && (!screen.IsPrivate || (SettingsHiddenBox.IsChecked == true) == screen.Hidden)
+        && SettingsDevicesSwitch.IsOn == screen.ShowDevices
+        && SettingsAutoAdvanceSwitch.IsOn == screen.AutoAdvance
+        && SettingsBufferingSwitch.IsOn == (screen.BufferingPolicy == "wait");
+
+    /// <summary>A change from the theatre: refill the form unless the viewer is part-way through editing it.</summary>
+    private void OnScreenSettingsChanged(ScreenInfo? next) =>
+        RenderScreenPage(resetFields: SettingsFormShows(_settingsFilledFrom) || SettingsFormShows(next));
 
     private void OnSettingsPrivateToggled(object sender, RoutedEventArgs e)
     {

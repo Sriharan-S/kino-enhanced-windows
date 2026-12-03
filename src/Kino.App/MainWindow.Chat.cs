@@ -234,12 +234,12 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Someone else's message or GIF while the chat isn't in view (a closed panel, another tab, fullscreen): it shows
-    /// over the bottom left of the video for 6 s (a GIF 8 s), at most 3, unless its sender is muted or hidden here.
+    /// over the bottom right of the video for 6 s (a GIF 8 s), at most 3, unless its sender is muted or hidden here.
     /// </summary>
     private void PopChat(ChatMessage m)
     {
         if (_session is not { } s || m.IsSystem || m.From is null || m.From == s.Self?.Id) return;
-        if (_prefs.Silenced(s.ScreenId, m.From) || (ChatVisible && !_fullscreen)) return;
+        if (_prefs.Silenced(s.ScreenId, m.From) || ChatVisible) return; // the chat in view (in fullscreen too, panel open)
 
         var white = new SolidColorBrush(Microsoft.UI.Colors.White);
         var shade = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0, 0, 0));

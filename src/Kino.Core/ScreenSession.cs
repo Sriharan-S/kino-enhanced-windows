@@ -261,14 +261,15 @@ public sealed class ScreenSession : IAsyncDisposable
                 ApplyWelcome(welcome, notify: true);
                 Volatile.Write(ref _reconnecting, 0);
                 Reconnected?.Invoke();
-                _ = PingBurstAsync(_settings.ResyncSamples);
+                _ = PingBurstAsync(_settings.BurstSamples); // a full burst, as on joining (§14.3; the web does the same)
                 return;
             }
             catch (OperationCanceledException) when (_disposed)
             {
                 return;
             }
-            catch (TheatreException e) when (e.Code is not null || e.Status == 404)
+            // A rejection by the theatre (status 0, with a code) or a screen that's gone ends it; anything else retries.
+            catch (TheatreException e) when ((e.Status == 0 && e.Code is not null) || e.Status == 404)
             {
                 Volatile.Write(ref _reconnecting, 0);
                 if (!_disposed) Closed?.Invoke(e.Code ?? "closed"); // banned, closed, full…

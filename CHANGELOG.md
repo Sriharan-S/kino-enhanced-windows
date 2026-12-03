@@ -5,6 +5,23 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Fixes found while writing the wiki reference:**
+  - A YouTube item that can't play on this PC (an error, an invalid link, no WebView2 Runtime) now counts as finished
+    here, so the screen no longer waits at its end for this PC.
+  - "Pick your file", "Waiting for the others" and a length mismatch show over the video even with the sync details
+    off; the overlay names the sync state in words ("In sync", "Catching up") instead of code names.
+  - Private screens you have joined or created let you back in without the password, as the theatre allows (and as on
+    the web); an empty password is caught before it's sent.
+  - The theatre's own error words are shown, not raw JSON ("Theatre returned 400: {…}").
+  - Ready checks: a finished check from before you joined no longer stays up; "Everyone is ready" counts only who's
+    here; the countdown follows the theatre's clock.
+  - GIFs: titles are cut to the theatre's 100 characters and only links it accepts are offered.
+  - After a reconnect the clock re-syncs fully (8 samples, as the spec and the web do).
+  - A malformed message from the theatre is skipped instead of quietly stopping the connection.
+  - In fullscreen the bars come back when someone pauses, and stay while paused.
+  - Screen settings: changes from others no longer wipe what you're typing.
+  - Chat pop-ups don't show while the chat is open beside the video in fullscreen.
+  - Dropping files says how many were added and how many were already on the playlist.
 - **Network changes:** when a clock re-sync sees the ping time jump (over 1.5 × and 20 ms more), the clock is measured
   again fully at once instead of being nudged by the slower samples.
 - **Show sync details over the video** (Picture and sound) is now remembered between launches. It stays on by default

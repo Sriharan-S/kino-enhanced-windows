@@ -21,7 +21,7 @@ public sealed partial class MainWindow
             _yt = new YouTubePlayer(YouTubeView, _ui);
             _yt.VideoReady += id => _ui.TryEnqueue(() => OnYouTubeReady(id));
             _yt.VideoEnded += id => _ui.TryEnqueue(() => OnYouTubeEnded(id));
-            _yt.Error += msg => _ui.TryEnqueue(() => Toast(msg, sticky: true));
+            _yt.Error += msg => _ui.TryEnqueue(() => OnYouTubeError(msg));
             _yt.SetVolume(Math.Min(100, VolumeSlider.Value));
             return _yt;
         }
@@ -74,6 +74,7 @@ public sealed partial class MainWindow
         {
             Toast("This YouTube link isn't valid.", sticky: true);
             s.Engine.LoadedItemId = null;
+            _ = ReportYouTubeEndedOnceAsync(s, item); // never hold the screen up (C-14.10)
             return;
         }
         if (YouTubePlayer.VideoId == id && _loadingItemId != item.Id && s.Engine.LoadedItemId == item.Id) return;
@@ -95,7 +96,30 @@ public sealed partial class MainWindow
     private async void OnYouTubeEnded(string videoId)
     {
         if (_session is { CurrentItem: { IsYouTube: true } item } s && YouTube.VideoId(item.Url) == videoId)
-            await s.ReportEndedAsync(item.Id);
+            await ReportYouTubeEndedOnceAsync(s, item);
+    }
+
+    /// <summary>
+    /// It can't play here (a YouTube error, or no WebView2 Runtime): say why, and count it as finished on this device so
+    /// the screen isn't held at its end waiting for us (C-14.10, as the web does). The others see "no file" for us.
+    /// </summary>
+    private void OnYouTubeError(string message)
+    {
+        Toast(message, sticky: true);
+        if (_session is not { CurrentItem: { IsYouTube: true } item } s) return;
+        if (_loadingItemId == item.Id) _loadingItemId = null;
+        s.Engine.LoadedItemId = null;
+        _ = ReportYouTubeEndedOnceAsync(s, item);
+    }
+
+    private string? _youTubeEndedSent;
+
+    /// <summary>One end report per item, whatever reports it first (the player, an error, an invalid link).</summary>
+    private async Task ReportYouTubeEndedOnceAsync(ScreenSession s, Item item)
+    {
+        if (_youTubeEndedSent == item.Id) return;
+        _youTubeEndedSent = item.Id;
+        await s.ReportEndedAsync(item.Id);
     }
 
     /// <summary>A title for a pasted YouTube link (oEmbed, no API key), or a fallback.</summary>

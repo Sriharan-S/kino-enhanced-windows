@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         RolesPanel.Visibility = page == Page.Roles ? Visibility.Visible : Visibility.Collapsed;
         ScreenPanel.Visibility = page == Page.Screen ? Visibility.Visible : Visibility.Collapsed;
         _videoHost.Visible = page == Page.Video && !_ytActive;
-        OverlayPopup.IsOpen = page == Page.Video && OverlayToggle.IsChecked == true;
+        UpdateOverlayPopup();
         if (page != Page.Video) ClearReactions();
         ChatPopPopup.IsOpen = page == Page.Video && ChatPopStack.Children.Count > 0;
         if (page != Page.Video) NoticePopup.IsOpen = false;
@@ -299,6 +299,13 @@ public sealed partial class MainWindow
     {
         if (_pendingJoin is { } pending)
         {
+            // The theatre trims the password and needs at least one character: say so here, not with its raw text.
+            if (JoinPasswordBox.Password.Trim().Length == 0)
+            {
+                ShowJoinMessage("Enter the password.");
+                JoinPasswordBox.Focus(FocusState.Programmatic);
+                return;
+            }
             await JoinAsync(pending, JoinPasswordBox.Password);
             return;
         }
@@ -340,6 +347,14 @@ public sealed partial class MainWindow
             await JoinAsync(found, null);
             return;
         }
+        // Joined before (or created here): the theatre lets members back in without the password (C-6.8). If it
+        // doesn't any more, ask for it as usual.
+        if (_prefs.IsMember(found.Screen.ScreenId) && await JoinAsync(found, null, askOnWrongPassword: true)) return;
+        AskForPassword(found);
+    }
+
+    private void AskForPassword(ResolvedScreen found)
+    {
         _pendingJoin = found;
         if (!_lobbyVisible) ShowLobby(true); // e.g. --join on a private screen: the prompt lives in the lobby
         CodeBox.Text = found.Screen.Code;
@@ -350,13 +365,14 @@ public sealed partial class MainWindow
         JoinPasswordBox.Focus(FocusState.Programmatic);
     }
 
-    private async Task JoinAsync(ResolvedScreen found, string? password)
+    /// <summary><paramref name="askOnWrongPassword"/>: a member's attempt without the password; a refusal isn't shown.</summary>
+    private async Task<bool> JoinAsync(ResolvedScreen found, string? password, bool askOnWrongPassword = false)
     {
         bool ok = await RunSessionAction(async () =>
         {
             var session = await ScreenSession.JoinResolvedAsync(found.Api, _identity, _switch, found.Screen, DisplayName(), password);
             return (session, found.Theatre);
-        }, ShowJoinMessage);
+        }, ShowJoinMessage, quiet: ex => askOnWrongPassword && ex is TheatreException { Code: "wrong_password" });
 
         if (ok) ResetJoinForm(keepCode: false);
         else if (_pendingJoin is not null)
@@ -364,6 +380,7 @@ public sealed partial class MainWindow
             JoinPasswordBox.Password = "";
             JoinPasswordBox.Focus(FocusState.Programmatic);
         }
+        return ok;
     }
 
     private void ResetJoinForm(bool keepCode)
@@ -433,7 +450,9 @@ public sealed partial class MainWindow
     // ---- Shared ----------------------------------------------------------------------------------
 
     /// <summary>Leaves any current screen, runs <paramref name="action"/>, and attaches the new session.</summary>
-    private async Task<bool> RunSessionAction(Func<Task<(ScreenSession Session, TheatreEntry Theatre)>> action, Action<string> showError)
+    /// <param name="quiet">Errors not to show (the caller handles them).</param>
+    private async Task<bool> RunSessionAction(Func<Task<(ScreenSession Session, TheatreEntry Theatre)>> action, Action<string> showError,
+        Func<Exception, bool>? quiet = null)
     {
         CreateButton.IsEnabled = JoinButton.IsEnabled = false;
         try
@@ -448,7 +467,7 @@ public sealed partial class MainWindow
         catch (Exception ex)
         {
             SetStatus("Not in a screen");
-            showError(FriendlyError(ex));
+            if (quiet?.Invoke(ex) != true) showError(FriendlyError(ex));
             return false;
         }
         finally
@@ -465,8 +484,18 @@ public sealed partial class MainWindow
         TheatreException { Code: "banned" } => "You are banned from that screen.",
         TheatreException { Code: "closed" } => "That screen has closed.",
         TheatreException { Code: "update_required" } => "This version of Kino is too old for that theatre. Please update.",
-        TheatreException { Status: 429 } => "Too many attempts. Wait a minute and try again.",
+        TheatreException { Status: 429 } => "Too many attempts. Wait a few minutes and try again.",
         HttpRequestException or TaskCanceledException => "Couldn't reach the theatre. Check your connection and try again.",
+        TheatreException { Code: not null } t => Sentence(t.Message), // the theatre's own words, e.g. a limit
         _ => ex.Message,
     };
+
+    /// <summary>"private screens need a password" → "Private screens need a password."</summary>
+    internal static string Sentence(string text)
+    {
+        string t = text.Trim();
+        if (t.Length == 0) return t;
+        t = char.ToUpperInvariant(t[0]) + t[1..];
+        return t[^1] is '.' or '!' or '?' or ')' ? t : t + ".";
+    }
 }

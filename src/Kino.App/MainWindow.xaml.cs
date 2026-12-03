@@ -166,6 +166,8 @@ public sealed partial class MainWindow : Window
     {
         _session = s;
         _fatalMessage = null;
+        _prefs.RememberMember(s.ScreenId); // joined or created: a member from now on (C-6.8)
+        _prefs.Save(_prefsFile);
         UpdateSessionText();
         ShowLobby(false);
         OnPermissionsChanged();
@@ -182,7 +184,7 @@ public sealed partial class MainWindow : Window
         {
             if (_session != s) return;
             UpdateSessionText();
-            if (_page == Page.Screen) RenderScreenPage(resetFields: true);
+            if (_page == Page.Screen) OnScreenSettingsChanged(s.Screen);
         });
         s.Reconnecting += () => _ui.TryEnqueue(() =>
         {
@@ -323,9 +325,15 @@ public sealed partial class MainWindow : Window
         string rtt = double.IsNaN(_session.Clock.RttMs) ? "–" : $"{_session.Clock.RttMs:0} ms";
         // Everyone, the host too, follows the one timeline; a small drift eased back with speed is still "in sync".
         var zone = st.Zone == SyncZone.Correcting && Math.Abs(st.Drift) < StatusReporter.CatchingDrift ? SyncZone.InSync : st.Zone;
-        OverlayTitle.Text = $"{(_session.IsHost ? "Host" : "Viewer")} · {zone}";
+        OverlayTitle.Text = $"{(_session.IsHost ? "Host" : "Viewer")} · {ZoneText(zone)}";
         string line = $"drift {st.Drift:+0.000;-0.000} s · {st.Rate:0.0000}× · rtt {rtt}";
-        OverlayText.Text = PlaylistOverlayHint(st.Zone) is { } hint ? $"{hint}\n{line}" : line;
+        // What the viewer must know (pick your file, waiting, a length mismatch) shows even with the sync details off
+        // (C-20.8); the numbers only with them on.
+        _overlayHint = PlaylistOverlayHint(st.Zone);
+        bool details = OverlayToggle.IsChecked == true;
+        OverlayTitle.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
+        OverlayText.Text = details ? (_overlayHint is { } hint ? $"{hint}\n{line}" : line) : _overlayHint ?? "";
+        UpdateOverlayPopup();
         UpdatePing();
         UpdatePlayPause();
 
@@ -440,9 +448,34 @@ public sealed partial class MainWindow : Window
     }
 
 
+    private string? _overlayHint;
+
+    /// <summary>The overlay shows with the sync details on, or when there's a hint for the viewer (C-20.8).</summary>
+    private void UpdateOverlayPopup()
+    {
+        bool open = _page == Page.Video && (OverlayToggle.IsChecked == true || (_session is not null && _overlayHint is not null));
+        if (OverlayPopup.IsOpen != open) OverlayPopup.IsOpen = open;
+    }
+
+    /// <summary>The zone in words, as the web's readout says it.</summary>
+    private static string ZoneText(SyncZone zone) => zone switch
+    {
+        SyncZone.InSync => "In sync",
+        SyncZone.Correcting => "Catching up",
+        SyncZone.Seeking => "Jumping",
+        SyncZone.Buffering => "Buffering",
+        SyncZone.Host => "Leading",
+        SyncZone.Paused => "Paused",
+        SyncZone.Starting => "Starting",
+        SyncZone.Settling => "Settling",
+        SyncZone.Waiting => "Waiting for others",
+        SyncZone.NoFile => "No file",
+        _ => "Idle",
+    };
+
     private void OnOverlayToggle(object sender, RoutedEventArgs e)
     {
-        OverlayPopup.IsOpen = OverlayToggle.IsChecked == true && _page == Page.Video;
+        UpdateOverlayPopup();
         _prefs.ShowSyncDetails = OverlayToggle.IsChecked == true;
         _prefs.Save(_prefsFile);
     }

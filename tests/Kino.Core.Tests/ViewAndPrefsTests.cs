@@ -92,6 +92,19 @@ public class LocalPrefsTests
     }
 
     [Fact]
+    public void Joined_screens_are_remembered_newest_first_and_capped()
+    {
+        var p = new LocalPrefs();
+        Assert.False(p.IsMember("a"));
+        for (int i = 0; i < LocalPrefs.MaxJoinedScreens + 5; i++) p.RememberMember($"s{i}");
+        p.RememberMember("s3"); // joined again: moves to the front
+        Assert.Equal(LocalPrefs.MaxJoinedScreens, p.JoinedScreens.Count);
+        Assert.Equal("s3", p.JoinedScreens[0]);
+        Assert.False(p.IsMember("s4")); // the oldest fell off
+        Assert.True(p.IsMember($"s{LocalPrefs.MaxJoinedScreens + 4}"));
+    }
+
+    [Fact]
     public void Sync_details_follow_the_release_until_chosen_then_stay_chosen()
     {
         var p = new LocalPrefs();

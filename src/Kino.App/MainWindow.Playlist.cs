@@ -144,8 +144,10 @@ public sealed partial class MainWindow
     /// Reads the files' durations, offers them for matching, and (if allowed and asked) adds them to the playlist.
     /// <paramref name="openNow"/>: a single file becomes the current item ("Open…").
     /// </summary>
-    private async Task OfferFilesAsync(IReadOnlyList<string> paths, bool addToPlaylist, bool openNow = false)
+    /// <returns>How many were added to the playlist (the rest were only matched, or nothing could be added).</returns>
+    private async Task<int> OfferFilesAsync(IReadOnlyList<string> paths, bool addToPlaylist, bool openNow = false)
     {
+        int added = 0;
         var s = _session;
         var ordered = paths.OrderBy(Path.GetFileName, MediaMatch.NaturalComparer).ToList();
         var files = new List<LocalFile>();
@@ -155,7 +157,7 @@ public sealed partial class MainWindow
             files.Add(await ProbeAsync(ordered[i]));
         }
         ShowPlaylistStatus(null);
-        if (s is null || _session != s) return;
+        if (s is null || _session != s) return 0;
 
         if (addToPlaylist && s.Can(Permissions.PlaylistAdd))
         {
@@ -166,15 +168,18 @@ public sealed partial class MainWindow
             if (openNow && fresh.Count == 1)
             {
                 await s.LoadLocalAsync(fresh[0].Name, fresh[0].Duration);
+                added = 1;
                 if (_opt.AutoPlay) _ = AutoPlayAsync(s);
             }
             else if (fresh.Count > 0)
             {
                 foreach (var chunk in fresh.Chunk(100))
                     await s.AddToPlaylistAsync(chunk.Select(f => ScreenSession.NewItem.Local(f.Name, f.Duration)));
+                added = fresh.Count;
             }
         }
         Remap();
+        return added;
     }
 
     /// <summary>Test hook (--autoplay): host starts playback once the item is in, then runs --seeks.</summary>
