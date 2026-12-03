@@ -16,6 +16,22 @@ public class SessionEndTests
         Assert.Contains(expected, SessionEnd.Describe(reason));
 
     [Fact]
+    public void Diagnostics_never_show_names_chat_text_or_secrets()
+    {
+        string line = Diag.Short(new
+        {
+            viewers = new[] { new { id = "v1", name = "Alice" } },
+            ready = new { by = "Bob" },
+            chat = new[] { new { from = "v1", text = "hello", gif = new { url = "https://i.giphy.com/a.gif", title = "Cat" } } },
+            sub = new { fromName = "Carol", fileName = "movie.srt" },
+            auth = new { token = "t", password = "p", claim = "c" },
+        }, 1000);
+        foreach (string secret in new[] { "Alice", "Bob", "hello", "Cat", "Carol", "movie.srt", "\"t\"", "\"p\"", "\"c\"" })
+            Assert.DoesNotContain(secret, line);
+        Assert.Contains("\"id\":\"v1\"", line);
+    }
+
+    [Fact]
     public void Diagnostics_replace_file_names_and_keep_the_newest_entries()
     {
         Assert.Equal("{\"item\":{\"kind\":\"local\",\"name\":\"…\",\"duration\":12}}",

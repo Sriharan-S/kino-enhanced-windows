@@ -59,6 +59,13 @@ public static class Diag
         return json.Length <= max ? json : json[..(max - 1)] + "…";
     }
 
+    /// <summary>
+    /// Fields a log line never shows (C-19.8): names (people and files), chat text, GIF titles and secrets. The same
+    /// list as the web client (`core/diag.ts`).
+    /// </summary>
+    public static readonly HashSet<string> ScrubbedKeys = new(StringComparer.OrdinalIgnoreCase)
+        { "name", "fileName", "fromName", "by", "text", "title", "password", "claim", "token" };
+
     private static void Scrub(JsonNode? node)
     {
         switch (node)
@@ -66,8 +73,7 @@ public static class Diag
             case JsonObject o:
                 foreach (var key in o.Select(p => p.Key).ToList())
                 {
-                    if (key.Equals("name", StringComparison.OrdinalIgnoreCase) || key.Equals("fileName", StringComparison.OrdinalIgnoreCase))
-                        o[key] = "…";
+                    if (ScrubbedKeys.Contains(key)) o[key] = "…";
                     else Scrub(o[key]);
                 }
                 break;
