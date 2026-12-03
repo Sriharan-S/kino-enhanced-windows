@@ -6,7 +6,10 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 ## Unreleased
 
 - **Chat pop-ups:** while the chat isn't in view (a closed panel, another tab, or fullscreen), others' messages and GIFs
-  pop up over the bottom left of the video for a few seconds; click one to open the chat.
+  pop up over the bottom right of the video for a few seconds (a GIF on its own, with the sender's name on it); click
+  one to open the chat.
+- **Reactions as on the web:** a big emoji with the sender's name rises from a random place along the bottom of the
+  video and fades out.
 - **Mute or hide someone, only for you:** from the viewers list, a pop-up's Mute button, or right-clicking a message.
   Muted: no pop-ups, their messages stay in the chat. Hidden: their messages, GIFs and reactions aren't shown; the
   viewers list marks them and shows them again. Nothing is sent; others don't know.

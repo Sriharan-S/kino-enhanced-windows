@@ -4,8 +4,10 @@ using Kino.Core.Chat;
 using Kino.Core.Protocol;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.System;
 
 namespace Kino;
@@ -31,7 +33,6 @@ public sealed partial class MainWindow
         });
         s.ChatReset += () => _ui.TryEnqueue(() => { if (_session == s) RebuildChat(); });
         s.ReactionReceived += r => _ui.TryEnqueue(() => { if (_session == s) ShowReaction(r); });
-        ReactionPopup.IsOpen = _page == Page.Video;
     }
 
     private void DetachChat()
@@ -39,8 +40,7 @@ public sealed partial class MainWindow
         _chatItems.Clear();
         _unread = 0;
         UpdateChatBadge();
-        ReactionPopup.IsOpen = false;
-        ReactionStack.Children.Clear();
+        ClearReactions();
         ChatPopStack.Children.Clear();
         ChatPopPopup.IsOpen = false;
         GifPicker.Visibility = Visibility.Collapsed;
@@ -144,27 +144,88 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Floats "🎉 Alex" over the video for a few seconds.</summary>
+    private const int MaxReactions = 6;
+    private const double ReactionRise = 40, ReactionBoxWidth = 120, ReactionBoxHeight = 120;
+    private readonly List<Popup> _reactions = [];
+    private readonly Random _reactionSpot = new();
+
+    /// <summary>
+    /// Like the web (C-18.3.2): a big emoji with the sender's name under it appears at a random place along the bottom of
+    /// the video, rises a little and fades out over 3 s; at most 6 at once. Each is its own small popup that ignores the
+    /// mouse, so it never covers the video's clicks. Without animations (Windows setting), it only fades.
+    /// </summary>
     private void ShowReaction(Reaction r)
     {
         if (_session is { } s && _prefs.Hidden(s.ScreenId, r.From)) return;
-        var bubble = new Border
-        {
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xB0, 0x20, 0x20, 0x20)),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(10, 4, 12, 4),
-            Child = new TextBlock { Text = $"{r.Emoji}  {r.Name}", FontSize = 18, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) },
-        };
-        ReactionStack.Children.Add(bubble);
-        while (ReactionStack.Children.Count > 6) ReactionStack.Children.RemoveAt(0);
-        ReactionPopup.IsOpen = _page == Page.Video;
-        LayoutOverlays();
+        if (_page != Page.Video || VideoArea.XamlRoot is null || VideoArea.ActualWidth < 1) return;
 
-        var timer = _ui.CreateTimer();
-        timer.Interval = TimeSpan.FromSeconds(3);
-        timer.IsRepeating = false;
-        timer.Tick += (_, _) => ReactionStack.Children.Remove(bubble);
-        timer.Start();
+        var white = new SolidColorBrush(Microsoft.UI.Colors.White);
+        var rising = new StackPanel { Spacing = 2, Opacity = 0, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center };
+        var move = new TranslateTransform();
+        rising.RenderTransform = move;
+        rising.Children.Add(new TextBlock { Text = r.Emoji, FontSize = 38, HorizontalAlignment = HorizontalAlignment.Center });
+        rising.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0, 0, 0)),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(6, 1, 6, 1),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = new TextBlock { Text = r.Name, FontSize = 12, Foreground = white, MaxWidth = ReactionBoxWidth - 12, TextTrimming = TextTrimming.CharacterEllipsis },
+        });
+        // Room above the reaction to rise into, so the popup's window never clips it.
+        var room = new Grid { Width = ReactionBoxWidth, Height = ReactionBoxHeight, IsHitTestVisible = false };
+        room.Children.Add(rising);
+
+        Windows.Foundation.Point origin = VideoArea.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0));
+        var (_, bottom) = BarInsets();
+        // Along the bottom like the web (8–78% across), but left of any chat pop-ups, so they never sit on their buttons.
+        double span = VideoArea.ActualWidth * 0.78;
+        if (ChatPopStack.Children.Count > 0) span = Math.Min(span, VideoArea.ActualWidth - 16 - ChatPopStack.ActualWidth - 8 - ReactionBoxWidth / 2);
+        double start = VideoArea.ActualWidth * 0.08;
+        double x = start + _reactionSpot.NextDouble() * Math.Max(0, span - start) - ReactionBoxWidth / 2;
+        var popup = new Popup
+        {
+            XamlRoot = VideoArea.XamlRoot,
+            ShouldConstrainToRootBounds = false,
+            IsHitTestVisible = false,
+            Child = room,
+            HorizontalOffset = origin.X + Math.Clamp(x, 0, Math.Max(0, VideoArea.ActualWidth - ReactionBoxWidth)),
+            VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 12 - bottom - ReactionBoxHeight),
+        };
+        _reactions.Add(popup);
+        while (_reactions.Count > MaxReactions) CloseReaction(_reactions[0]);
+        popup.IsOpen = true;
+
+        var fade = new DoubleAnimationUsingKeyFrames();
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.Zero, Value = 0 });
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.FromSeconds(0.3), Value = 1 });
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.FromSeconds(2.4), Value = 1 });
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.FromSeconds(3), Value = 0 });
+        Storyboard.SetTarget(fade, rising);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        var story = new Storyboard();
+        story.Children.Add(fade);
+        if (new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
+        {
+            var rise = new DoubleAnimation { From = 0, To = -ReactionRise, Duration = TimeSpan.FromSeconds(3), EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+            Storyboard.SetTarget(rise, move);
+            Storyboard.SetTargetProperty(rise, "Y");
+            story.Children.Add(rise);
+        }
+        story.Completed += (_, _) => CloseReaction(popup);
+        story.Begin();
+    }
+
+    private void CloseReaction(Popup p)
+    {
+        p.IsOpen = false;
+        _reactions.Remove(p);
+    }
+
+    /// <summary>Leaving the video page or the screen: reactions in flight go.</summary>
+    private void ClearReactions()
+    {
+        foreach (var p in _reactions.ToList()) CloseReaction(p);
     }
 
     // ---- Pop-ups over the video, and muting or hiding someone here (C-18.8 to C-18.10) ----------------------
@@ -181,18 +242,9 @@ public sealed partial class MainWindow
         if (_prefs.Silenced(s.ScreenId, m.From) || (ChatVisible && !_fullscreen)) return;
 
         var white = new SolidColorBrush(Microsoft.UI.Colors.White);
-        var body = new StackPanel { Spacing = 2 };
-        body.Children.Add(new TextBlock { Text = m.Name ?? "", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 12, Foreground = white });
-        if (m.Gif is { } gif && Uri.TryCreate(gif.Url, UriKind.Absolute, out var uri))
-        {
-            // A known size from the start, so the pop-up doesn't grow (and move) when the GIF arrives.
-            var (w, h) = PopGifSize(gif.Width, gif.Height);
-            body.Children.Add(new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(uri), Width = w, Height = h, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left });
-        }
-        else
-            body.Children.Add(new TextBlock { Text = m.Text ?? "", TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = white });
-
-        var open = new Button { Content = body, Background = null, BorderThickness = new Thickness(0), Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Left };
+        var shade = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0, 0, 0));
+        string from = m.From;
+        var open = new Button { Background = null, BorderThickness = new Thickness(0), Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Left };
         ToolTipService.SetToolTip(open, "Open chat");
         open.Click += (_, _) =>
         {
@@ -201,25 +253,67 @@ public sealed partial class MainWindow
             OpenSideTab(ChatTab, toggle: false);
             LayoutOverlays();
         };
-        var mute = new Button { Content = "Mute", Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Top, RequestedTheme = ElementTheme.Dark };
-        ToolTipService.SetToolTip(mute, $"Mute pop-ups from {m.Name} (their messages stay in the chat)");
-        string from = m.From;
-        mute.Click += (_, _) => SetQuiet(from, "mute");
-
-        var grid = new Grid { ColumnSpacing = 6, MaxWidth = 340 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(open);
-        Grid.SetColumn(mute, 1);
-        grid.Children.Add(mute);
-        var box = new Border
+        Button MuteButton(string content, Thickness padding)
         {
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xD8, 0x18, 0x1A, 0x26)),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(10, 6, 6, 6),
-            Child = grid,
-            Tag = from,
-        };
+            var b = new Button { Content = content, Padding = padding, RequestedTheme = ElementTheme.Dark };
+            ToolTipService.SetToolTip(b, $"Mute pop-ups from {m.Name} (their messages stay in the chat)");
+            b.Click += (_, _) => SetQuiet(from, "mute");
+            return b;
+        }
+
+        Border box;
+        if (m.Gif is { } gif && Uri.TryCreate(gif.Url, UriKind.Absolute, out var uri))
+        {
+            // A GIF on its own, as on the web: no card, the sender's name on it, and a small mute button.
+            // A known size from the start, so the pop-up doesn't grow (and move) when the GIF arrives.
+            var (w, h) = PopGifSize(gif.Width, gif.Height);
+            var picture = new Grid { Width = w, Height = h };
+            picture.Children.Add(new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(uri), Stretch = Stretch.UniformToFill });
+            picture.Children.Add(new Border
+            {
+                Background = shade,
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(6, 1, 6, 1),
+                Margin = new Thickness(6),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Child = new TextBlock { Text = m.Name ?? "", FontSize = 12, Foreground = white },
+            });
+            open.Content = picture;
+            var mute = MuteButton("🔕", new Thickness(4, 0, 4, 0));
+            mute.HorizontalAlignment = HorizontalAlignment.Right;
+            mute.VerticalAlignment = VerticalAlignment.Top;
+            mute.Margin = new Thickness(4);
+            mute.Background = shade;
+            var layers = new Grid();
+            layers.Children.Add(open);
+            layers.Children.Add(mute);
+            box = new Border { CornerRadius = new CornerRadius(10), Child = layers, Tag = from };
+        }
+        else
+        {
+            var body = new StackPanel { Spacing = 2 };
+            body.Children.Add(new TextBlock { Text = m.Name ?? "", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 12, Foreground = white });
+            body.Children.Add(new TextBlock { Text = m.Text ?? "", TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = white });
+            open.Content = body;
+            var mute = MuteButton("Mute", new Thickness(8, 2, 8, 2));
+            mute.VerticalAlignment = VerticalAlignment.Top;
+            var grid = new Grid { ColumnSpacing = 6, MaxWidth = 340 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(open);
+            Grid.SetColumn(mute, 1);
+            grid.Children.Add(mute);
+            box = new Border
+            {
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xD8, 0x18, 0x1A, 0x26)),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10, 6, 6, 6),
+                Child = grid,
+                Tag = from,
+            };
+        }
+        box.HorizontalAlignment = HorizontalAlignment.Right; // the stack is right-aligned, like the web
         ChatPopStack.Children.Add(box);
         while (ChatPopStack.Children.Count > MaxChatPops) ChatPopStack.Children.RemoveAt(0);
         ChatPopPopup.IsOpen = _page == Page.Video;
@@ -252,13 +346,14 @@ public sealed partial class MainWindow
         if (ChatPopPopup.IsOpen) LayoutOverlays();
     }
 
-    /// <summary>Bottom left of the video, clear of the fullscreen bars; returns the height taken.</summary>
+    /// <summary>Bottom right of the video, clear of the fullscreen bars; returns the height taken.</summary>
     private double LayoutChatPops(Windows.Foundation.Point origin, double bottomInset)
     {
         if (ChatPopStack.Children.Count == 0) return 0;
         ChatPopStack.Measure(new Windows.Foundation.Size(360, double.PositiveInfinity));
         double h = Math.Max(ChatPopStack.DesiredSize.Height, ChatPopStack.ActualHeight);
-        ChatPopPopup.HorizontalOffset = origin.X + 16;
+        double w = Math.Max(ChatPopStack.DesiredSize.Width, ChatPopStack.ActualWidth);
+        ChatPopPopup.HorizontalOffset = origin.X + Math.Max(16, VideoArea.ActualWidth - 16 - w);
         ChatPopPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottomInset - h);
         return h + 8;
     }

@@ -330,12 +330,12 @@ links the changelog promised (WIN-6.2).
 | WIN-18.2 | Chat history for late joiners | C-18.2 | ✅ | `Core/ScreenSession.cs:459-466` | UI: manual |
 | WIN-18.3 | Emoji reactions | C-18.3 | ✅ | `App/MainWindow.Chat.cs:105-136` | UI: manual |
 | WIN-18.3.1 | Send a reaction | C-18.3.1 | ✅ | `ReactionBar` | UI: manual |
-| WIN-18.3.2 | Reactions float over the video for 3 s | C-18.3.2 | ✅ | `ReactionPopup` | UI: manual |
+| WIN-18.3.2 | Reactions float over the video for 3 s | C-18.3.2 | ✅ | `App/MainWindow.Chat.cs` (`ShowReaction`) | As on the web (owner, 2026-12-03): a big emoji with the name under it, at a random place along the bottom (left of any chat pop-ups), rising and fading over 3 s; at most 6; each its own small popup that ignores the mouse; fades only when Windows animations are off. Placement checked by a scripted run; not by hand |
 | WIN-18.4 | GIF search (GIPHY, key kept on the device) | C-18.4 | ✅ | `Core/Chat/GifSearch.cs`, `App/MainWindow.Chat.cs:140-195` | unit (`Giphy_results_give_a_preview…`). Key in `%LOCALAPPDATA%\Kino\settings.json` (plain text, all profiles) or `KINO_GIPHY_KEY` |
 | WIN-18.5 | Pasted GIF links | C-18.5 | ✅ | `Core/Chat/GifSearch.cs:53-56` | unit (`Gif_links_match_the_theatre_allow_list`) |
 | WIN-18.6 | System messages | C-18.6 | ✅ | `App/ChatRow.cs:20-25` | UI: manual |
 | WIN-18.7 | Chat permissions and muted state | C-18.7 | ✅ | `App/MainWindow.Chat.cs:75-83` | Input disabled, "You are muted in this screen" |
-| WIN-18.8 | Chat pop-ups over the video | C-18.8 | 🟨 | `App/MainWindow.Chat.cs` (`PopChat`, `LayoutChatPops`), `ChatPopPopup` | A windowed popup bottom left (above libmpv), also in fullscreen, clear of the bars; reactions float above it. Built; checked by code review on 2026-12-03, not by hand |
+| WIN-18.8 | Chat pop-ups over the video | C-18.8 | 🟨 | `App/MainWindow.Chat.cs` (`PopChat`, `LayoutChatPops`), `ChatPopPopup` | A windowed popup bottom right (above libmpv), also in fullscreen, clear of the bars; a GIF on its own with the name on it (owner, 2026-12-03); notices move up when they'd overlap. Placement checked by a scripted run (window positions); not by hand |
 | WIN-18.9 | Mute someone's pop-ups, only for you | C-18.9 | 🟨 | `Core/Media/LocalPrefs.cs` (`ChatQuiet`), `App/MainWindow.Chat.cs` (`SetQuiet`, `AddQuietItems`) | Viewer menu, the pop-up's Mute button, a message's right-click; kept per screen in `prefs.json`; the viewer row says "pop-ups muted". Unit (prefs); UI not checked by hand |
 | WIN-18.10 | Hide someone's chat, only for you | C-18.10 | 🟨 | same | Messages and reactions not shown, no unread, "N messages from people you hid" with Show them (also for people who have left); "chat hidden" on the row. Unit (prefs); UI not checked by hand |
 
