@@ -117,6 +117,33 @@ public class LocalPrefsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => p.SetQuiet("s1", "x", "block"));
     }
 
+    [Fact]
+    public void Chat_quiet_keeps_the_most_recent_screens_and_shows_hidden_again()
+    {
+        var p = new LocalPrefs();
+        var t = DateTimeOffset.UnixEpoch;
+        for (int i = 0; i < LocalPrefs.MaxQuietScreens; i++) p.SetQuiet($"s{i}", "bob", "mute", t.AddMinutes(i));
+        p.SetQuiet("s0", "bob", "hide", t.AddDays(1)); // s0 used again: now the newest
+        p.SetQuiet("new1", "bob", "mute", t.AddDays(2));
+        p.SetQuiet("new2", "bob", "mute", t.AddDays(3));
+        Assert.Equal(LocalPrefs.MaxQuietScreens, p.ChatQuiet.Count);
+        Assert.Equal("hide", p.QuietOf("s0", "bob"));
+        Assert.Equal("mute", p.QuietOf("new1", "bob"));
+        Assert.Equal("mute", p.QuietOf("new2", "bob"));
+        Assert.Null(p.QuietOf("s1", "bob")); // the two oldest went
+        Assert.Null(p.QuietOf("s2", "bob"));
+
+        p.SetQuiet("s0", "eve", "mute", t.AddDays(4));
+        p.ShowAllHidden("s0");
+        Assert.Null(p.QuietOf("s0", "bob"));
+        Assert.Equal("mute", p.QuietOf("s0", "eve"));
+
+        p.ChatQuiet["broken"] = null!; // a null in a hand-edited prefs file
+        Assert.Null(p.QuietOf("broken", "bob"));
+        p.SetQuiet("broken", "bob", "hide");
+        Assert.True(p.Hidden("broken", "bob"));
+    }
+
     [Theory]
     [InlineData("  Alice  ", "Alice")]
     [InlineData("", null)]

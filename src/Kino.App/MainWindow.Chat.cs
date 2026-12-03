@@ -54,16 +54,32 @@ public sealed partial class MainWindow
         if (_session is not { } s) return;
         _chatItems.Clear();
         foreach (var m in s.Chat) AppendChat(m, countUnread: false);
-        int hidden = s.Chat.Count(m => !m.IsSystem && _prefs.Hidden(s.ScreenId, m.From));
-        ChatHiddenText.Text = hidden == 0 ? "" : $"{hidden} message{(hidden == 1 ? "" : "s")} from people you hid. Show them again from the viewers list.";
-        ChatHiddenText.Visibility = hidden == 0 ? Visibility.Collapsed : Visibility.Visible;
+        UpdateHiddenLine();
+    }
+
+    /// <summary>"N messages from people you hid", with Show them (C-18.10).</summary>
+    private void UpdateHiddenLine()
+    {
+        int hidden = _session is { } s ? s.Chat.Count(m => !m.IsSystem && _prefs.Hidden(s.ScreenId, m.From)) : 0;
+        ChatHiddenText.Text = hidden == 0 ? "" : $"{hidden} message{(hidden == 1 ? "" : "s")} from people you hid.";
+        ChatHiddenRow.Visibility = hidden == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Shows everyone hidden again, including people who have left (their rows aren't listed).</summary>
+    private void OnShowHiddenClick(object sender, RoutedEventArgs e)
+    {
+        if (_session is not { } s) return;
+        _prefs.ShowAllHidden(s.ScreenId);
+        _prefs.Save(_prefsFile);
+        RebuildChat();
+        RenderViewers();
     }
 
     private void AppendChat(ChatMessage m, bool countUnread)
     {
         if (_session is { } cur && !m.IsSystem && _prefs.Hidden(cur.ScreenId, m.From))
         {
-            if (countUnread) RebuildChat(); // updates the "messages from people you hid" line
+            if (countUnread) UpdateHiddenLine(); // not a rebuild: that would lose the reader's scroll position
             return;
         }
         var last = _chatItems.LastOrDefault()?.Message;

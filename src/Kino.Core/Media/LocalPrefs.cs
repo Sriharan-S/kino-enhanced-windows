@@ -74,27 +74,48 @@ public sealed class LocalPrefs
     /// <summary>Per screen id, per viewer id: "mute" (no pop-ups; messages stay in the chat) or "hide" (not shown).</summary>
     public Dictionary<string, Dictionary<string, string>> ChatQuiet { get; set; } = [];
 
+    /// <summary>When each screen's choices were last changed: the oldest go first past <see cref="MaxQuietScreens"/>.</summary>
+    public Dictionary<string, DateTimeOffset> ChatQuietUsed { get; set; } = [];
+
     /// <summary>"mute", "hide" or null.</summary>
     public string? QuietOf(string screenId, string? viewerId) =>
-        viewerId is not null && ChatQuiet.TryGetValue(screenId, out var m) && m.TryGetValue(viewerId, out var q) ? q : null;
+        viewerId is not null && ChatQuiet.TryGetValue(screenId, out var m) && m is not null && m.TryGetValue(viewerId, out var q) ? q : null;
 
     /// <summary>No pop-ups from them (muted or hidden).</summary>
     public bool Silenced(string screenId, string? viewerId) => QuietOf(screenId, viewerId) is not null;
 
     public bool Hidden(string screenId, string? viewerId) => QuietOf(screenId, viewerId) == "hide";
 
-    public void SetQuiet(string screenId, string viewerId, string? quiet)
+    public void SetQuiet(string screenId, string viewerId, string? quiet, DateTimeOffset? now = null)
     {
         if (quiet is not (null or "mute" or "hide")) throw new ArgumentOutOfRangeException(nameof(quiet));
-        if (!ChatQuiet.TryGetValue(screenId, out var m))
+        if (!ChatQuiet.TryGetValue(screenId, out var m) || m is null)
         {
             if (quiet is null) return;
             ChatQuiet[screenId] = m = [];
         }
         if (quiet is null) m.Remove(viewerId);
         else m[viewerId] = quiet;
-        if (m.Count == 0) ChatQuiet.Remove(screenId);
-        while (ChatQuiet.Count > MaxQuietScreens) ChatQuiet.Remove(ChatQuiet.Keys.First());
+        ChatQuietUsed[screenId] = now ?? DateTimeOffset.UtcNow;
+        if (m.Count == 0)
+        {
+            ChatQuiet.Remove(screenId);
+            ChatQuietUsed.Remove(screenId);
+        }
+        // The least recently changed screens go first (a Dictionary's order isn't the order things were added).
+        while (ChatQuiet.Count > MaxQuietScreens)
+        {
+            string oldest = ChatQuiet.Keys.MinBy(k => ChatQuietUsed.GetValueOrDefault(k, DateTimeOffset.MinValue))!;
+            ChatQuiet.Remove(oldest);
+            ChatQuietUsed.Remove(oldest);
+        }
+    }
+
+    /// <summary>Shows everyone hidden in this screen again (they may have left, so their row isn't listed).</summary>
+    public void ShowAllHidden(string screenId)
+    {
+        if (!ChatQuiet.TryGetValue(screenId, out var m) || m is null) return;
+        foreach (var id in m.Where(kv => kv.Value == "hide").Select(kv => kv.Key).ToList()) SetQuiet(screenId, id, null);
     }
 
     // ---- Storage --------------------------------------------------------------------------------

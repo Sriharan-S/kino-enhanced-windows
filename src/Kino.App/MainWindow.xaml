@@ -191,8 +191,11 @@
                     </ListView>
 
                     <StackPanel Grid.Row="1" Spacing="4">
-                        <TextBlock x:Name="ChatHiddenText" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
-                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                        <StackPanel x:Name="ChatHiddenRow" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
+                            <TextBlock x:Name="ChatHiddenText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <HyperlinkButton Content="Show them" Padding="2,0" FontSize="12" Click="OnShowHiddenClick" />
+                        </StackPanel>
                         <StackPanel x:Name="ReactionBar" Orientation="Horizontal" Spacing="2" />
                     </StackPanel>
 
