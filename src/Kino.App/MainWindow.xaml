@@ -742,7 +742,7 @@
                                                SmallChange="50" LargeChange="250" SpinButtonPlacementMode="Inline" Value="0"
                                                ValueChanged="OnSyncOffsetChanged"
                                                ToolTipService.ToolTip="Positive plays later, e.g. +200 for Bluetooth headphones" />
-                                    <CheckBox x:Name="OverlayToggle" Content="Show sync details over the video" IsChecked="True" Click="OnOverlayToggle" />
+                                    <CheckBox x:Name="OverlayToggle" Content="Show sync details over the video" Click="OnOverlayToggle" />
                                     <CheckBox x:Name="PerFileBox" Content="Remember for this file only" Click="OnPerFileToggle" />
                                     <Button Content="Reset to defaults" Click="OnResetViewClick" />
                                 </StackPanel>

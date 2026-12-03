@@ -23,6 +23,7 @@ public sealed partial class MainWindow
     {
         _prefsFile = LocalPrefs.PathFor(_opt.Profile);
         _prefs = LocalPrefs.Load(_prefsFile);
+        OverlayToggle.IsChecked = _prefs.SyncDetailsShown; // C-20.8: the release decides until the viewer does
 
         foreach (var a in ViewSettings.Aspects) AspectBox.Items.Add(a == "original" ? "Original" : a);
         foreach (var (label, _) in FitModes) FitBox.Items.Add(label);

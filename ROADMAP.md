@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 184 · 🟨 48 · ⬜ 59 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 184 · 🟨 49 · ⬜ 58 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -363,7 +363,7 @@ links the changelog promised (WIN-6.2).
 | WIN-20.4 | Update notice | C-20.4 | ✅ | `Core/Updates.cs`, `App/MainWindow.Updates.cs` | unit (`UpdatesTests`). Once per launch, 5 s after start; no UI to turn it off |
 | WIN-20.6 | Bundled theatre list matches `servers.json` | C-20.6 | ✅ | `Core/Net/TheatreDirectory.cs` (`Bundled`) | Aurora and Nova |
 | WIN-20.7 | About: version, licence, credits, privacy | C-20.7 | 🟨 | `App/MainWindow.Updates.cs:13,21` (`VersionText`) | `VersionText` "Kino 0.1.0" in the lobby only; no About page |
-| WIN-20.8 | Production defaults: only media, controls and interactions on by default | C-20.8 | ⬜ |  | The connection overlay off by default; at the final production release |
+| WIN-20.8 | Production defaults: only media, controls and interactions on by default | C-20.8 | 🟨 | `Core/ReleaseDefaults.cs`, `Core/Media/LocalPrefs.cs` (`ShowSyncDetails`) | Ready: "Show sync details over the video" (Picture and sound) is remembered; until chosen, the release decides. `ReleaseDefaults.Production` stays false until the final production release, so nothing changes yet. Unit-tested |
 | WIN-20.P1 | Installer: per user, no admin, uninstaller | Platform-only (C-20.1) | ✅ | `installer/Kino.iss` | `PrivilegesRequired=lowest`; admins may install for all users; uninstall offers to delete `%LOCALAPPDATA%\Kino`; Windows 10 19041+ |
 | WIN-20.P2 | Portable edition | Platform-only (C-20.1) | ✅ | `Core/KinoPaths.cs:10-16`, `tools/Build-Release.ps1:63-88` | A `portable` file next to `Kino.exe` puts data in `Data\`; own single-instance pipe |
 | WIN-20.P3 | x64, x86 and ARM64 builds | Platform-only (C-20.1) | ✅ | `App/Kino.App.csproj:13-17`, `.github/workflows/release.yml:51-53` |  |

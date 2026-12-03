@@ -92,6 +92,22 @@ public class LocalPrefsTests
     }
 
     [Fact]
+    public void Sync_details_follow_the_release_until_chosen_then_stay_chosen()
+    {
+        var p = new LocalPrefs();
+        Assert.Equal(ReleaseDefaults.ShowSyncDetails, p.SyncDetailsShown); // C-20.8
+        Assert.Equal(!ReleaseDefaults.Production, ReleaseDefaults.ShowSyncDetails);
+        p.ShowSyncDetails = !ReleaseDefaults.ShowSyncDetails;
+        string file = Path.Combine(Path.GetTempPath(), $"kino-prefs-{Guid.NewGuid():N}.json");
+        try
+        {
+            p.Save(file);
+            Assert.Equal(!ReleaseDefaults.ShowSyncDetails, LocalPrefs.Load(file).SyncDetailsShown);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public void Chat_mute_and_hide_are_kept_per_screen_and_undone()
     {
         var p = new LocalPrefs();

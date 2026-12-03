@@ -28,6 +28,11 @@ public sealed class LocalPrefs
         return t.Length == 0 ? null : t;
     }
 
+    /// <summary>Sync details over the video, as last chosen; null until chosen (then <see cref="ReleaseDefaults"/>).</summary>
+    public bool? ShowSyncDetails { get; set; }
+
+    public bool SyncDetailsShown => ShowSyncDetails ?? ReleaseDefaults.ShowSyncDetails;
+
     /// <summary>The one-time volume-boost disclaimer was accepted (spec §16).</summary>
     public bool BoostAccepted { get; set; }
 

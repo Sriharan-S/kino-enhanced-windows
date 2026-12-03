@@ -5,6 +5,8 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Show sync details over the video** (Picture and sound) is now remembered between launches. It stays on by default
+  for now.
 - **After sleep or a lock:** the clock re-syncs fully as soon as Kino notices the gap, as the web does, instead of
   waiting for the next periodic re-sync.
 - **Media keys and Windows' media overlay:** they show what's playing and in which screen; play, pause, next and

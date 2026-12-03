@@ -440,6 +440,10 @@ public sealed partial class MainWindow : Window
     }
 
 
-    private void OnOverlayToggle(object sender, RoutedEventArgs e) =>
+    private void OnOverlayToggle(object sender, RoutedEventArgs e)
+    {
         OverlayPopup.IsOpen = OverlayToggle.IsChecked == true && _page == Page.Video;
+        _prefs.ShowSyncDetails = OverlayToggle.IsChecked == true;
+        _prefs.Save(_prefsFile);
+    }
 }
