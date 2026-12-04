@@ -69,6 +69,7 @@ public sealed partial class MainWindow
         {
             _ = RefreshLobbyAsync(probe: false);
             _lobbyTimer.Start();
+            MaybeOfferUpdate();
         }
         else
         {

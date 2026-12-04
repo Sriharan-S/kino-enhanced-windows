@@ -19,10 +19,24 @@ public static class Updates
         (Assembly.GetEntryAssembly() ?? typeof(Updates).Assembly).GetCustomAttribute<AssemblyInformationalVersionAttribute>()
             ?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 
-    public sealed record Release(string Version, Uri Page);
+    /// <summary>A file attached to a release (installer, portable zip, checksums).</summary>
+    public sealed record Asset(string Name, Uri Url, long Size);
+
+    /// <summary>A release: its version, page, notes (the CHANGELOG section, Markdown) and files.</summary>
+    public sealed record Release(string Version, Uri Page, string Notes = "", IReadOnlyList<Asset>? Assets = null)
+    {
+        public Asset? Find(string name) => Assets?.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The result of one check: a newer release, none (up to date), or <see cref="Failed"/> (no answer).</summary>
+    public sealed record Check(Release? Newer, bool Failed);
 
     /// <summary>The latest stable release if it is newer than <paramref name="current"/>, else null. Never throws for network errors.</summary>
-    public static async Task<Release?> NewerReleaseAsync(HttpClient http, string current, CancellationToken ct = default)
+    public static async Task<Release?> NewerReleaseAsync(HttpClient http, string current, CancellationToken ct = default) =>
+        (await CheckAsync(http, current, ct)).Newer;
+
+    /// <summary>Asks GitHub for the latest stable release. Never throws for network errors (<see cref="Check.Failed"/>).</summary>
+    public static async Task<Check> CheckAsync(HttpClient http, string current, CancellationToken ct = default)
     {
         try
         {
@@ -30,13 +44,14 @@ public static class Updates
             req.Headers.UserAgent.Add(new ProductInfoHeaderValue("Kino", current));
             req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             using var res = await http.SendAsync(req, ct);
-            if (!res.IsSuccessStatusCode) return null; // 404 until the first release exists
+            if (res.StatusCode == System.Net.HttpStatusCode.NotFound) return new Check(null, false); // before the first release
+            if (!res.IsSuccessStatusCode) return new Check(null, true);
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
-            return Parse(doc.RootElement, current);
+            return new Check(Parse(doc.RootElement, current), false);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
         {
-            return null;
+            return new Check(null, true);
         }
     }
 
@@ -47,7 +62,17 @@ public static class Updates
         string? tag = release.TryGetProperty("tag_name", out var t) ? t.GetString() : null;
         string? url = release.TryGetProperty("html_url", out var u) ? u.GetString() : null;
         if (tag is null || !SemVer.TryParse(tag, out _) || SemVer.Compare(tag, current) <= 0) return null;
-        return new Release(tag.TrimStart('v', 'V'), url is not null && Uri.TryCreate(url, UriKind.Absolute, out var page) ? page : LatestReleasePage);
+        string notes = release.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString() ?? "" : "";
+        var assets = new List<Asset>();
+        if (release.TryGetProperty("assets", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var a in list.EnumerateArray())
+            {
+                string? name = a.TryGetProperty("name", out var n) ? n.GetString() : null;
+                string? link = a.TryGetProperty("browser_download_url", out var l) ? l.GetString() : null;
+                long size = a.TryGetProperty("size", out var z) && z.TryGetInt64(out long v) ? v : 0;
+                if (name is not null && link is not null && Uri.TryCreate(link, UriKind.Absolute, out var uri)) assets.Add(new Asset(name, uri, size));
+            }
+        return new Release(tag.TrimStart('v', 'V'), url is not null && Uri.TryCreate(url, UriKind.Absolute, out var page) ? page : LatestReleasePage, notes, assets);
     }
 }
 

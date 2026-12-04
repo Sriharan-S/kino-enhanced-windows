@@ -84,12 +84,20 @@ Root: HKA; Subkey: "Software\Classes\kino\shell\open\command"; ValueType: string
 
 [Run]
 Filename: "{app}\Kino.exe"; Description: "{cm:LaunchProgram,Kino}"; Flags: nowait postinstall skipifsilent
+; After an in-app update (silent), start Kino again, as the user who ran it.
+Filename: "{app}\Kino.exe"; Flags: nowait runasoriginaluser; Check: IsInAppUpdate
 
 [UninstallDelete]
 ; Only the folder itself, if empty: never anything the user put there (the uninstaller removes what it installed).
 Type: dirifempty; Name: "{app}"
 
 [Code]
+{ The in-app updater runs this installer with /SILENT /UPDATE=1 after closing Kino. }
+function IsInAppUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:update|0}') = '1');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then

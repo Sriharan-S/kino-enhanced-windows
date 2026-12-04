@@ -364,7 +364,7 @@
                     <InfoBar x:Name="UpdateBar" Severity="Informational" IsClosable="True" IsOpen="False"
                              Title="Update available">
                         <InfoBar.ActionButton>
-                            <Button Content="Download" Click="OnDownloadUpdateClick" />
+                            <Button x:Name="UpdateBarButton" Content="Update" Click="OnUpdateBarClick" />
                         </InfoBar.ActionButton>
                     </InfoBar>
                     <TextBox x:Name="NameBox" Header="Your name" PlaceholderText="Shown to others in a screen" MaxLength="32" />
@@ -407,7 +407,11 @@
                         <TextBlock x:Name="CreateMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                    TextWrapping="Wrap" Visibility="Collapsed" />
                     </StackPanel>
-                    <TextBlock x:Name="VersionText" FontSize="12" Opacity="0.55" Margin="0,8,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
+                        <TextBlock x:Name="VersionText" FontSize="12" Opacity="0.55" VerticalAlignment="Center" />
+                        <HyperlinkButton x:Name="CheckUpdatesButton" Content="Check for updates" FontSize="12" Padding="4,2"
+                                         Click="OnCheckUpdatesClick" />
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

@@ -5,6 +5,11 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **In-app updates:** Kino checks for a new version at start and every 6 hours, and offers it in a pop-up in the lobby
+  (never over a film), with the release notes. "Update now" downloads it, checks it against the release's checksums,
+  installs it and starts Kino again; the portable edition replaces its own files and keeps its Data folder. "Check
+  for updates" sits beside the version in the lobby; "Skip this version" stops the pop-up for that version. After an
+  update the lobby says "Kino updated to <version>".
 - **Fixes found while writing the wiki reference:**
   - A YouTube item that can't play on this PC (an error, an invalid link, no WebView2 Runtime) now counts as finished
     here, so the screen no longer waits at its end for this PC.

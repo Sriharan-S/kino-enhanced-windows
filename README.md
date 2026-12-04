@@ -159,8 +159,11 @@ These links always point at the newest version:
   Uninstalling keeps your data unless you ask it to remove it.
 - **Portable:** a `Kino\` folder with a `portable` marker, so all data goes to `Kino\Data` (identity included). Good
   for USB sticks.
-- The app checks GitHub for a newer release once per launch and shows a notice in the lobby (turn it off with
-  `"checkForUpdates": false` in `settings.json`).
+- **Updates:** Kino checks GitHub for a newer release at start and every 6 hours, and offers it in a pop-up in the
+  lobby. "Update now" downloads the file for your edition and architecture, checks its SHA-256 against the release's
+  `SHA256SUMS.txt`, then runs the installer silently (or, portable, swaps the files and keeps `Data`) and restarts
+  Kino. "Check for updates" is beside the version in the lobby. Turn automatic checks off with
+  `"checkForUpdates": false` in `settings.json`.
 
 **Maintainers:**
 
@@ -261,7 +264,7 @@ Kino has no accounts, analytics or telemetry. It connects to other systems only 
 |---|---|---|
 | Theatre list | `kino-directory.srie.workers.dev` | At startup |
 | Lobby, screens, sync and chat | The theatre you use (e.g. `kino-aurora…`, `kino-nova…`) | While you browse the lobby or are in a screen. Your display name, chat messages and the **names and lengths** of files you add are shared with that screen. File paths and contents never leave your PC. |
-| Update check | `api.github.com` | Once per launch. Turn it off with `"checkForUpdates": false` in `settings.json`. |
+| Update check and download | `api.github.com`, `github.com` release files | At start, every 6 hours and when you click "Check for updates"; files only when you choose "Update now". Turn automatic checks off with `"checkForUpdates": false` in `settings.json`. |
 | GIF search | `api.giphy.com` | Only when you search for GIFs, with your own API key |
 | YouTube items and links you add | YouTube, or the site of the link | Only when such an item plays |
 
