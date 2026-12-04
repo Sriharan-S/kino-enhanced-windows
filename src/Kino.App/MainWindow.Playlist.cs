@@ -37,10 +37,17 @@ public sealed partial class MainWindow
         ViewersSection.Visibility = tab == ViewersTab ? Visibility.Visible : Visibility.Collapsed;
         PlaylistSection.Visibility = tab == PlaylistTab ? Visibility.Visible : Visibility.Collapsed;
         ChatSection.Visibility = tab == ChatTab ? Visibility.Visible : Visibility.Collapsed;
-        SideTitle.Text = tab == PlaylistTab ? "Playlist" : tab == ChatTab ? "Chat" : "Viewers";
+        UpdateSideTitle();
         UpdateRail();
         if (tab == PlaylistTab) RenderPlaylist();
         if (tab == ChatTab) ClearUnread();
+    }
+
+    /// <summary>The panel title: the open tab, with its count ("Viewers (2)", "Playlist (3) · 1 need attention").</summary>
+    private void UpdateSideTitle()
+    {
+        var tab = SideTabs.SelectedItem;
+        SideTitle.Text = tab == PlaylistTab ? PlaylistHeader.Text : tab == ChatTab ? "Chat" : ViewersHeader.Text;
     }
 
     // ---- Session hooks ---------------------------------------------------------------------------
@@ -290,6 +297,7 @@ public sealed partial class MainWindow
         PlaylistHeader.Text = s.Playlist.Count == 0 ? "Playlist (empty)"
             : warnings > 0 ? $"Playlist ({s.Playlist.Count}) · {warnings} need attention"
             : $"Playlist ({s.Playlist.Count})";
+        UpdateSideTitle();
 
         AddFilesButton.Visibility = AddFolderButton.Visibility = s.Can(Permissions.PlaylistAdd) ? Visibility.Visible : Visibility.Collapsed;
         AddLinkButton.Visibility = s.Can(Permissions.PlaylistAddExternal) ? Visibility.Visible : Visibility.Collapsed;

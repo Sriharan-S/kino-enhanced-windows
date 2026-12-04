@@ -88,7 +88,7 @@
                             AutomationProperties.Name="Open a file" ToolTipService.ToolTip="Open a file">
                         <PathIcon local:IconPath.Icon="OpenFile" />
                     </Button>
-                    <Button x:Name="LobbyButton" Style="{StaticResource PlayerButton}" Click="OnLobbyButtonClick">
+                    <Button x:Name="LobbyButton" Style="{StaticResource PlayerButton}" Click="OnLobbyButtonClick" MinWidth="150">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <PathIcon local:IconPath.Icon="Lobby" />
                             <TextBlock x:Name="LobbyButtonText" Text="Lobby" VerticalAlignment="Center" />
@@ -143,7 +143,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <TextBlock x:Name="ViewersHeader" Grid.Row="0" Text="Viewers" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Name="ViewersHeader" Grid.Row="0" Text="Viewers" Visibility="Collapsed" />
                 <ListView x:Name="ViewersList" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True"
                           ItemClick="OnViewerClick">
                     <ListView.ItemTemplate>
@@ -165,10 +165,11 @@
                 <TextBlock x:Name="AwayCoHostsText" Grid.Row="2" FontSize="12" Opacity="0.7" TextWrapping="Wrap"
                            Visibility="Collapsed" />
                 <StackPanel Grid.Row="3" Orientation="Vertical" Spacing="8">
-                    <Button x:Name="ScreenButton" Content="Invite &amp; settings…" Click="OnScreenClick" />
-                    <Button x:Name="ReadyCheckButton" Content="Ready check" Click="OnReadyCheckClick" />
-                    <Button x:Name="RolesButton" Content="Roles…" Click="OnRolesClick" />
-                    <Button x:Name="CloseScreenButton" Content="Close screen" Click="OnCloseScreenClick" />
+                    <Button x:Name="ScreenButton" Content="Invite &amp; settings…" Click="OnScreenClick" HorizontalAlignment="Stretch" />
+                    <Button x:Name="ReadyCheckButton" Content="Ready check" Click="OnReadyCheckClick" HorizontalAlignment="Stretch" />
+                    <Button x:Name="RolesButton" Content="Roles…" Click="OnRolesClick" HorizontalAlignment="Stretch" />
+                    <Button x:Name="CloseScreenButton" Content="Close screen…" Click="OnCloseScreenClick" HorizontalAlignment="Stretch"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                 </StackPanel>
                 </Grid>
 
@@ -257,7 +258,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock x:Name="PlaylistHeader" Grid.Row="0" Text="Playlist" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Name="PlaylistHeader" Grid.Row="0" Text="Playlist" Visibility="Collapsed" />
                     <ListView x:Name="PlaylistList" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True"
                               ItemClick="OnPlaylistItemClick" DragItemsStarting="OnPlaylistDragStarting"
                               DragItemsCompleted="OnPlaylistDragCompleted">
@@ -730,9 +731,10 @@
                             ToolTipService.ToolTip="Subtitles: source, timing, look">
                         <PathIcon local:IconPath.Icon="Subtitles" />
                         <Button.Flyout>
-                            <Flyout x:Name="SubtitlesFlyout" ShouldConstrainToRootBounds="False" Opening="OnSubtitlesFlyoutOpening">
-                                <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto">
-                                    <StackPanel Spacing="8" Width="320">
+                            <Flyout x:Name="SubtitlesFlyout" ShouldConstrainToRootBounds="False" Placement="TopEdgeAlignedRight" Opening="OnSubtitlesFlyoutOpening">
+                                <ScrollViewer x:Name="SubtitlesScroll" MaxHeight="560" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Spacing="8" Width="320" Padding="0,0,12,0">
+                                        <TextBlock Text="Subtitles" Style="{ThemeResource BodyStrongTextBlockStyle}" FontSize="16" />
                                         <RadioButtons x:Name="SubSourceChoice" Header="Show" SelectionChanged="OnSubSourceChanged" />
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <Button Content="Load a file…" Click="OnLoadSubtitleClick" />
@@ -756,7 +758,7 @@
                                         <Slider x:Name="SubSizeSlider" Header="Size" Minimum="20" Maximum="90" ValueChanged="OnSubStyleChanged" />
                                         <Slider x:Name="SubOutlineSlider" Header="Outline" Minimum="0" Maximum="8" StepFrequency="0.5" ValueChanged="OnSubStyleChanged" />
                                         <ToggleSwitch x:Name="SubBackgroundSwitch" Header="Background box" Toggled="OnSubStyleChanged" />
-                                        <Slider x:Name="SubBoxOpacitySlider" Header="Box opacity" Minimum="0" Maximum="100" ValueChanged="OnSubStyleChanged" />
+                                        <Slider x:Name="SubBoxOpacitySlider" Header="Box opacity" IsEnabled="{x:Bind SubBackgroundSwitch.IsOn, Mode=OneWay}" Minimum="0" Maximum="100" ValueChanged="OnSubStyleChanged" />
                                         <Slider x:Name="SubPositionSlider" Header="Position (100 = bottom)" Minimum="0" Maximum="100" ValueChanged="OnSubStyleChanged" />
                                     </StackPanel>
                                 </ScrollViewer>
@@ -767,11 +769,13 @@
                             ToolTipService.ToolTip="Picture and sound: zoom, aspect, fit, sync offset">
                         <PathIcon local:IconPath.Icon="PictureAndSound" />
                         <Button.Flyout>
-                            <Flyout x:Name="PictureFlyout" ShouldConstrainToRootBounds="False" Opening="OnPictureFlyoutOpening">
-                                <StackPanel Spacing="8" Width="300">
+                            <Flyout x:Name="PictureFlyout" ShouldConstrainToRootBounds="False" Placement="TopEdgeAlignedRight" Opening="OnPictureFlyoutOpening">
+                                <ScrollViewer x:Name="PictureScroll" MaxHeight="560" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Spacing="8" Width="300" Padding="0,0,12,0">
+                                    <TextBlock Text="Picture and sound" Style="{ThemeResource BodyStrongTextBlockStyle}" FontSize="16" />
                                     <TextBlock Text="Only on this PC" FontSize="12" Opacity="0.7" />
-                                    <Slider x:Name="ZoomSlider" Header="Zoom" Minimum="50" Maximum="400" StepFrequency="5" Value="100"
-                                            ValueChanged="OnViewControlChanged" />
+                                    <Slider x:Name="ZoomSlider" Header="Zoom: 100%" Minimum="50" Maximum="400" StepFrequency="5" Value="100"
+                                            IsThumbToolTipEnabled="False" ValueChanged="OnViewControlChanged" />
                                     <Grid x:Name="PanRow" ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
@@ -798,6 +802,7 @@
                                     <CheckBox x:Name="PerFileBox" Content="Remember for this file only" Click="OnPerFileToggle" />
                                     <Button Content="Reset to defaults" Click="OnResetViewClick" />
                                 </StackPanel>
+                                </ScrollViewer>
                             </Flyout>
                         </Button.Flyout>
                     </Button>

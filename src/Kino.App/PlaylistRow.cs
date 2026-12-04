@@ -38,7 +38,7 @@ public sealed class PlaylistRow
             Match = MediaMatch.Compare(item, myFile);
             Detail = Match switch
             {
-                MatchKind.Match => $"{length}{sep}✓ {myFile.Name}",
+                MatchKind.Match => $"{length}{sep}✓ your copy", // the same name as the title, so not repeated
                 MatchKind.LikelyMatch => $"{length}{sep}✓ same length, different name: {myFile.Name}",
                 _ => $"{length}{sep}⚠ length differs: yours {(myFile.Duration is double m ? Format(m) : "unknown")} ({myFile.Name})",
             };

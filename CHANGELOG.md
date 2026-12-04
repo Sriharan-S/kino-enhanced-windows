@@ -5,6 +5,11 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Player polish from a design review:** Subtitles and Picture and sound open above their button, inside the window,
+  with a title, and scroll when the window is short (they ran over the title bar). Zoom shows its value in its label.
+  Box opacity is off while the background box is. The side panel's title carries the count, no longer repeated inside;
+  a playlist row shows "✓ your copy" instead of repeating the file name. The Viewers panel's buttons are one width
+  and "Close screen…" is red. "Resumed at…" goes away when a screen starts. The host is shown in the brand purple.
 - **New look (Phase 23 relayout):** the original Kino logo is the app icon, and its violet is the accent. A room pill
   in the middle of the top bar shows the screen, its viewers, the ping and the theatre. A rail at the right edge
   (Viewers, Playlist, Chat) opens the side panel, and a fold button folds it; Chat and Playlist left the bottom bar.

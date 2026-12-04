@@ -166,6 +166,7 @@ public sealed partial class MainWindow : Window
     {
         _session = s;
         _fatalMessage = null;
+        RemoveToasts(ResumedPrefix); // the screen keeps its own timeline; a resume from watching alone no longer applies
         _prefs.RememberMember(s.ScreenId); // joined or created: a member from now on (C-6.8)
         _prefs.Save(_prefsFile);
         UpdateSessionText();

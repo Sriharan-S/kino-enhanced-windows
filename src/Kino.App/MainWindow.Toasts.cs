@@ -68,6 +68,14 @@ public sealed partial class MainWindow
         UpdateToasts();
     }
 
+    /// <summary>Removes the notices whose text starts with <paramref name="prefix"/>.</summary>
+    private void RemoveToasts(string prefix)
+    {
+        foreach (var b in ToastStack.Children.OfType<Border>().Where(b => (b.Tag as ToastTag)?.Text.StartsWith(prefix, StringComparison.Ordinal) == true).ToList())
+            ToastStack.Children.Remove(b);
+        UpdateToasts();
+    }
+
     private void ClearToasts()
     {
         ToastStack.Children.Clear();

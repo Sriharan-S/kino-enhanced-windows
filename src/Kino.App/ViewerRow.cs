@@ -8,7 +8,7 @@ namespace Kino;
 
 internal static class RoleColours
 {
-    public const string Host = "#d64545";
+    public const string Host = "#9879ef"; // the brand purple (the original Kino's first seed); red read as an error
 
     /// <summary>Choices offered in the role editor (null = no colour).</summary>
     public static readonly (string Label, string? Hex)[] Presets =

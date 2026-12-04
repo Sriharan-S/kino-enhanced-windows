@@ -24,6 +24,7 @@ public sealed partial class MainWindow
             .ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase);
         ViewersList.ItemsSource = ordered.Select(v => new ViewerRow(v, roles, v.Id == s.Self?.Id, _prefs.QuietOf(s.ScreenId, v.Id))).ToList();
         ViewersHeader.Text = $"Viewers ({s.Viewers.Count})";
+        UpdateSideTitle();
 
         var present = s.Viewers.Select(v => v.Id).ToHashSet();
         var away = s.CoHosts.Select((c, i) => (c, i)).Where(x => !present.Contains(x.c.Id)).ToList();

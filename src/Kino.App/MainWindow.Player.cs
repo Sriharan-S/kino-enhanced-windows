@@ -19,6 +19,8 @@ public sealed partial class MainWindow
     private GridLength _sideWidthBeforeFullscreen;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _resumeTimer;
 
+    private const string ResumedPrefix = "Resumed at ";
+
     private void InitPlayerFeatures()
     {
         _prefsFile = LocalPrefs.PathFor(_opt.Profile);
@@ -51,7 +53,7 @@ public sealed partial class MainWindow
         if (_session is null && _prefs.ResumeAt(_viewKey) is double at)
         {
             _player.SeekAbsolute(at);
-            Toast($"Resumed at {PlaylistRow.Format(at)} · Home restarts");
+            Toast($"{ResumedPrefix}{PlaylistRow.Format(at)} · Home restarts");
         }
     }
 
@@ -74,9 +76,11 @@ public sealed partial class MainWindow
 
     private void OnPictureFlyoutOpening(object sender, object e)
     {
+        FitFlyout(PictureScroll, PictureButton);
         _syncingViewControls = true;
         var v = CurrentView;
         ZoomSlider.Value = Math.Round(v.Zoom * 100);
+        ZoomSlider.Header = $"Zoom: {ZoomSlider.Value:0}%";
         PanXSlider.Value = v.PanX * 100;
         PanYSlider.Value = v.PanY * 100;
         PanRow.Visibility = v.Zoom > 1.0 ? Visibility.Visible : Visibility.Collapsed;
@@ -90,10 +94,21 @@ public sealed partial class MainWindow
         _syncingViewControls = false;
     }
 
+    /// <summary>
+    /// A control bar flyout opens above its button, right-aligned with it, so it stays inside the window; its content
+    /// scrolls within the room above the button instead of running off the screen.
+    /// </summary>
+    private void FitFlyout(ScrollViewer content, FrameworkElement button)
+    {
+        double top = button.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+        content.MaxHeight = Math.Max(200, top - 48); // the flyout's own padding and a margin under the title bar
+    }
+
     private void OnViewControlChanged(object sender, object e)
     {
         if (_syncingViewControls || _player is null || _prefsFile.Length == 0) return; // also fires while XAML loads
         double zoom = ZoomSlider.Value / 100;
+        ZoomSlider.Header = $"Zoom: {ZoomSlider.Value:0}%"; // the value in the label, not in a tip over it
         PanRow.Visibility = zoom > 1.0 ? Visibility.Visible : Visibility.Collapsed;
         SaveView(CurrentView with
         {

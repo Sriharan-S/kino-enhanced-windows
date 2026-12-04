@@ -82,6 +82,7 @@ public sealed partial class MainWindow
 
     private void OnSubtitlesFlyoutOpening(object sender, object e)
     {
+        FitFlyout(SubtitlesScroll, SubtitlesButton);
         _fillingSubs = true;
         SubStatus.Visibility = Visibility.Collapsed;
 

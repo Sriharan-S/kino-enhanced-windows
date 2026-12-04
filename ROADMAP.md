@@ -428,7 +428,7 @@ links the changelog promised (WIN-6.2).
 | WIN-23.5 | Component library specification | C-23.5 | ⬜ |  | Sub-tasks C-23.5.1 to C-23.5.18 below |
 | WIN-23.6 | Layouts per form factor | C-23.6 | ⬜ |  |  |
 | WIN-23.6.1 | Desktop window | C-23.6.1 | ⬜ |  |  |
-| WIN-23.7 | Screen-by-screen redesign | C-23.7 | 🟨 |  | Relayout (owner, 2026-12-04): the room pill in the top bar, the rail and foldable side panel; checked by tests and screenshots on 2026-12-04, not by hand |
+| WIN-23.7 | Screen-by-screen redesign | C-23.7 | 🟨 |  | Relayout (owner, 2026-12-04): the room pill in the top bar, the rail and foldable side panel; blind UI review 1 fixes (flyouts inside the window with titles, one panel title with the count, panel buttons, host colour); checked by tests and screenshots on 2026-12-04 (the review fixes by build and tests only), not by hand |
 | WIN-23.8 | Accessibility, WCAG 2.2 AA | C-23.8 | ⬜ |  |  |
 | WIN-23.9 | Localisation readiness | C-23.9 | ⬜ |  |  |
 | WIN-23.10 | Per-platform implementation | C-23.10 | 🟨 |  | Native WinUI 3 / Fluent controls with the Kino accent, at least for now (owner, 2026-12-03); includes the side panel relayout |
