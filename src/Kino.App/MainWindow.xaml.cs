@@ -125,7 +125,7 @@ public sealed partial class MainWindow : Window
         if (options.SyncLog is not null)
         {
             _syncLog = new StreamWriter(options.SyncLog, append: false) { AutoFlush = true };
-            _syncLog.WriteLine("qpc_ms,position,drift,rate,zone,anchor_seq");
+            _syncLog.WriteLine("qpc_ms,position,drift,rate,zone,anchor_seq,unix_ms"); // unix_ms lines up with other apps on this PC
         }
     }
 
@@ -340,7 +340,7 @@ public sealed partial class MainWindow : Window
         double qpc = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
         double pos = _switch.Position ?? double.NaN; // libmpv or YouTube, whichever is active
         _syncLog?.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"{qpc:0.0},{pos:0.0000},{st.Drift:0.0000},{st.Rate:0.00000},{st.Zone},{_session.Engine.Anchor?.Seq}"));
+            $"{qpc:0.0},{pos:0.0000},{st.Drift:0.0000},{st.Rate:0.00000},{st.Zone},{_session.Engine.Anchor?.Seq},{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}"));
 
         // Test hook: after being in sync for a while, knock the local player off by N seconds.
         if (_opt.Perturb != 0 && !_session.IsHost && !_perturbed)
