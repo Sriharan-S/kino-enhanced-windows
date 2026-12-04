@@ -24,7 +24,7 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 185 · 🟨 50 · ⬜ 56 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 186 · 🟨 51 · ⬜ 54 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
 
@@ -384,7 +384,7 @@ links the changelog promised (WIN-6.2).
 | WIN-21.6 | Release test checklist per platform | C-21.6 | 🟨 | `RELEASE-CHECKLIST.md` | Written (install, screens, playback and a 5-minute sync check, chat, subtitles, YouTube, leave, uninstall) with a record table; not yet run for a release |
 | WIN-21.7 | Cross-platform sync test | C-21.7 | ⬜ |  | Sub-tasks below |
 | WIN-21.7.1 | Test plan and matrix | C-21.7.1 | ⬜ |  |  |
-| WIN-21.7.2 | Windows and Web in one screen: sync | C-21.7.2 | ⬜ |  |  |
+| WIN-21.7.2 | Windows and Web in one screen: sync | C-21.7.2 | 🟨 | kino-enhanced-web `scripts/cross-sync.mjs` | Run on 2026-12-04 against Aurora (`scripts/cross-sync.mjs`): a web host with a Windows and a web viewer, and a Windows host with two web viewers, on one PC. After play, seek and pause every viewer was within 100 ms in under 1 s (paused: 0–1 ms); joiners within 14 s; a 1.5 s knock on the Windows viewer recovered by rate alone in 44.2 s (limit 45 s). Missing: the 30-minute run (within 80 ms), drift readouts compared across platforms, the reverse knock (a web viewer), other browsers and networks |
 | WIN-21.7.3 | Roles, permissions and moderation across platforms | C-21.7.3 | ⬜ |  |  |
 | WIN-21.7.4 | Chat, GIFs and reactions across platforms | C-21.7.4 | ⬜ |  |  |
 | WIN-21.7.5 | Shared subtitles across platforms | C-21.7.5 | ⬜ |  |  |
@@ -392,7 +392,7 @@ links the changelog promised (WIN-6.2).
 | WIN-21.7.7 | Handover across platforms | C-21.7.7 | ⬜ |  |  |
 | WIN-21.7.8 | Network faults across platforms | C-21.7.8 | ⬜ |  |  |
 | WIN-21.7.9 | Every platform in the same screen | C-21.7.9 | ⬜ |  | The gate for Phase 23 |
-| WIN-21.7.10 | Automated Windows + Web live test | C-21.7.10 | ⬜ |  |  |
+| WIN-21.7.10 | Automated Windows + Web live test | C-21.7.10 | ✅ | kino-enhanced-web `scripts/cross-sync.mjs`; `--synclog` `unix_ms` column | Passed on 2026-12-04 against Aurora |
 | WIN-21.8 | Soak and scale | C-21.8 | ⬜ |  | 25 viewers, 3 hours |
 
 ## WIN-22. Later / to be planned
