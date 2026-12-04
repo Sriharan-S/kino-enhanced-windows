@@ -5,6 +5,10 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **New look (Phase 23 relayout):** the original Kino logo is the app icon, and its violet is the accent. A room pill
+  in the middle of the top bar shows the screen, its viewers, the ping and the theatre. A rail at the right edge
+  (Viewers, Playlist, Chat) opens the side panel, and a fold button folds it; Chat and Playlist left the bottom bar.
+  Clicking the open tab no longer closes the panel. Screen settings is an icon button. Controls stay native.
 - **In-app updates:** Kino checks for a new version at start and every 6 hours, and offers it in a pop-up in the lobby
   (never over a film), with the release notes. "Update now" downloads it, checks it against the release's checksums,
   installs it and starts Kino again; the portable edition replaces its own files and keeps its Data folder. "Check

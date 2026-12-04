@@ -104,6 +104,7 @@ public sealed partial class MainWindow
         SessionInfo.Visibility = inScreen ? Visibility.Visible : Visibility.Collapsed;
         LeaveButton.Visibility = inScreen ? Visibility.Visible : Visibility.Collapsed;
         ChatButton.IsEnabled = PlaylistButton.IsEnabled = inScreen;
+        UpdateRail();
         if (_session is not { } s)
         {
             ScreenSettingsButton.Visibility = Visibility.Collapsed;
@@ -140,11 +141,12 @@ public sealed partial class MainWindow
             : _pingPoor ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 153, 164));
     }
 
-    private void OnViewersCountClick(object sender, RoutedEventArgs e) => OpenSideTab(ViewersTab);
+    // The rail and the viewer count open a tab; the open tab stays open (only the fold button folds, as on the web).
+    private void OnViewersCountClick(object sender, RoutedEventArgs e) => OpenSideTab(ViewersTab, toggle: false);
 
-    private void OnChatButtonClick(object sender, RoutedEventArgs e) => OpenSideTab(ChatTab);
+    private void OnChatButtonClick(object sender, RoutedEventArgs e) => OpenSideTab(ChatTab, toggle: false);
 
-    private void OnPlaylistButtonClick(object sender, RoutedEventArgs e) => OpenSideTab(PlaylistTab);
+    private void OnPlaylistButtonClick(object sender, RoutedEventArgs e) => OpenSideTab(PlaylistTab, toggle: false);
 
     /// <summary>Opens the side panel on a tab; the same button again closes it.</summary>
     private void OpenSideTab(SelectorBarItem tab, bool toggle = true)
@@ -153,12 +155,53 @@ public sealed partial class MainWindow
         if (open && toggle && SideTabs.SelectedItem == tab)
         {
             SideColumn.Width = new GridLength(0);
+            UpdateRail();
             return;
         }
         SideColumn.Width = new GridLength(SidePanelWidth);
         if (SideTabs.SelectedItem != tab) SideTabs.SelectedItem = tab; // the tab change does the rest
         else if (tab == ChatTab) ClearUnread();
         if (tab == ViewersTab) RenderViewers();
+        UpdateRail();
+    }
+
+    /// <summary>The rail's fold button: folds the side panel, or opens it again on its tab.</summary>
+    private void OnFoldSideClick(object sender, RoutedEventArgs e)
+    {
+        if (SideColumn.Width.Value > 0)
+        {
+            SideColumn.Width = new GridLength(0);
+            UpdateRail();
+        }
+        else OpenSideTab(SideTabs.SelectedItem ?? ViewersTab, toggle: false);
+    }
+
+    /// <summary>
+    /// The rail (the original Kino's icon rail): shown in a screen and not in fullscreen; the open tab's item is
+    /// highlighted with the accent (Fluent's selected look); the fold button's icon and name follow the panel.
+    /// </summary>
+    private void UpdateRail()
+    {
+        bool show = _session is not null && !_fullscreen;
+        SideRail.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        bool open = SideColumn.Width.Value > 0;
+        var selected = open ? SideTabs.SelectedItem : null;
+        foreach (var (button, tab) in new[] { (ViewersRailButton, ViewersTab), (PlaylistButton, PlaylistTab), (ChatButton, ChatTab) })
+        {
+            bool on = tab == selected;
+            button.Background = on ? (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            button.Foreground = on ? (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"] : (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        }
+        FoldRailIcon.Glyph = open ? "\uE89F" : "\uE8A0"; // ClosePane / OpenPane
+        string fold = open ? "Fold the side panel" : "Open the side panel";
+        AutomationProperties.SetName(FoldRailButton, fold);
+        ToolTipService.SetToolTip(FoldRailButton, fold);
+        if (_session is { } s)
+        {
+            int here = s.Viewers.Count(v => v.Connected != false);
+            ViewersBadge.Value = here;
+            ViewersBadge.Visibility = here > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private void ClearUnread()
@@ -380,6 +423,7 @@ public sealed partial class MainWindow
         {
             _sideWidthBeforeFullscreen = SideColumn.Width;
             SideColumn.Width = new GridLength(0);
+            UpdateRail();
             if (_page != Page.Video) ShowPage(Page.Video);
             Root.Children.Remove(TopBar);
             Root.Children.Remove(TransportBar);
@@ -401,6 +445,7 @@ public sealed partial class MainWindow
             Root.Children.Add(TopBar);
             Root.Children.Add(TransportBar);
             if (SideColumn.Width.Value == 0) SideColumn.Width = _sideWidthBeforeFullscreen;
+            UpdateRail();
             if (Root.XamlRoot is not null) ApplyMinimumSize(Root.XamlRoot.RasterizationScale, force: true);
             _controlsShown = true;
             _videoHost.CursorHidden = false;

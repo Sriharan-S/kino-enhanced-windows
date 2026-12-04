@@ -16,6 +16,7 @@ public sealed partial class MainWindow
             ViewersList.ItemsSource = null;
             return;
         }
+        UpdateRail(); // the viewer count on the rail
         var roles = s.Roles;
         var ordered = s.Viewers
             .OrderByDescending(v => Permissions.RankOf(v, roles))

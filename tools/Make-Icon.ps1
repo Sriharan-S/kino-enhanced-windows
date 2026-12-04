@@ -1,3 +1,7 @@
+# Retired (2026-12-04): the app icon is now the original Kino logo, generated with the other design assets by
+# kino/design/build.mjs (npm run build in kino/design). This old script drew the earlier "night sky" icon and would
+# overwrite the new one, so it stops here. Safe to delete.
+throw "Retired: run npm run build in kino/design instead (it writes src/Kino.App/Assets/Kino.ico and Kino.png)."
 <#
 .SYNOPSIS
   Draws the Kino icon (night-sky square, warm play symbol, a few stars) and writes

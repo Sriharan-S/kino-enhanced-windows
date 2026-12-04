@@ -261,6 +261,7 @@ public sealed partial class MainWindow : Window
         _player.SetSpeed(1.0);
         SetStatus("Not in a screen");
         SideColumn.Width = new GridLength(0);
+        UpdateRail();
         if (_page is Page.Roles or Page.Screen) ShowPage(Page.Video);
         _loadingItemId = null;
         ShowYouTube(false);

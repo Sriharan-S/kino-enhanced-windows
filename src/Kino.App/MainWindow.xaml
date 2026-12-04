@@ -17,6 +17,17 @@
             <local:TimeTextConverter x:Key="TimeText" />
             <!-- Icon buttons on the player bars. They don't take focus when clicked, so Space and the arrows stay
                  shortcuts (a focused button would take Space; a focused slider, the arrows). -->
+            <!-- A rail item: icon over a short label, flat until hovered or selected (UpdateRail colours the selected one). -->
+            <Style x:Key="RailButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Width" Value="62" />
+                <Setter Property="Height" Value="56" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
             <Style x:Key="PlayerButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderThickness" Value="0" />
@@ -40,38 +51,37 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="1">
                 <TextBlock x:Name="TitleText" Text="Kino" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock x:Name="SessionText" Text="Not in a screen" FontSize="12" VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <StackPanel x:Name="SessionInfo" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
-                        <HyperlinkButton x:Name="ViewersCountButton" Padding="0" MinHeight="0" FontSize="12"
-                                         Click="OnViewersCountClick" ToolTipService.ToolTip="Show viewers" />
-                        <TextBlock Text="|" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                        <TextBlock x:Name="ScreenNameText" FontSize="12" MaxWidth="280" TextTrimming="CharacterEllipsis"
-                                   VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Text="|" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                        <StackPanel Orientation="Horizontal" Spacing="6" ToolTipService.ToolTip="Round trip to the theatre">
-                            <TextBlock x:Name="PingText" FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <Ellipse x:Name="PingDot" Width="8" Height="8" VerticalAlignment="Center" Fill="Gray" />
-                            <TextBlock x:Name="TheatreText" FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
+                <TextBlock x:Name="SessionText" Text="Not in a screen" FontSize="12" VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <!-- The room pill (as in the original Kino): live dot, screen name, viewers, ping and theatre. -->
+            <Border x:Name="SessionInfo" Grid.Column="1" Visibility="Collapsed" CornerRadius="18" Height="36" Padding="14,0"
+                    VerticalAlignment="Center" Background="{ThemeResource ControlFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Ellipse x:Name="PingDot" Width="8" Height="8" VerticalAlignment="Center" Fill="Gray" />
+                    <TextBlock x:Name="ScreenNameText" FontSize="13" FontWeight="SemiBold" MaxWidth="260" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                    <HyperlinkButton x:Name="ViewersCountButton" Padding="0" MinHeight="0" FontSize="12"
+                                     Click="OnViewersCountClick" ToolTipService.ToolTip="Show viewers" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" ToolTipService.ToolTip="Round trip to the theatre">
+                        <TextBlock x:Name="PingText" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="TheatreText" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </StackPanel>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            </Border>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right">
                 <Button x:Name="ScreenSettingsButton" Style="{StaticResource PlayerButton}" Click="OnScreenClick"
                         Visibility="Collapsed" AutomationProperties.Name="Screen settings"
                         ToolTipService.ToolTip="Invite and screen settings">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <PathIcon local:IconPath.Icon="Settings" />
-                        <TextBlock Text="Screen settings" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <PathIcon local:IconPath.Icon="Settings" />
                 </Button>
                 <StackPanel x:Name="AppButtons" Orientation="Horizontal" Spacing="4">
                     <Button x:Name="OpenButton" Style="{StaticResource PlayerButton}" Click="OnOpenClick"
@@ -100,6 +110,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition x:Name="SideColumn" Width="0" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <!-- The native video window is positioned exactly over this element. -->
@@ -117,12 +128,14 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <SelectorBar x:Name="SideTabs" Grid.Row="0" SelectionChanged="OnSideTabChanged">
+                <!-- The tab state; the rail (SideRail) is how people switch. Kept for its selection logic, not shown. -->
+                <SelectorBar x:Name="SideTabs" Grid.Row="0" SelectionChanged="OnSideTabChanged" Visibility="Collapsed">
                     <SelectorBarItem x:Name="ViewersTab" Text="Viewers" IsSelected="True" />
                     <SelectorBarItem x:Name="PlaylistTab" Text="Playlist" />
                     <SelectorBarItem x:Name="ChatTab" Text="Chat" />
                 </SelectorBar>
 
+                <TextBlock x:Name="SideTitle" Grid.Row="0" Text="Viewers" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="4,8,0,4" />
                 <Grid x:Name="ViewersSection" Grid.Row="1" RowSpacing="8">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -279,6 +292,53 @@
                     </StackPanel>
                 </Grid>
             </Grid>
+            <!-- The rail (the original Kino's icon rail; Fluent's navigation look): Viewers, Playlist, Chat, and folding
+                 the panel. Only in a screen and not in fullscreen (MainWindow.Chrome.cs, UpdateRail). -->
+            <Grid x:Name="SideRail" Grid.Column="2" Width="76" Padding="6,10,6,10" RowSpacing="6" Visibility="Collapsed"
+                  Background="{ThemeResource LayerFillColorAltBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Button x:Name="ViewersRailButton" Grid.Row="0" Style="{StaticResource RailButton}" Click="OnViewersCountClick"
+                        AutomationProperties.Name="Viewers" ToolTipService.ToolTip="Viewers">
+                    <StackPanel Spacing="4">
+                        <Grid HorizontalAlignment="Center">
+                            <PathIcon local:IconPath.Icon="Viewers" />
+                            <InfoBadge x:Name="ViewersBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-12,0"
+                                       Visibility="Collapsed" Style="{ThemeResource AttentionValueInfoBadgeStyle}" />
+                        </Grid>
+                        <TextBlock Text="Viewers" FontSize="11" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="PlaylistButton" Grid.Row="1" Style="{StaticResource RailButton}" Click="OnPlaylistButtonClick"
+                        AutomationProperties.Name="Playlist" ToolTipService.ToolTip="Playlist">
+                    <StackPanel Spacing="4">
+                        <PathIcon local:IconPath.Icon="Playlist" HorizontalAlignment="Center" />
+                        <TextBlock Text="Playlist" FontSize="11" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ChatButton" Grid.Row="2" Style="{StaticResource RailButton}" Click="OnChatButtonClick"
+                        AutomationProperties.Name="Chat" ToolTipService.ToolTip="Chat">
+                    <StackPanel Spacing="4">
+                        <Grid HorizontalAlignment="Center">
+                            <PathIcon local:IconPath.Icon="Chat" />
+                            <InfoBadge x:Name="ChatBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-12,0"
+                                       Visibility="Collapsed" />
+                        </Grid>
+                        <TextBlock Text="Chat" FontSize="11" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="FoldRailButton" Grid.Row="4" Style="{StaticResource RailButton}" Height="40" Click="OnFoldSideClick"
+                        AutomationProperties.Name="Fold the side panel" ToolTipService.ToolTip="Fold the side panel">
+                    <FontIcon x:Name="FoldRailIcon" Glyph="&#xE89F;" FontSize="16" HorizontalAlignment="Center" />
+                </Button>
+            </Grid>
+
         </Grid>
 
         <!-- Lobby. While it is shown, the native video window is hidden so XAML can draw here. -->
@@ -702,18 +762,6 @@
                                 </ScrollViewer>
                             </Flyout>
                         </Button.Flyout>
-                    </Button>
-                    <Button x:Name="ChatButton" Style="{StaticResource PlayerButton}" Click="OnChatButtonClick"
-                            AutomationProperties.Name="Chat" ToolTipService.ToolTip="Chat">
-                        <Grid>
-                            <PathIcon local:IconPath.Icon="Chat" />
-                            <InfoBadge x:Name="ChatBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-9,0"
-                                       Visibility="Collapsed" />
-                        </Grid>
-                    </Button>
-                    <Button x:Name="PlaylistButton" Style="{StaticResource PlayerButton}" Click="OnPlaylistButtonClick"
-                            AutomationProperties.Name="Playlist" ToolTipService.ToolTip="Playlist">
-                        <PathIcon local:IconPath.Icon="Playlist" />
                     </Button>
                     <Button x:Name="PictureButton" Style="{StaticResource PlayerButton}" AutomationProperties.Name="Picture and sound"
                             ToolTipService.ToolTip="Picture and sound: zoom, aspect, fit, sync offset">

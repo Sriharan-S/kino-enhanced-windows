@@ -37,6 +37,8 @@ public sealed partial class MainWindow
         ViewersSection.Visibility = tab == ViewersTab ? Visibility.Visible : Visibility.Collapsed;
         PlaylistSection.Visibility = tab == PlaylistTab ? Visibility.Visible : Visibility.Collapsed;
         ChatSection.Visibility = tab == ChatTab ? Visibility.Visible : Visibility.Collapsed;
+        SideTitle.Text = tab == PlaylistTab ? "Playlist" : tab == ChatTab ? "Chat" : "Viewers";
+        UpdateRail();
         if (tab == PlaylistTab) RenderPlaylist();
         if (tab == ChatTab) ClearUnread();
     }
