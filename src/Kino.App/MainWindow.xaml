@@ -53,12 +53,21 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center" Spacing="1">
-                <TextBlock x:Name="TitleText" Text="Kino" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                           Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                <TextBlock x:Name="SessionText" Text="Not in a screen" FontSize="12" VerticalAlignment="Center"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            </StackPanel>
+            <Grid VerticalAlignment="Center" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <!-- The Kino logo (the app icon), as in the web app's top bar; the source is set at start-up. -->
+                <Image x:Name="BrandLogo" Width="32" Height="32" VerticalAlignment="Center"
+                       AutomationProperties.AccessibilityView="Raw" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock x:Name="TitleText" Text="Kino" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                    <TextBlock x:Name="SessionText" Text="Not in a screen" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Grid>
             <!-- The room pill (as in the original Kino): live dot, screen name, viewers, ping and theatre. -->
             <Border x:Name="SessionInfo" Grid.Column="1" Visibility="Collapsed" CornerRadius="18" Height="36" Padding="14,0"
                     VerticalAlignment="Center" Background="{ThemeResource ControlFillColorDefaultBrush}"

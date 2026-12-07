@@ -32,6 +32,8 @@
   <ItemGroup>
     <!-- Window and taskbar icon at run time (the exe icon comes from ApplicationIcon). -->
     <Content Include="Assets\Kino.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The logo in the top bar (MainWindow.xaml, BrandLogo). -->
+    <Content Include="Assets\Kino.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

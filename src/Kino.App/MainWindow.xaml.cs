@@ -56,6 +56,11 @@ public sealed partial class MainWindow : Window
         Title = options.Profile == "default" ? "Kino" : $"Kino — {options.Profile}";
         string icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Kino.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
+        string logo = Path.Combine(AppContext.BaseDirectory, "Assets", "Kino.png");
+        if (File.Exists(logo))
+            BrandLogo.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(logo)) { DecodePixelWidth = 64 };
+        else
+            BrandLogo.Visibility = Visibility.Collapsed;
 
         InitPlayerFeatures();
         // The saved name (C-3.1), unless --name was given; the Windows user name the first time.

@@ -5,6 +5,12 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-08
+
+- **The Kino logo** sits beside the name in the top bar, as on the web; the app icon, the installer and the taskbar
+  use the original Kino logo.
+- **Sync numbers off by default:** the drift and speed over the video show only after you turn on "Show sync details
+  over the video" in Picture and sound. A choice you made before is kept.
 - **New addresses:** invite links are now `https://kino.sriharan.me/join#…`, and the theatre list comes from
   kino.sriharan.me (then its old address, the cache and the built-in list). Links to the old addresses still work.
 - **No gradients:** in fullscreen the bars sit on a flat dark scrim instead of a fade; the unused brand gradient brushes
@@ -45,8 +51,7 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
   - The diagnostics log also leaves out chat text, GIF titles, ready-check names and secrets (the same list as the web).
 - **Network changes:** when a clock re-sync sees the ping time jump (over 1.5 × and 20 ms more), the clock is measured
   again fully at once instead of being nudged by the slower samples.
-- **Show sync details over the video** (Picture and sound) is now remembered between launches. It stays on by default
-  for now.
+- **Show sync details over the video** (Picture and sound) is now remembered between launches.
 - **After sleep or a lock:** the clock re-syncs fully as soon as Kino notices the gap, as the web does, instead of
   waiting for the next periodic re-sync.
 - **Media keys and Windows' media overlay:** they show what's playing and in which screen; play, pause, next and
