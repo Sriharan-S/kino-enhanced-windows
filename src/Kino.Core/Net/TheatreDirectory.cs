@@ -22,7 +22,10 @@ public static class TheatreDirectory
 {
     public const int SupportedVersion = 1;
 
-    public static readonly Uri DefaultUrl = new("https://kino-directory.srie.workers.dev/servers.json");
+    public static readonly Uri DefaultUrl = new("https://kino.sriharan.me/servers.json");
+
+    /// <summary>The same file at the directory's old address (the same Worker), tried when the site can't be reached.</summary>
+    public static readonly Uri FallbackUrl = new("https://kino-directory.srie.workers.dev/servers.json");
 
     /// <summary>Used when the directory has never been reachable from this device.</summary>
     public static readonly DirectoryFile Bundled = new(1,
@@ -33,20 +36,27 @@ public static class TheatreDirectory
 
     public static string DefaultCachePath => KinoPaths.For("servers.json");
 
-    public static async Task<TheatreList> LoadAsync(HttpClient http, Uri url, string cachePath, CancellationToken ct = default)
+    public static Task<TheatreList> LoadAsync(HttpClient http, Uri url, string cachePath, CancellationToken ct = default) =>
+        LoadAsync(http, [url], cachePath, ct);
+
+    /// <summary>Tries each address in turn, then the cache, then the bundled list.</summary>
+    public static async Task<TheatreList> LoadAsync(HttpClient http, IReadOnlyList<Uri> urls, string cachePath, CancellationToken ct = default)
     {
-        try
+        foreach (var url in urls)
         {
-            string json = await http.GetStringAsync(url, ct);
-            if (Parse(json) is { } live)
+            try
             {
-                TryWriteCache(cachePath, json);
-                return new(live.Theatres, DirectorySource.Live);
+                string json = await http.GetStringAsync(url, ct);
+                if (Parse(json) is { } live)
+                {
+                    TryWriteCache(cachePath, json);
+                    return new(live.Theatres, DirectorySource.Live);
+                }
             }
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
-        {
-            // Offline, blocked or timed out: fall through to the cache.
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                // Offline, blocked or timed out: try the next address, then the cache.
+            }
         }
 
         try

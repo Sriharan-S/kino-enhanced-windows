@@ -22,7 +22,7 @@ Native Windows client for [Kino Enhanced](https://github.com/Sriharan-S/kino-enh
 ## Theatres
 
 At startup the app loads the theatre list from the
-[directory](https://kino-directory.srie.workers.dev/servers.json). If that fails, it uses the last good copy
+[directory](https://kino.sriharan.me/servers.json). If that fails, it uses the last good copy
 (`%LOCALAPPDATA%\Kino\servers.json`), and after that the list built into the app (`TheatreDirectory.Bundled`).
 
 The app opens on the **lobby**:
@@ -120,7 +120,7 @@ show joins, leaves, role and host changes, and what's now playing. People who jo
 ## Invites, settings and reconnecting
 
 - **Screen settings** (top bar, if you may change any) or **Invite & settings…** (viewers panel, for everyone) shows the screen code and its invite link, for example
-  `https://kino-directory.srie.workers.dev/join#aurora/7K3QXM`. The web page opens the app through `kino://join/aurora/7K3QXM`.
+  `https://kino.sriharan.me/join#aurora/7K3QXM`. The web page opens the app through `kino://join/aurora/7K3QXM`.
   With `screen.invite` you can make a **new code**; the old code and links stop working. With `screen.settings` you can change
   the name, visibility, password, hide-from-lobby, max viewers and whether devices are shown.
 - The app registers the `kino://` link scheme for the current user on startup (`HKCU\Software\Classes\kino`, no admin rights
@@ -262,11 +262,11 @@ Kino has no accounts, analytics or telemetry. It connects to other systems only 
 
 | What | Where | When |
 |---|---|---|
-| Theatre list | `kino-directory.srie.workers.dev` | At startup |
+| Theatre list | `kino.sriharan.me` (then `kino-directory.srie.workers.dev`) | At startup |
 | Lobby, screens, sync and chat | The theatre you use (e.g. `kino-aurora…`, `kino-nova…`) | While you browse the lobby or are in a screen. Your display name, chat messages and the **names and lengths** of files you add are shared with that screen. File paths and contents never leave your PC. |
 | Update check and download | `api.github.com`, `github.com` release files | At start, every 6 hours and when you click "Check for updates"; files only when you choose "Update now". Turn automatic checks off with `"checkForUpdates": false` in `settings.json`. |
 | GIF search | `api.giphy.com` | Only when you search for GIFs, with your own API key |
-| YouTube items and links you add | YouTube, or the site of the link | Only when such an item plays |
+| YouTube items and links you add | YouTube (through the player page on `kino.sriharan.me/yt`), or the site of the link | Only when such an item plays |
 
 Theatres see your IP address, as any website does. To recognise you when you reconnect, they store a hash of a random
 per-screen token, never the token itself. Screens and their data are deleted when they close.

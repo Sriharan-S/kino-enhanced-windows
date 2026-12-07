@@ -59,6 +59,22 @@ public sealed class TheatreDirectoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Next_address_is_tried_when_the_first_is_unreachable()
+    {
+        var old = new Uri("https://old-directory.test/servers.json");
+        var asked = new List<string>();
+        var http = Client(r =>
+        {
+            asked.Add(r.RequestUri!.Host);
+            return r.RequestUri == old ? Task.FromResult(StubHandler.Json(Two)) : throw new HttpRequestException("no such host");
+        });
+        var list = await TheatreDirectory.LoadAsync(http, [Url, old], CachePath);
+        Assert.Equal(DirectorySource.Live, list.Source);
+        Assert.Equal(2, list.Theatres.Count);
+        Assert.Equal(["directory.test", "old-directory.test"], asked);
+    }
+
+    [Fact]
     public async Task Bad_live_file_does_not_overwrite_good_cache()
     {
         await TheatreDirectory.LoadAsync(Client(_ => Task.FromResult(StubHandler.Json(Two))), Url, CachePath);

@@ -92,8 +92,8 @@ public sealed partial class MainWindow
         }
         else
         {
-            var dir = _opt.Directory is { } d ? new Uri(d) : TheatreDirectory.DefaultUrl;
-            list = await TheatreDirectory.LoadAsync(Http, dir, TheatreDirectory.DefaultCachePath);
+            Uri[] dirs = _opt.Directory is { } d ? [new Uri(d)] : [TheatreDirectory.DefaultUrl, TheatreDirectory.FallbackUrl];
+            list = await TheatreDirectory.LoadAsync(Http, dirs, TheatreDirectory.DefaultCachePath);
         }
 
         _network = new TheatreNetwork(list.Theatres, Http);

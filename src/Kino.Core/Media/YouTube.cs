@@ -19,7 +19,7 @@ public static partial class YouTube
     public static string WatchUrl(string videoId) => $"https://www.youtube.com/watch?v={videoId}";
 
     /// <summary>The page that hosts the IFrame player inside the app (a real https origin, which embeds require).</summary>
-    public static readonly Uri PlayerPage = new("https://kino-directory.srie.workers.dev/yt");
+    public static readonly Uri PlayerPage = new("https://kino.sriharan.me/yt");
 
     [GeneratedRegex("^[A-Za-z0-9_-]{11}$")]
     private static partial Regex BareId();

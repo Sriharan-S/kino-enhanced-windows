@@ -5,6 +5,8 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **New addresses:** invite links are now `https://kino.sriharan.me/join#…`, and the theatre list comes from
+  kino.sriharan.me (then its old address, the cache and the built-in list). Links to the old addresses still work.
 - **No gradients:** in fullscreen the bars sit on a flat dark scrim instead of a fade; the unused brand gradient brushes
   are gone (Kino's colours are flat primary and secondary).
 - **Player polish from a design review:** Subtitles and Picture and sound open above their button, inside the window,

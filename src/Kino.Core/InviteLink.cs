@@ -4,12 +4,12 @@ namespace Kino.Core;
 
 /// <summary>
 /// An invite to a screen (spec §11): <c>kino://join/&lt;theatreId&gt;/&lt;code&gt;</c>, or the web form
-/// <c>https://kino-directory.srie.workers.dev/join#&lt;theatreId&gt;/&lt;code&gt;</c>, which opens the app.
+/// <c>https://kino.sriharan.me/join#&lt;theatreId&gt;/&lt;code&gt;</c>, which opens the app.
 /// </summary>
 public sealed partial record InviteLink(string TheatreId, string Code)
 {
     public const string Scheme = "kino";
-    public static readonly Uri WebPage = new("https://kino-directory.srie.workers.dev/join");
+    public static readonly Uri WebPage = new("https://kino.sriharan.me/join");
 
     public string AppLink => $"{Scheme}://join/{TheatreId}/{Code}";
     public string WebLink => $"{WebPage}#{TheatreId}/{Code}";

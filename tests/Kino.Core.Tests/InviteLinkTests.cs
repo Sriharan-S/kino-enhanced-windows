@@ -5,7 +5,9 @@ public class InviteLinkTests
     [Theory]
     [InlineData("kino://join/aurora/7K3QXM")]
     [InlineData("kino://join/aurora/7K3QXM/")]
-    [InlineData("https://kino-directory.srie.workers.dev/join#aurora/7K3QXM")]
+    [InlineData("https://kino.sriharan.me/join#aurora/7K3QXM")]
+    [InlineData("https://app.kino.sriharan.me/#aurora/7K3QXM")] // web app link
+    [InlineData("https://kino-directory.srie.workers.dev/join#aurora/7K3QXM")] // old addresses still parse
     [InlineData("https://kino-directory.srie.workers.dev/join/#aurora/7k3qxm")]
     [InlineData("https://kino-web.srie.workers.dev/#aurora/7K3QXM")] // web app link
     [InlineData("  aurora/7k3qxm  ")]
@@ -40,7 +42,7 @@ public class InviteLinkTests
     {
         var link = new InviteLink("aurora", "7K3QXM");
         Assert.Equal("kino://join/aurora/7K3QXM", link.AppLink);
-        Assert.Equal("https://kino-directory.srie.workers.dev/join#aurora/7K3QXM", link.WebLink);
+        Assert.Equal("https://kino.sriharan.me/join#aurora/7K3QXM", link.WebLink);
         Assert.Equal(link, InviteLink.TryParse(link.WebLink));
     }
 
