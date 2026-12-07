@@ -427,8 +427,7 @@ public sealed partial class MainWindow
             if (_page != Page.Video) ShowPage(Page.Video);
             Root.Children.Remove(TopBar);
             Root.Children.Remove(TransportBar);
-            TopBar.Background = Shade(top: true);
-            TransportBar.Background = Shade(top: false);
+            TopBar.Background = TransportBar.Background = Scrim();
             AppButtons.Visibility = Visibility.Collapsed;
             TopBarPopup.Child = TopBar;
             BottomBarPopup.Child = TransportBar;
@@ -457,15 +456,8 @@ public sealed partial class MainWindow
         FocusPlayer();
     }
 
-    /// <summary>Dark at the screen edge, clear towards the picture, so the bars read over any video.</summary>
-    private static LinearGradientBrush Shade(bool top)
-    {
-        var brush = new LinearGradientBrush { StartPoint = new Point(0, top ? 0 : 1), EndPoint = new Point(0, top ? 1 : 0) };
-        brush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(200, 0, 0, 0), Offset = 0 });
-        brush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(120, 0, 0, 0), Offset = 0.6 });
-        brush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 0, 0, 0), Offset = 1 });
-        return brush;
-    }
+    /// <summary>A flat dark scrim (Kino uses no gradients), so the bars read over any video: black at 60%.</summary>
+    private static SolidColorBrush Scrim() => new(Windows.UI.Color.FromArgb(153, 0, 0, 0));
 
     /// <summary>Places the fullscreen bars over the top and bottom of the video. Called from <see cref="LayoutOverlays"/>.</summary>
     private void LayoutBars(Point origin)

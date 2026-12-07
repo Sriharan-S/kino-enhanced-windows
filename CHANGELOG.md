@@ -5,6 +5,8 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **No gradients:** in fullscreen the bars sit on a flat dark scrim instead of a fade; the unused brand gradient brushes
+  are gone (Kino's colours are flat primary and secondary).
 - **Player polish from a design review:** Subtitles and Picture and sound open above their button, inside the window,
   with a title, and scroll when the window is short (they ran over the title bar). Zoom shows its value in its label.
   Box opacity is off while the background box is. The side panel's title carries the count, no longer repeated inside;

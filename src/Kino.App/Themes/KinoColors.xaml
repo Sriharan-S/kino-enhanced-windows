@@ -10,16 +10,6 @@
     <Color x:Key="SystemAccentColorDark1">#FF4C3E75</Color>
     <Color x:Key="SystemAccentColorDark2">#FF35275D</Color>
     <Color x:Key="SystemAccentColorDark3">#FF201047</Color>
-    <LinearGradientBrush x:Key="KinoGradientBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Offset="0" Color="#FF9879EF" />
-        <GradientStop Offset="0.5" Color="#FFC331D8" />
-        <GradientStop Offset="1" Color="#FFD86B75" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="KinoGradientHorizontalBrush" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Offset="0" Color="#FF9879EF" />
-        <GradientStop Offset="0.5" Color="#FFC331D8" />
-        <GradientStop Offset="1" Color="#FFD86B75" />
-    </LinearGradientBrush>
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="KinoPrimaryBrush" Color="#FFCFBDFE" />
