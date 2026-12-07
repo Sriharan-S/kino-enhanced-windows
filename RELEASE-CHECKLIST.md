@@ -2,7 +2,7 @@
 
 The manual part of a release (C-21.6): what the automated tests can't see. Run it on a real PC with the installer
 from `dist` (or the release page) before tagging, then add a row to the record at the end. A second device in the same
-screen is needed for the sync and chat checks: the web client (<https://kino-web.srie.workers.dev>) is enough.
+screen is needed for the sync and chat checks: the web client (<https://app.kino.sriharan.me>) is enough.
 
 Use test media, not personal files. Tick a box only after seeing it work; write what failed in the record.
 

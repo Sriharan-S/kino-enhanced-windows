@@ -95,7 +95,7 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 - **Subtitles:** "Stop sharing this file" removes a file you shared (or, with the permission, someone below you shared);
   anyone showing it goes back to Off.
 - **Links end and move on:** the host tells the screen a link's length once it has loaded it, so the next item starts.
-- **Web viewers:** Kino recognises invite links from [Kino for the web](https://kino-web.srie.workers.dev)
+- **Web viewers:** Kino recognises invite links from [Kino for the web](https://app.kino.sriharan.me)
   (`https://…/#<theatre>/<code>`) when it is started with one. Web and Windows viewers can share a screen.
 
 ## 0.1.0 — 2026-11-25

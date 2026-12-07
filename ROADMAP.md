@@ -277,7 +277,7 @@ links the changelog promised (WIN-6.2).
 | WIN-14.1 | Add a link: direct URL or YouTube, detected | C-14.1 | ✅ | `App/MainWindow.Playlist.cs:230-264`, `Core/Media/YouTube.cs` | unit (`YouTubeTests`) |
 | WIN-14.2 | Direct URL items play on every viewer | C-14.2 | ✅ | `Player/MpvPlayer.cs` | UI: manual |
 | WIN-14.3 | URL items get a duration, so they end and auto-advance | C-14.3 | 🟨 | `App/MainWindow.Playlist.cs:263` | The host sends `item.duration` once libmpv knows a link's length (`MainWindow.Playlist.cs`, `OnPlayerFileLoaded`); links aren't probed before adding (AC 1); by-hand check pending |
-| WIN-14.5 | YouTube player | C-14.5 | ✅ | `App/YouTubePlayer.cs`, `App/MainWindow.YouTube.cs` | WebView2 on `https://kino-directory.srie.workers.dev/yt`; messages accepted only from that origin |
+| WIN-14.5 | YouTube player | C-14.5 | ✅ | `App/YouTubePlayer.cs`, `App/MainWindow.YouTube.cs` | WebView2 on `https://kino.sriharan.me/yt`; messages accepted only from that origin |
 | WIN-14.6 | YouTube sync rules | C-14.6 | ✅ | `Core/Sync/SyncSettings.cs:12-21` | unit (`YouTube_settings_have_no_rate_correction`) |
 | WIN-14.7 | Ads and YouTube buffering count as buffering | C-14.7 | ✅ | `App/YouTubePlayer.cs:115` | UI: manual |
 | WIN-14.8 | End of a YouTube item: wait for everyone, host can skip | C-14.8 | ✅ | `App/YouTubePlayer.cs:176`, `App/MainWindow.YouTube.cs:94-98` | UI: manual |
