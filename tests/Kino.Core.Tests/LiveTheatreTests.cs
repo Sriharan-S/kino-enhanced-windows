@@ -232,6 +232,78 @@ public class LiveTheatreTests
         await host.CloseScreenAsync();
     }
 
+    [LiveFact]
+    public async Task A_drop_during_the_joins_clock_burst_reconnects_instead_of_going_quiet()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, created) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Join drop test", "public"), "Host");
+        await using var _host = host;
+        var resolved = (await api.ResolveAsync(created.Code))!;
+
+        // The connection drops right after the welcome, while the join's clock burst runs.
+        ScreenSession.DropAfterWelcomeForTest.Value = s => s.SimulateNetworkDrop();
+        ScreenSession viewer;
+        try { viewer = await ScreenSession.JoinResolvedAsync(api, DeviceIdentity.LoadOrCreate("test-live-viewer"), new SimPlayer(), resolved, "Viewer"); }
+        finally { ScreenSession.DropAfterWelcomeForTest.Value = null; }
+        await using var _viewer = viewer;
+        int reconnected = 0;
+        viewer.Reconnected += () => Interlocked.Increment(ref reconnected);
+
+        await WaitFor(viewer, () => Volatile.Read(ref reconnected) == 1); // it used to stay offline, looking joined
+        await host.SeekAsync(150);
+        await WaitFor(viewer, () => (viewer.Engine.Anchor?.Position ?? 0) >= 150); // and it hears the screen again
+    }
+
+    [LiveFact]
+    public async Task A_refused_reconnect_reports_closed_once()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, created) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Closed once test", "public"), "Host");
+        await using var _host = host;
+        var resolved = (await api.ResolveAsync(created.Code))!;
+        await using var viewer = await ScreenSession.JoinResolvedAsync(api, DeviceIdentity.LoadOrCreate("test-live-viewer"), new SimPlayer(), resolved, "Viewer");
+        await WaitFor(host, () => host.Viewers.Count == 2);
+        var reasons = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        viewer.Closed += reasons.Enqueue;
+
+        string id = viewer.Self!.Id;
+        viewer.SimulateNetworkDrop(); // the viewer reconnects after 300 ms…
+        await host.BanAsync(id);      // …and is refused: banned
+        await WaitFor(viewer, () => !reasons.IsEmpty);
+        await Task.Delay(2000); // a second report would come straight after the first
+        Assert.Equal(["banned"], reasons.ToArray());
+    }
+
+    [LiveFact]
+    public async Task Clock_bursts_run_one_at_a_time()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, _) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Burst guard test", "public"), "Host");
+        await using var _host = host;
+        int before = host.BurstsRun;
+        await Task.WhenAll(host.ResyncNowAsync(), host.ResyncNowAsync(), host.ResyncNowAsync());
+        Assert.Equal(before + 1, host.BurstsRun); // the other two were dropped, not mixed into the same commit
+    }
+
+    [LiveFact]
+    public async Task Leaving_switches_the_sync_engine_off()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, _) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Engine off test", "public"), "Host");
+        Assert.True(host.Engine.Enabled);
+        await host.CloseScreenAsync();
+        await host.DisposeAsync();
+        Assert.False(host.Engine.Enabled); // the player is no longer driven by a screen it left
+    }
+
     private static async Task WaitFor(ScreenSession s, Func<bool> condition)
     {
         // Generous: reconnect backoff plus round trips to a real theatre can take several seconds.

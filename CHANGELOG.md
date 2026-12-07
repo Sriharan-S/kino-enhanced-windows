@@ -5,6 +5,11 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **Fixed: a connection that dropped in the second after joining** left the screen looking joined but offline, with no
+  reconnect; it now reconnects (or, if the theatre ended it, the join says why).
+- **Fixed:** a reconnect refused by the theatre (banned, closed, full) ended the screen twice; clock-sync rounds could
+  overlap and mix their measurements (now one at a time, as on the web); leaving a screen left its sync engine on.
+
 ## 0.2.0 — 2026-12-08
 
 - **The Kino logo** sits beside the name in the top bar, as on the web; the app icon, the installer and the taskbar

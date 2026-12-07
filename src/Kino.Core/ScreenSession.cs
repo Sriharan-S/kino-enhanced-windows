@@ -156,11 +156,18 @@ public sealed class ScreenSession : IAsyncDisposable
 
             var welcome = await ConnectAsync(password, claim, ct);
             ApplyWelcome(welcome, notify: false);
+            DropAfterWelcomeForTest.Value?.Invoke(this);
 
             // Clock-sync burst before the engine starts acting on anchors (it stays disabled until then).
             await PingBurstAsync(_settings.BurstSamples);
+
+            // The connection may have closed during the burst (§14.3). If the theatre ended it (kicked, closed, replaced),
+            // the join fails with that reason; a plain drop reconnects as usual once the loop runs.
+            if (Volatile.Read(ref _closedWhileJoining) is { IsFinal: true } final)
+                throw new TheatreException(0, $"connection closed ({final.Reason})", final.Status == 4001 ? final.Reason : null);
             Engine.Enabled = true;
             _loop = Task.Run(RunLoop);
+            if (Interlocked.Exchange(ref _closedWhileJoining, null) is { } pending) HandleClose(pending);
         }
         catch
         {
@@ -235,14 +242,37 @@ public sealed class ScreenSession : IAsyncDisposable
 
     private void OnConnectionClosed(ScreenConnection conn, ConnectionClosed info)
     {
-        if (conn != _conn || _disposed || _loop is null) return; // stale socket, leaving, or still joining
+        if (conn != _conn || _disposed) return; // stale socket, or leaving
+        if (_loop is null)
+        {
+            // Still joining: before the welcome the join fails by itself; after it, the join handles this when the
+            // clock burst ends (it used to be dropped, leaving a session that looked joined but was offline).
+            Volatile.Write(ref _closedWhileJoining, info);
+            return;
+        }
+        HandleClose(info);
+    }
+
+    /// <summary>A close by the theatre (kicked, closed, replaced) ends the session; a drop reconnects.</summary>
+    private void HandleClose(ConnectionClosed info)
+    {
         if (info.IsFinal)
         {
-            Closed?.Invoke(info.Reason);
+            RaiseClosed(info.Reason);
             return;
         }
         if (Interlocked.Exchange(ref _reconnecting, 1) == 0) _ = ReconnectLoopAsync(info.Reason);
     }
+
+    /// <summary>Raises <see cref="Closed"/> once: a refused reconnect closes the socket (4001) and fails the reconnect,
+    /// and both used to report it.</summary>
+    private void RaiseClosed(string reason)
+    {
+        if (Interlocked.Exchange(ref _closedRaised, 1) == 0) Closed?.Invoke(reason);
+    }
+
+    private ConnectionClosed? _closedWhileJoining;
+    private int _closedRaised;
 
     /// <summary>
     /// Network drop: keep playing on the last anchor and rejoin with the same token (no password needed: the theatre
@@ -272,7 +302,7 @@ public sealed class ScreenSession : IAsyncDisposable
             catch (TheatreException e) when ((e.Status == 0 && e.Code is not null) || e.Status == 404)
             {
                 Volatile.Write(ref _reconnecting, 0);
-                if (!_disposed) Closed?.Invoke(e.Code ?? "closed"); // banned, closed, full…
+                if (!_disposed) RaiseClosed(e.Code ?? "closed"); // banned, closed, full…
                 return;
             }
             catch (Exception e) when (!_disposed)
@@ -281,7 +311,7 @@ public sealed class ScreenSession : IAsyncDisposable
             }
         }
         Volatile.Write(ref _reconnecting, 0);
-        if (!_disposed) Closed?.Invoke($"couldn't reconnect ({reason})");
+        if (!_disposed) RaiseClosed($"couldn't reconnect ({reason})");
     }
 
     // ---- Commands (the theatre validates permissions) ---------------------------------
@@ -547,7 +577,30 @@ public sealed class ScreenSession : IAsyncDisposable
         }
     }
 
+    private int _bursting;
+
+    /// <summary>Clock bursts started (one at a time; a request while one runs is dropped).</summary>
+    internal int BurstsRun { get; private set; }
+
+    /// <summary>
+    /// One clock-sync round at a time, as the web does: a gap burst, the 2-minute re-sync and the burst after a reconnect
+    /// could otherwise overlap and mix their samples into one commit.
+    /// </summary>
     private async Task PingBurstAsync(int samples)
+    {
+        if (Interlocked.Exchange(ref _bursting, 1) == 1) return;
+        try
+        {
+            BurstsRun++;
+            await RunBurstAsync(samples);
+        }
+        finally
+        {
+            Volatile.Write(ref _bursting, 0);
+        }
+    }
+
+    private async Task RunBurstAsync(int samples)
     {
         for (int i = 0; i < samples; i++)
         {
@@ -565,7 +618,7 @@ public sealed class ScreenSession : IAsyncDisposable
             RttJumpBursts++;
             Diag.Add("clock", $"rtt jumped to {pending:0.0} ms (was {_clock.RttMs:0.0}): full burst");
             _clock.DiscardSamples();
-            await PingBurstAsync(_settings.BurstSamples);
+            await RunBurstAsync(_settings.BurstSamples); // inside this round, so the guard stays held
             return;
         }
         if (_clock.Commit())
@@ -643,6 +696,10 @@ public sealed class ScreenSession : IAsyncDisposable
         catch (OperationCanceledException) { /* session ended */ }
     }
 
+    /// <summary>Test hook: runs right after the welcome of a join started in this async flow (e.g. to drop the connection
+    /// during the join's clock burst).</summary>
+    internal static readonly AsyncLocal<Action<ScreenSession>?> DropAfterWelcomeForTest = new();
+
     /// <summary>Test hook: simulates a network drop, which should trigger a silent reconnect.</summary>
     internal void SimulateNetworkDrop() => _conn.Abort();
 
@@ -652,6 +709,7 @@ public sealed class ScreenSession : IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         if (_loop is not null && _conn.IsOpen) await _conn.SendAsync("leave");
+        Engine.Enabled = false; // the player is no longer driven by this screen (as the web)
         _cts.Cancel();
         if (_loop is not null) await Task.WhenAny(_loop, Task.Delay(1000));
         await _conn.DisposeAsync();
