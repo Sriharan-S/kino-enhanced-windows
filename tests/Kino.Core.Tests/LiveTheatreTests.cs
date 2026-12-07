@@ -81,7 +81,8 @@ public class LiveTheatreTests
         var (host, _) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
             new CreateScreenRequest("RTT jump test", "public"), "Host");
         await using var _session = host;
-        host.Clock.SetCommittedRttForTest(1); // as if the last commit had measured 1 ms: any real path is a jump (C-11.4)
+        host.PingHeadStartForTestMs = 50; // a path at least 50 ms long, whatever the theatre (CI's is local, about 1 ms)
+        host.Clock.SetCommittedRttForTest(1); // as if the last commit had measured 1 ms: the 50 ms path is a jump (C-11.4)
         await host.ResyncNowAsync();
         Assert.Equal(1, host.RttJumpBursts);
         Assert.True(host.Clock.RttMs > 1); // the full burst committed the real path

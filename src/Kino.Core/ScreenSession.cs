@@ -551,7 +551,7 @@ public sealed class ScreenSession : IAsyncDisposable
     {
         for (int i = 0; i < samples; i++)
         {
-            await _conn.SendAsync("ping", new { t0 = _clock.LocalNowMs });
+            await _conn.SendAsync("ping", new { t0 = _clock.LocalNowMs - PingHeadStartForTestMs });
             await Task.Delay(_settings.BurstInterval);
         }
         await Task.Delay(500); // let the last pongs arrive
@@ -590,6 +590,10 @@ public sealed class ScreenSession : IAsyncDisposable
 
     /// <summary>Full clock bursts run because a re-sync round saw the RTT jump (C-11.4).</summary>
     internal int RttJumpBursts { get; private set; }
+
+    /// <summary>Tests only: each ping claims it left this much earlier, so the measured path is this much longer (a local
+    /// theatre answers in about 1 ms, which could never count as an RTT jump).</summary>
+    internal double PingHeadStartForTestMs { get; set; }
 
     /// <summary>Test hook: runs one re-sync round now, as the 2-minute timer does.</summary>
     internal Task ResyncNowAsync() => PingBurstAsync(_settings.ResyncSamples);
