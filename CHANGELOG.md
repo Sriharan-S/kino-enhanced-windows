@@ -3,7 +3,7 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
-## Unreleased
+## 0.2.1 — 2026-12-08
 
 - **GIF search without your own key:** Kino has its own GIPHY key now, built into the release. The "GIPHY API key" box
   in the GIF picker is gone, and a key you saved before is removed from `settings.json`. Pasting a GIF link still works.
