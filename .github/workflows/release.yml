@@ -53,6 +53,8 @@ jobs:
       # SIGNPATH_ORGANIZATION_ID and secret SIGNPATH_API_TOKEN exist. Without them, releases are unsigned.
       SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
       APP_DIR: dist/publish/${{ matrix.arch }}/Kino
+      # Kino's GIPHY key for GIF search, built into the app (Kino.App.csproj). Without the secret, no GIF search.
+      KINO_GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

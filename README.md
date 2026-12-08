@@ -100,10 +100,9 @@ video is picked up automatically.
 The **Chat** tab has text chat (500 characters), GIFs and reactions. Reactions float briefly over the video. System lines
 show joins, leaves, role and host changes, and what's now playing. People who join later see the last 100 messages.
 
-- **GIFs** are searched on GIPHY straight from your PC; only the chosen GIF's link is sent to the screen. GIPHY needs a
-  free API key: in the GIF picker, paste a key from [developers.giphy.com](https://developers.giphy.com) (Create an app → API).
-  It is saved in `%LOCALAPPDATA%\Kino\settings.json`, or you can set `KINO_GIPHY_KEY`. Without a key, paste a GIF link into
-  the message box.
+- **GIFs** are searched on GIPHY straight from your PC; only the chosen GIF's link is sent to the screen. Kino has its own
+  GIPHY key, built into releases from the repository secret `GIPHY_API_KEY` (set `KINO_GIPHY_API_KEY` when building to
+  include one); a build without it has no GIF button. Pasting a GIF link into the message box works either way.
 - Sending needs `chat.send`, `chat.gif` or `chat.react` (everyone has them by default). Muted viewers can't send anything.
 
 ## Sync status, buffering and ready checks

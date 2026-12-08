@@ -109,7 +109,8 @@ public sealed partial class MainWindow
         bool muted = s.Self?.Muted == true;
         ChatInput.IsEnabled = SendChatButton.IsEnabled = s.Can(Permissions.ChatSend) && !muted;
         ChatInput.PlaceholderText = muted ? "You are muted in this screen" : s.Can(Permissions.ChatSend) ? "Message" : "You can't send messages here";
-        GifToggle.Visibility = s.Can(Permissions.ChatGif) && !muted ? Visibility.Visible : Visibility.Collapsed;
+        // GIF search needs Kino's GIPHY key, built in by the release workflow; pasted GIF links work without it.
+        GifToggle.Visibility = BuildKeys.Giphy is not null && s.Can(Permissions.ChatGif) && !muted ? Visibility.Visible : Visibility.Collapsed;
         ReactionBar.Visibility = s.Can(Permissions.ChatReact) && !muted ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -404,8 +405,7 @@ public sealed partial class MainWindow
         bool open = GifToggle.IsChecked == true;
         GifPicker.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         if (!open) return;
-        GifKeyRow.Visibility = string.IsNullOrWhiteSpace(_settings.GiphyApiKey) ? Visibility.Visible : Visibility.Collapsed;
-        if (GifKeyRow.Visibility == Visibility.Collapsed && !_gifsLoaded) await LoadGifsAsync(null);
+        if (!_gifsLoaded) await LoadGifsAsync(null);
         GifSearchBox.Focus(FocusState.Programmatic);
     }
 
@@ -414,24 +414,14 @@ public sealed partial class MainWindow
         if (e.Key == VirtualKey.Enter) await LoadGifsAsync(GifSearchBox.Text.Trim());
     }
 
-    private async void OnSaveGifKeyClick(object sender, RoutedEventArgs e)
-    {
-        string key = GifKeyBox.Text.Trim();
-        if (key.Length == 0) return;
-        _settings.GiphyApiKey = key;
-        try { _settings.Save(); } catch (IOException) { /* still usable for this run */ }
-        GifKeyRow.Visibility = Visibility.Collapsed;
-        await LoadGifsAsync(null);
-    }
-
     /// <summary>Trending when the query is empty. The client talks to GIPHY directly; only the chosen URL is sent.</summary>
     private async Task LoadGifsAsync(string? query)
     {
-        if (string.IsNullOrWhiteSpace(_settings.GiphyApiKey)) { GifKeyRow.Visibility = Visibility.Visible; return; }
+        if (BuildKeys.Giphy is not { } key) return;
         GifSearchBox.Header = query is { Length: > 0 } ? $"Searching “{query}”…" : "Trending";
         try
         {
-            var giphy = new GiphyClient(_settings.GiphyApiKey!, Http);
+            var giphy = new GiphyClient(key, Http);
             var results = query is { Length: > 0 } ? await giphy.SearchAsync(query) : await giphy.TrendingAsync();
             GifResults.ItemsSource = results.Select(r => new GifTile(r)).ToList();
             GifSearchBox.Header = results.Count == 0 ? "No GIFs found" : query is { Length: > 0 } ? null : "Trending";
@@ -439,8 +429,7 @@ public sealed partial class MainWindow
         }
         catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
         {
-            GifSearchBox.Header = "GIPHY rejected the API key. Check it and save it again.";
-            GifKeyRow.Visibility = Visibility.Visible;
+            GifSearchBox.Header = "GIF search isn't working right now. You can paste a GIF link into the message box instead.";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {

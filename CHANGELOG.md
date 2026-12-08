@@ -5,6 +5,8 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
 
 ## Unreleased
 
+- **GIF search without your own key:** Kino has its own GIPHY key now, built into the release. The "GIPHY API key" box
+  in the GIF picker is gone, and a key you saved before is removed from `settings.json`. Pasting a GIF link still works.
 - **Fixed: a connection that dropped in the second after joining** left the screen looking joined but offline, with no
   reconnect; it now reconnects (or, if the theatre ended it, the join says why).
 - **Fixed:** a reconnect refused by the theatre (banned, closed, full) ended the screen twice; clock-sync rounds could

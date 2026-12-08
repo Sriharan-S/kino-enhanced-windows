@@ -229,14 +229,7 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <TextBox x:Name="GifSearchBox" Grid.Row="0" PlaceholderText="Search GIFs" KeyUp="OnGifSearchKeyUp" />
-                        <StackPanel x:Name="GifKeyRow" Grid.Row="1" Spacing="6" Visibility="Collapsed">
-                            <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.8"
-                                       Text="GIF search uses GIPHY, which needs a free API key (developers.giphy.com → Create an app → API). It stays on this PC. You can also paste a GIF link into the message box." />
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBox x:Name="GifKeyBox" PlaceholderText="GIPHY API key" Width="180" />
-                                <Button Content="Save" Click="OnSaveGifKeyClick" />
-                            </StackPanel>
-                        </StackPanel>
+                        <TextBlock Grid.Row="1" FontSize="12" Opacity="0.7" Text="Powered by GIPHY" />
                         <GridView x:Name="GifResults" Grid.Row="2" MaxHeight="220" SelectionMode="None" IsItemClickEnabled="True"
                                   ItemClick="OnGifClick">
                             <GridView.ItemTemplate>

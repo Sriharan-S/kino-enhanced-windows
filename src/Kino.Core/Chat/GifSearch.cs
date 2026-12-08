@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Kino.Core.Protocol;
 
@@ -10,7 +11,8 @@ public sealed record GifResult(string PreviewUrl, Gif Gif);
 
 /// <summary>
 /// GIF search via the GIPHY API, called directly by the client: GIF traffic never touches the theatre (spec §18, §20).
-/// Needs a free GIPHY API key (developers.giphy.com), kept in <see cref="KinoSettings"/>.
+/// The key is Kino's own, built into the app from the repository secret GIPHY_API_KEY (Kino.App's BuildKeys); builds
+/// without it have no GIF search.
 /// </summary>
 public sealed class GiphyClient(string apiKey, HttpClient? http = null)
 {
@@ -70,8 +72,6 @@ public sealed class GiphyClient(string apiKey, HttpClient? http = null)
 /// <summary>Per-user app settings in %LOCALAPPDATA%\Kino\settings.json (not per profile).</summary>
 public sealed class KinoSettings
 {
-    public string? GiphyApiKey { get; set; }
-
     /// <summary>Look for a newer release on GitHub at startup and every few hours, and offer it in a pop-up.</summary>
     public bool CheckForUpdates { get; set; } = true;
 
@@ -81,9 +81,6 @@ public sealed class KinoSettings
     /// <summary>The version that last ran, to say "Kino updated to X" once after an update.</summary>
     public string? LastVersion { get; set; }
 
-    /// <summary>A key that came from the environment, not the file: never written to the file.</summary>
-    private string? _environmentKey;
-
     private static string FilePath => KinoPaths.For("settings.json");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -91,22 +88,29 @@ public sealed class KinoSettings
     {
         try
         {
-            var settings = File.Exists(FilePath) ? JsonSerializer.Deserialize<KinoSettings>(File.ReadAllText(FilePath), Json) ?? new() : new();
-            if (settings.GiphyApiKey is null) settings.GiphyApiKey = settings._environmentKey = Environment.GetEnvironmentVariable("KINO_GIPHY_KEY");
+            if (!File.Exists(FilePath)) return new();
+            var settings = FromJson(File.ReadAllText(FilePath), out bool hadOldKey);
+            // Before 0.3.0 each person pasted their own GIPHY key; Kino has its own now. Forget theirs.
+            if (hadOldKey) try { settings.Save(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             return settings;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            string? key = Environment.GetEnvironmentVariable("KINO_GIPHY_KEY");
-            return new KinoSettings { GiphyApiKey = key, _environmentKey = key };
+            return new();
         }
+    }
+
+    /// <summary>Settings from the file's text; <paramref name="hadOldKey"/> says it still holds a GIPHY key of the user's.</summary>
+    internal static KinoSettings FromJson(string text, out bool hadOldKey)
+    {
+        var node = JsonNode.Parse(text) as JsonObject ?? [];
+        hadOldKey = node.Remove("giphyApiKey");
+        return node.Deserialize<KinoSettings>(Json) ?? new();
     }
 
     public void Save()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        var node = JsonSerializer.SerializeToNode(this, Json)!.AsObject();
-        if (_environmentKey is not null && GiphyApiKey == _environmentKey) node.Remove("giphyApiKey");
-        File.WriteAllText(FilePath, node.ToJsonString(Json));
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
     }
 }

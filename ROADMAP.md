@@ -331,7 +331,7 @@ links the changelog promised (WIN-6.2).
 | WIN-18.3 | Emoji reactions | C-18.3 | ✅ | `App/MainWindow.Chat.cs:105-136` | UI: manual |
 | WIN-18.3.1 | Send a reaction | C-18.3.1 | ✅ | `ReactionBar` | UI: manual |
 | WIN-18.3.2 | Reactions float over the video for 3 s | C-18.3.2 | ✅ | `App/MainWindow.Chat.cs` (`ShowReaction`) | As on the web (owner, 2026-12-03): a big emoji with the name under it, at a random place along the bottom (left of any chat pop-ups), rising and fading over 3 s; at most 6; each its own small popup that ignores the mouse; fades only when Windows animations are off. Placement checked by a scripted run; not by hand |
-| WIN-18.4 | GIF search (GIPHY, key kept on the device) | C-18.4 | ✅ | `Core/Chat/GifSearch.cs`, `App/MainWindow.Chat.cs:140-195` | unit (`Giphy_results_give_a_preview…`). Key in `%LOCALAPPDATA%\Kino\settings.json` (plain text, all profiles) or `KINO_GIPHY_KEY` |
+| WIN-18.4 | GIF search (GIPHY, Kino's key built in) | C-18.4 | ✅ | `Core/Chat/GifSearch.cs`, `App/MainWindow.Chat.cs`, `App/BuildKeys.cs` | unit (`Giphy_results_give_a_preview…`, `SettingsTests`). Since 2026-12-08 Kino's own key, built into releases from the secret `GIPHY_API_KEY` (`KINO_GIPHY_API_KEY` at build time); no key setting, and a key saved before is forgotten. Builds without it hide the GIF button |
 | WIN-18.5 | Pasted GIF links | C-18.5 | ✅ | `Core/Chat/GifSearch.cs:53-56` | unit (`Gif_links_match_the_theatre_allow_list`) |
 | WIN-18.6 | System messages | C-18.6 | ✅ | `App/ChatRow.cs:20-25` | UI: manual |
 | WIN-18.7 | Chat permissions and muted state | C-18.7 | ✅ | `App/MainWindow.Chat.cs:75-83` | Input disabled, "You are muted in this screen" |

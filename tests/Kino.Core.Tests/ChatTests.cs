@@ -74,3 +74,18 @@ public class GifSearchParseTests
     }
 }
 
+public class SettingsTests
+{
+    [Fact]
+    public void A_GIPHY_key_saved_before_is_forgotten_and_other_settings_kept()
+    {
+        var s = KinoSettings.FromJson("""{"giphyApiKey":"old-key","checkForUpdates":false,"skippedVersion":"0.2.1"}""", out bool hadOldKey);
+        Assert.True(hadOldKey);
+        Assert.False(s.CheckForUpdates);
+        Assert.Equal("0.2.1", s.SkippedVersion);
+        Assert.DoesNotContain("giphy", System.Text.Json.JsonSerializer.Serialize(s), StringComparison.OrdinalIgnoreCase);
+
+        KinoSettings.FromJson("""{"checkForUpdates":true}""", out hadOldKey);
+        Assert.False(hadOldKey);
+    }
+}

@@ -24,6 +24,13 @@
     <ApplicationIcon>Assets\Kino.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!-- Kino's GIPHY key for GIF search, from the environment at build time (the release and CI workflows set
+       KINO_GIPHY_API_KEY from the repository secret GIPHY_API_KEY). Never in the repository; builds without it have no GIF
+       search. Read by BuildKeys.Giphy. -->
+  <ItemGroup Condition="'$(KINO_GIPHY_API_KEY)' != ''">
+    <AssemblyMetadata Include="KinoGiphyKey" Value="$(KINO_GIPHY_API_KEY)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
