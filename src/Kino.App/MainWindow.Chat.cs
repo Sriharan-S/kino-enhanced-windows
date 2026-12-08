@@ -3,6 +3,7 @@ using Kino.Core;
 using Kino.Core.Chat;
 using Kino.Core.Protocol;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -235,18 +236,94 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Someone else's message or GIF while the chat isn't in view (a closed panel, another tab, fullscreen): it shows
-    /// over the bottom right of the video for 6 s (a GIF 8 s), at most 3, unless its sender is muted or hidden here.
+    /// over the bottom left of the video for 6 s (a GIF 8 s), at most 3, unless its sender is muted or hidden here.
+    /// The owner's design (2026-12-08, the same on every client): the person's initial in their colour
+    /// (<see cref="ChatColors"/>), their name in that colour over the message or GIF, on a flat dark bubble. A click
+    /// opens the chat; the mute icon shows only while the pointer is near the bubbles (<see cref="UpdatePopsNear"/>).
     /// </summary>
     private void PopChat(ChatMessage m)
     {
         if (_session is not { } s || m.IsSystem || m.From is null || m.From == s.Self?.Id) return;
         if (_prefs.Silenced(s.ScreenId, m.From) || ChatVisible) return; // the chat in view (in fullscreen too, panel open)
 
-        var white = new SolidColorBrush(Microsoft.UI.Colors.White);
-        var shade = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0, 0, 0));
         string from = m.From;
-        var open = new Button { Background = null, BorderThickness = new Thickness(0), Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Left };
-        ToolTipService.SetToolTip(open, "Open chat");
+        var (r, g, bl) = ChatColors.Of(from);
+        var who = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, r, g, bl));
+        var ink = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xE6, 0xE1, 0xE9));
+        var gif = m.Gif is { } gg && Uri.TryCreate(gg.Url, UriKind.Absolute, out var gifUri) ? (gg, gifUri) : default;
+
+        var main = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        main.Children.Add(new TextBlock
+        {
+            Text = m.Name ?? "",
+            FontSize = 12,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = who,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 1,
+        });
+        if (gif.gifUri is { } uri)
+        {
+            // A known size from the start, so the pop-up doesn't grow (and move) when the GIF arrives.
+            var (w, h) = PopGifSize(gif.gg.Width, gif.gg.Height);
+            main.Children.Add(new Border
+            {
+                Width = w,
+                Height = h,
+                CornerRadius = new CornerRadius(12),
+                Margin = new Thickness(0, 4, 0, 0),
+                Child = new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(uri), Stretch = Stretch.UniformToFill },
+            });
+        }
+        else
+        {
+            main.Children.Add(new TextBlock
+            {
+                Text = m.Gif is null ? m.Text ?? "" : "sent a GIF",
+                FontSize = 14,
+                Foreground = ink,
+                TextWrapping = TextWrapping.Wrap,
+                MaxLines = 3,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+        }
+
+        var avatar = new Border
+        {
+            Width = 28,
+            Height = 28,
+            CornerRadius = new CornerRadius(14),
+            Background = who,
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = new TextBlock
+            {
+                Text = ChatColors.Initial(m.Name),
+                FontSize = 13,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x14, 0x12, 0x18)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        var row = new Grid { ColumnSpacing = 10 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(avatar);
+        Grid.SetColumn(main, 1);
+        row.Children.Add(main);
+
+        var open = new Button
+        {
+            Content = row,
+            Background = null,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            RequestedTheme = ElementTheme.Dark,
+        };
+        string said = gif.gifUri is not null || m.Gif is not null ? $"{m.Name} sent a GIF" : $"{m.Name}: {m.Text}";
+        AutomationProperties.SetName(open, $"{said}. Open the chat");
+        ToolTipService.SetToolTip(open, "Open the chat");
         open.Click += (_, _) =>
         {
             ChatPopStack.Children.Clear();
@@ -254,71 +331,50 @@ public sealed partial class MainWindow
             OpenSideTab(ChatTab, toggle: false);
             LayoutOverlays();
         };
-        Button MuteButton(string content, Thickness padding)
-        {
-            var b = new Button { Content = content, Padding = padding, RequestedTheme = ElementTheme.Dark };
-            ToolTipService.SetToolTip(b, $"Mute pop-ups from {m.Name} (their messages stay in the chat)");
-            b.Click += (_, _) => SetQuiet(from, "mute");
-            return b;
-        }
 
-        Border box;
-        if (m.Gif is { } gif && Uri.TryCreate(gif.Url, UriKind.Absolute, out var uri))
+        var bubble = new Border
         {
-            // A GIF on its own, as on the web: no card, the sender's name on it, and a small mute button.
-            // A known size from the start, so the pop-up doesn't grow (and move) when the GIF arrives.
-            var (w, h) = PopGifSize(gif.Width, gif.Height);
-            var picture = new Grid { Width = w, Height = h };
-            picture.Children.Add(new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(uri), Stretch = Stretch.UniformToFill });
-            picture.Children.Add(new Border
-            {
-                Background = shade,
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(6, 1, 6, 1),
-                Margin = new Thickness(6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Child = new TextBlock { Text = m.Name ?? "", FontSize = 12, Foreground = white },
-            });
-            open.Content = picture;
-            var mute = MuteButton("🔕", new Thickness(4, 0, 4, 0));
-            mute.HorizontalAlignment = HorizontalAlignment.Right;
-            mute.VerticalAlignment = VerticalAlignment.Top;
-            mute.Margin = new Thickness(4);
-            mute.Background = shade;
-            var layers = new Grid();
-            layers.Children.Add(open);
-            layers.Children.Add(mute);
-            box = new Border { CornerRadius = new CornerRadius(10), Child = layers, Tag = from };
-        }
-        else
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xD9, 0x14, 0x12, 0x18)), // #141218 at 85 %
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(12, 8, 12, 8),
+            Margin = new Thickness(0, 8, 8, 0), // room for the mute icon on the top right
+            MaxWidth = 320,
+            Child = open,
+        };
+
+        // Mute: a round icon on the bubble's top right, shown only while the pointer is near the bubbles (or focused).
+        var mute = new Button
         {
-            var body = new StackPanel { Spacing = 2 };
-            body.Children.Add(new TextBlock { Text = m.Name ?? "", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 12, Foreground = white });
-            body.Children.Add(new TextBlock { Text = m.Text ?? "", TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = white });
-            open.Content = body;
-            var mute = MuteButton("Mute", new Thickness(8, 2, 8, 2));
-            mute.VerticalAlignment = VerticalAlignment.Top;
-            var grid = new Grid { ColumnSpacing = 6, MaxWidth = 340 };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.Children.Add(open);
-            Grid.SetColumn(mute, 1);
-            grid.Children.Add(mute);
-            box = new Border
-            {
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xD8, 0x18, 0x1A, 0x26)),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(10, 6, 6, 6),
-                Child = grid,
-                Tag = from,
-            };
-        }
-        box.HorizontalAlignment = HorizontalAlignment.Right; // the stack is right-aligned, like the web
+            Tag = MuteTag,
+            Width = 28,
+            Height = 28,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(14),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x2B, 0x29, 0x2F)),
+            Foreground = ink,
+            BorderThickness = new Thickness(0),
+            RequestedTheme = ElementTheme.Dark,
+            Content = new FontIcon { Glyph = "\uE7ED", FontSize = 14 }, // RingerSilent (Segoe Fluent Icons)
+            Opacity = _popsNear ? 1 : 0,
+            IsHitTestVisible = _popsNear,
+            OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(120) },
+        };
+        AutomationProperties.SetName(mute, $"Mute pop-ups from {m.Name}");
+        ToolTipService.SetToolTip(mute, $"Mute pop-ups from {m.Name} (their messages stay in the chat)");
+        mute.Click += (_, _) => SetQuiet(from, "mute");
+        mute.GotFocus += (_, _) => { mute.Opacity = 1; mute.IsHitTestVisible = true; };
+        mute.LostFocus += (_, _) => { mute.Opacity = _popsNear ? 1 : 0; mute.IsHitTestVisible = _popsNear; };
+
+        var box = new Grid { Tag = from, HorizontalAlignment = HorizontalAlignment.Left }; // the stack is left-aligned, like the web
+        box.Children.Add(bubble);
+        box.Children.Add(mute);
         ChatPopStack.Children.Add(box);
         while (ChatPopStack.Children.Count > MaxChatPops) ChatPopStack.Children.RemoveAt(0);
         ChatPopPopup.IsOpen = _page == Page.Video;
         LayoutOverlays();
+        WatchPopsNear();
 
         var timer = _ui.CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(m.Gif is null ? 6 : 8);
@@ -332,10 +388,68 @@ public sealed partial class MainWindow
         timer.Start();
     }
 
-    /// <summary>A GIF's size in a pop-up: its own shape within 180 × 130, or that box when the size isn't known.</summary>
+    private const string MuteTag = "mute";
+
+    /// <summary>How far from the bubbles (DIPs) the pointer counts as near them: their mute icons show.</summary>
+    private const double PopsNearDip = 48;
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _popsNearTimer;
+    private bool _popsNear;
+
+    /// <summary>
+    /// The video is its own window, so pointer moves over it never reach XAML: while pop-ups show, the cursor is read
+    /// every 100 ms instead (the same as the fullscreen bars' idle check).
+    /// </summary>
+    private void WatchPopsNear()
+    {
+        if (_popsNearTimer is null)
+        {
+            _popsNearTimer = _ui.CreateTimer();
+            _popsNearTimer.Interval = TimeSpan.FromMilliseconds(100);
+            _popsNearTimer.Tick += (_, _) => UpdatePopsNear();
+        }
+        _popsNearTimer.Start();
+    }
+
+    private void UpdatePopsNear()
+    {
+        if (!ChatPopPopup.IsOpen || ChatPopStack.Children.Count == 0 || VideoArea.XamlRoot is null)
+        {
+            _popsNearTimer?.Stop();
+            SetPopsNear(false);
+            return;
+        }
+        bool near = false;
+        if (GetCursorPos(out var pt))
+        {
+            var o = new POINT();
+            ClientToScreen(_hwnd, ref o);
+            double scale = VideoArea.XamlRoot.RasterizationScale;
+            double x = (pt.X - o.X) / scale, y = (pt.Y - o.Y) / scale;
+            double l = ChatPopPopup.HorizontalOffset, t = ChatPopPopup.VerticalOffset;
+            near = x >= l - PopsNearDip && x <= l + ChatPopStack.ActualWidth + PopsNearDip
+                && y >= t - PopsNearDip && y <= t + ChatPopStack.ActualHeight + PopsNearDip;
+        }
+        SetPopsNear(near);
+    }
+
+    private void SetPopsNear(bool near)
+    {
+        if (near == _popsNear) return;
+        _popsNear = near;
+        foreach (var box in ChatPopStack.Children.OfType<Grid>())
+            foreach (var mute in box.Children.OfType<Button>().Where(b => (b.Tag as string) == MuteTag))
+            {
+                if (mute.FocusState != FocusState.Unfocused) continue; // a focused icon stays
+                mute.Opacity = near ? 1 : 0;
+                mute.IsHitTestVisible = near;
+            }
+    }
+
+    /// <summary>A GIF's size in a pop-up: its own shape within 160 × 120, or that box when the size isn't known.</summary>
     internal static (double Width, double Height) PopGifSize(int? width, int? height)
     {
-        const double MaxW = 180, MaxH = 130;
+        const double MaxW = 160, MaxH = 120;
         if (width is not > 0 || height is not > 0) return (MaxW, MaxH);
         double scale = Math.Min(MaxW / width.Value, MaxH / height.Value);
         return (Math.Round(width.Value * scale), Math.Round(height.Value * scale));
@@ -347,14 +461,14 @@ public sealed partial class MainWindow
         if (ChatPopPopup.IsOpen) LayoutOverlays();
     }
 
-    /// <summary>Bottom right of the video, clear of the fullscreen bars; returns the height taken.</summary>
+    /// <summary>Bottom left of the video, clear of the fullscreen bars; returns the height taken.</summary>
     private double LayoutChatPops(Windows.Foundation.Point origin, double bottomInset)
     {
         if (ChatPopStack.Children.Count == 0) return 0;
         ChatPopStack.Measure(new Windows.Foundation.Size(360, double.PositiveInfinity));
         double h = Math.Max(ChatPopStack.DesiredSize.Height, ChatPopStack.ActualHeight);
         double w = Math.Max(ChatPopStack.DesiredSize.Width, ChatPopStack.ActualWidth);
-        ChatPopPopup.HorizontalOffset = origin.X + Math.Max(16, VideoArea.ActualWidth - 16 - w);
+        ChatPopPopup.HorizontalOffset = origin.X + 16;
         ChatPopPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottomInset - h);
         return h + 8;
     }
@@ -365,7 +479,7 @@ public sealed partial class MainWindow
         if (_session is not { } s) return;
         _prefs.SetQuiet(s.ScreenId, viewerId, quiet);
         _prefs.Save(_prefsFile);
-        foreach (var b in ChatPopStack.Children.OfType<Border>().Where(b => quiet is not null && (b.Tag as string) == viewerId).ToList())
+        foreach (var b in ChatPopStack.Children.OfType<FrameworkElement>().Where(b => quiet is not null && (b.Tag as string) == viewerId).ToList())
             ChatPopStack.Children.Remove(b);
         if (ChatPopStack.Children.Count == 0) ChatPopPopup.IsOpen = false;
         LayoutOverlays();

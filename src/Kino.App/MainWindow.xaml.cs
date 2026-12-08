@@ -381,8 +381,8 @@ public sealed partial class MainWindow : Window
         OverlayPopup.VerticalOffset = origin.Y + 16 + top;
         NoticePopup.HorizontalOffset = origin.X + Math.Max(16, VideoArea.ActualWidth / 2 - 170);
         NoticePopup.VerticalOffset = origin.Y + 24 + top;
-        double pops = LayoutChatPops(origin, bottom); // bottom right
-        LayoutToasts(origin, bottom, pops > 0 ? VideoArea.ActualWidth - 16 - ChatPopStack.ActualWidth : double.PositiveInfinity, pops);
+        double pops = LayoutChatPops(origin, bottom); // bottom left
+        LayoutToasts(origin, bottom, pops > 0 ? 16 + ChatPopStack.ActualWidth : double.NegativeInfinity, pops);
     }
 
     private void OnPosition(double pos)

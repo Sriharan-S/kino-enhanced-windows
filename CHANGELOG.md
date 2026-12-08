@@ -3,6 +3,13 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## Unreleased
+
+- **New chat pop-ups:** messages over the video now sit at the bottom left, each with the person's initial in their
+  colour and their name (in the same colour) above the message or GIF, on a flat dark bubble. The "Mute" button is now
+  an icon that shows only while the pointer is near the pop-ups. Clicking a pop-up opens the chat. The colours are the
+  same in every Kino app.
+
 ## 0.2.2 — 2026-12-08
 
 - **YouTube stays closer in sync:** YouTube can't change speed, so a drift between 0.5 and 1.5 s used to stay ("catching
