@@ -3,7 +3,7 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
-## Unreleased
+## 0.2.2 — 2026-12-08
 
 - **YouTube stays closer in sync:** YouTube can't change speed, so a drift between 0.5 and 1.5 s used to stay ("catching
   up") until it grew past 1.5 s. Now a drift that stays over 0.5 s for 6 s gets one seek (as on the web and Android).
