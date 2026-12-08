@@ -139,6 +139,44 @@ public class SyncEngineTests
     }
 
     [Fact]
+    public void YouTube_drift_between_0_5_and_1_5_s_gets_one_seek_after_6_s()
+    {
+        var h = new SimHarness(SyncSettings.YouTube);
+        h.Player.Pos = 19.1; h.Player.Paused = false; h.Player.SeekLatency = 0.5; // 0.9 s behind
+        h.Engine.ApplyAnchor(Playing(20, h.TheatreMs));
+
+        h.Run(5);
+        Assert.Equal(0, h.Player.Seeks); // not yet
+        h.Run(10);
+        Assert.Equal(1, h.Player.Seeks);
+        Assert.All(h.Player.SpeedHistory, s => Assert.Equal(1.0, s));
+        h.Run(20);
+        Assert.Equal(1, h.Player.Seeks); // once, not a loop
+        Assert.InRange(h.TrueDrift, -SyncSettings.YouTube.EnterCorrection, SyncSettings.YouTube.EnterCorrection);
+    }
+
+    [Fact]
+    public void YouTube_drift_under_0_5_s_is_left_alone()
+    {
+        var h = new SimHarness(SyncSettings.YouTube);
+        h.Player.Pos = 19.6; h.Player.Paused = false;
+        h.Engine.ApplyAnchor(Playing(20, h.TheatreMs));
+        h.Run(30);
+        Assert.Equal(0, h.Player.Seeks);
+    }
+
+    [Fact]
+    public void Files_never_stuck_seek_a_drift_under_the_hard_seek()
+    {
+        Assert.Equal(TimeSpan.Zero, SyncSettings.Default.StuckSeek);
+        var h = new SimHarness();
+        h.Player.Pos = 19.1; h.Player.Paused = false;
+        h.Engine.ApplyAnchor(Playing(20, h.TheatreMs));
+        h.Run(30);
+        Assert.Equal(0, h.Player.Seeks);
+    }
+
+    [Fact]
     public void Paused_anchor_pauses_exactly_at_position()
     {
         var h = new SimHarness();

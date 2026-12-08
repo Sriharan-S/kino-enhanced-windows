@@ -49,6 +49,7 @@ public sealed class SyncEngine
     private bool _calibrateAfterSeek;
     private bool _checkJump;        // first playing step after a new anchor: obey a big jump at once
     private readonly Queue<double> _seekLatencies = new();
+    private double? _offSince;      // since when (local ms) the median drift has been at least EnterCorrection (StuckSeek)
 
     public SyncEngine(IPlayback player, Func<double> theatreNowMs, Func<double> localNowMs,
                       SyncSettings? settings = null, Action<double, Action>? schedule = null)
@@ -81,6 +82,7 @@ public sealed class SyncEngine
                 _s = value;
                 _rate = new RateController(value);
                 _drifts.Clear();
+                _offSince = null;
             }
         }
     }
@@ -256,6 +258,15 @@ public sealed class SyncEngine
             return new(SyncZone.Seeking, drift, 1, SeekLatency);
         }
 
+        // ---- Speed can't close it (YouTube): a drift that stays over the correction threshold gets one seek.
+        if (_s.StuckSeek > TimeSpan.Zero && Math.Abs(drift) >= _s.EnterCorrection)
+        {
+            _offSince ??= local;
+            if (local - _offSince >= _s.StuckSeek.TotalMilliseconds && local - _lastHardSeek > _s.MinHardSeekInterval.TotalMilliseconds)
+                return HardSeek(expected, drift, local);
+        }
+        else _offSince = null;
+
         double rate = _rate.Update(drift, dt);
         if (Math.Abs(rate - _appliedSpeed) >= _s.MinRateStep || (rate == 1.0 && _appliedSpeed != 1.0))
         {
@@ -282,6 +293,7 @@ public sealed class SyncEngine
     {
         _lastDisruption = local;
         _drifts.Clear();
+        _offSince = null;
     }
 
     private void ResetRate()

@@ -39,11 +39,14 @@ public class YouTubeTests
     public void YouTube_settings_have_no_rate_correction()
     {
         var h = new SimHarness(SyncSettings.YouTube);
-        h.Player.Pos = 9; h.Player.Paused = false; // 1 s behind: inside YouTube's tolerance band
+        h.Player.Pos = 9; h.Player.Paused = false; // 1 s behind: under the hard seek, over the correction threshold
         h.Engine.ApplyAnchor(new Kino.Core.Protocol.Anchor("i1", "playing", 10, 1, h.TheatreMs, 1));
-        h.Run(10);
-        Assert.All(h.Player.SpeedHistory, s => Assert.Equal(1.0, s));
+        h.Run(5);
+        Assert.All(h.Player.SpeedHistory, s => Assert.Equal(1.0, s)); // speed never bends for YouTube
         Assert.Equal(0, h.Player.Seeks);
+        h.Run(5); // held past StuckSeek (6 s): one seek closes it
+        Assert.Equal(1, h.Player.Seeks);
+        Assert.All(h.Player.SpeedHistory, s => Assert.Equal(1.0, s));
 
         h.Player.Seek(h.Player.Pos - 3); // now 4 s behind: past 1.5 s, so it seeks
         h.Run(4);

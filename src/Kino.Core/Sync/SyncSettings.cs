@@ -7,7 +7,8 @@ public sealed record SyncSettings
 
     /// <summary>
     /// YouTube items (spec §14.13): the IFrame API only offers coarse playback rates (0.25 steps), so there is no rate
-    /// correction. Up to 0.5 s is fine; beyond 1.5 s a seek fixes it. Its clock is coarser too, so the host re-anchors later.
+    /// correction. Up to 0.5 s is fine; beyond 1.5 s a seek fixes it, and so does a drift over 0.5 s that lasts 6 s
+    /// (<see cref="StuckSeek"/>). Its clock is coarser too, so the host re-anchors later.
     /// </summary>
     public static readonly SyncSettings YouTube = new()
     {
@@ -17,6 +18,7 @@ public sealed record SyncSettings
         MaxDeviation = 0,
         PausedSeekTolerance = 0.25,
         InitialSeekLatency = 0.5,
+        StuckSeek = TimeSpan.FromSeconds(6),
     };
 
     // Clock sync
@@ -45,6 +47,13 @@ public sealed record SyncSettings
     public double PausedSeekTolerance { get; init; } = 0.05;
     public TimeSpan MinHardSeekInterval { get; init; } = TimeSpan.FromSeconds(5);
     public double InitialSeekLatency { get; init; } = 0.3;
+
+    /// <summary>
+    /// When speed can't change (<see cref="MaxDeviation"/> 0: YouTube), a drift of at least <see cref="EnterCorrection"/>
+    /// held this long is closed with one seek (subject to <see cref="MinHardSeekInterval"/>). Zero = off: rate
+    /// correction closes it.
+    /// </summary>
+    public TimeSpan StuckSeek { get; init; } = TimeSpan.Zero;
 
     // Rate controller
     public double MaxDeviation { get; init; } = 0.05;   // ±5 %
