@@ -141,7 +141,8 @@ public sealed partial class MainWindow
             : _pingPoor ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 153, 164));
     }
 
-    // The rail and the viewer count open a tab; the open tab stays open (only the fold button folds, as on the web).
+    // The bottom bar's panel tabs and the viewer count open a tab; the open tab stays open (only the panel's close
+    // button folds it, as on the web).
     private void OnViewersCountClick(object sender, RoutedEventArgs e) => OpenSideTab(ViewersTab, toggle: false);
 
     private void OnChatButtonClick(object sender, RoutedEventArgs e) => OpenSideTab(ChatTab, toggle: false);
@@ -165,42 +166,49 @@ public sealed partial class MainWindow
         UpdateRail();
     }
 
-    /// <summary>The rail's fold button: folds the side panel, or opens it again on its tab.</summary>
-    private void OnFoldSideClick(object sender, RoutedEventArgs e)
+    /// <summary>The side panel's close button: folds the panel; the bottom bar's tabs open it again.</summary>
+    private void OnSideCloseClick(object sender, RoutedEventArgs e)
     {
-        if (SideColumn.Width.Value > 0)
-        {
-            SideColumn.Width = new GridLength(0);
-            UpdateRail();
-        }
-        else OpenSideTab(SideTabs.SelectedItem ?? ViewersTab, toggle: false);
+        SideColumn.Width = new GridLength(0);
+        UpdateRail();
     }
 
+    private SolidColorBrush? _tabOnFill, _tabOnText;
+
     /// <summary>
-    /// The rail (the original Kino's icon rail): shown in a screen and not in fullscreen; the open tab's item is
-    /// highlighted with the accent (Fluent's selected look); the fold button's icon and name follow the panel.
+    /// The panel tabs in the bottom bar (left of audio, subtitles, picture and fullscreen, a divider between): shown in a
+    /// screen, fullscreen too (the panel then opens beside the video). The open tab's button gets Fluent's selected look
+    /// (a subtle fill and the accent); Viewers shows the connected count, Playlist the item count, Chat the unread.
     /// </summary>
     private void UpdateRail()
     {
-        bool show = _session is not null && !_fullscreen;
-        SideRail.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        PanelTabs.Visibility = _session is not null ? Visibility.Visible : Visibility.Collapsed;
         bool open = SideColumn.Width.Value > 0;
         var selected = open ? SideTabs.SelectedItem : null;
-        foreach (var (button, tab) in new[] { (ViewersRailButton, ViewersTab), (PlaylistButton, PlaylistTab), (ChatButton, ChatTab) })
+        foreach (var (button, tab, label) in new[] { (ViewersTabButton, ViewersTab, "Viewers"), (PlaylistButton, PlaylistTab, "Playlist"), (ChatButton, ChatTab, "Chat") })
         {
             bool on = tab == selected;
-            button.Background = on ? (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            button.Foreground = on ? (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"] : (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            // The bar is always dark (RequestedTheme), so fixed dark-theme colours, not the app theme's brushes.
+            if (on)
+            {
+                button.Background = _tabOnFill ??= new SolidColorBrush(Windows.UI.Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF));
+                button.Foreground = _tabOnText ??= new SolidColorBrush((Windows.UI.Color)Application.Current.Resources["SystemAccentColorLight2"]);
+            }
+            else
+            {
+                button.ClearValue(Control.BackgroundProperty); // PlayerButton's: transparent, the bar's text colour
+                button.ClearValue(Control.ForegroundProperty);
+            }
+            ToolTipService.SetToolTip(button, on ? label : $"{label}: open in the side panel");
         }
-        FoldRailIcon.Glyph = open ? "\uE89F" : "\uE8A0"; // ClosePane / OpenPane
-        string fold = open ? "Fold the side panel" : "Open the side panel";
-        AutomationProperties.SetName(FoldRailButton, fold);
-        ToolTipService.SetToolTip(FoldRailButton, fold);
         if (_session is { } s)
         {
             int here = s.Viewers.Count(v => v.Connected != false);
             ViewersBadge.Value = here;
             ViewersBadge.Visibility = here > 0 ? Visibility.Visible : Visibility.Collapsed;
+            int items = s.Playlist.Count;
+            PlaylistBadge.Value = items;
+            PlaylistBadge.Visibility = items > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

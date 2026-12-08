@@ -291,6 +291,7 @@ public sealed partial class MainWindow
         var rows = new System.Collections.ObjectModel.ObservableCollection<PlaylistRow>(s.Playlist.Select((item, i) =>
             new PlaylistRow(item, i, item.Id == s.CurrentItem?.Id, _mapping.GetValueOrDefault(item.Id))));
         PlaylistList.ItemsSource = rows; // observable, so ListView can reorder it by drag and drop
+        UpdateRail(); // the item count on the bottom bar's Playlist tab
         bool reorder = s.Can(Permissions.PlaylistReorder);
         PlaylistList.CanDragItems = PlaylistList.CanReorderItems = PlaylistList.AllowDrop = reorder;
         int warnings = rows.Count(r => r.Warn);

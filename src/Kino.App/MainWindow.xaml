@@ -17,17 +17,6 @@
             <local:TimeTextConverter x:Key="TimeText" />
             <!-- Icon buttons on the player bars. They don't take focus when clicked, so Space and the arrows stay
                  shortcuts (a focused button would take Space; a focused slider, the arrows). -->
-            <!-- A rail item: icon over a short label, flat until hovered or selected (UpdateRail colours the selected one). -->
-            <Style x:Key="RailButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-                <Setter Property="Width" Value="62" />
-                <Setter Property="Height" Value="56" />
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="HorizontalAlignment" Value="Center" />
-                <Setter Property="HorizontalContentAlignment" Value="Center" />
-                <Setter Property="CornerRadius" Value="8" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="BorderBrush" Value="Transparent" />
-            </Style>
             <Style x:Key="PlayerButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderThickness" Value="0" />
@@ -119,7 +108,6 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition x:Name="SideColumn" Width="0" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <!-- The native video window is positioned exactly over this element. -->
@@ -137,14 +125,29 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <!-- The tab state; the rail (SideRail) is how people switch. Kept for its selection logic, not shown. -->
+                <!-- The tab state; the bottom bar's panel tabs (PanelTabs) are how people switch. Kept for its selection
+                     logic, not shown. -->
                 <SelectorBar x:Name="SideTabs" Grid.Row="0" SelectionChanged="OnSideTabChanged" Visibility="Collapsed">
                     <SelectorBarItem x:Name="ViewersTab" Text="Viewers" IsSelected="True" />
                     <SelectorBarItem x:Name="PlaylistTab" Text="Playlist" />
                     <SelectorBarItem x:Name="ChatTab" Text="Chat" />
                 </SelectorBar>
 
-                <TextBlock x:Name="SideTitle" Grid.Row="0" Text="Viewers" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="4,8,0,4" />
+                <Grid Grid.Row="0" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SideTitle" Text="Viewers" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="4,8,0,4"
+                               TextTrimming="CharacterEllipsis" />
+                    <!-- Closes the panel (the web's ✕); the bottom bar's tabs open it again. -->
+                    <Button x:Name="SideCloseButton" Grid.Column="1" Click="OnSideCloseClick" VerticalAlignment="Center"
+                            Width="32" Height="32" Padding="0" Background="Transparent" BorderThickness="0"
+                            AllowFocusOnInteraction="False"
+                            AutomationProperties.Name="Close the side panel" ToolTipService.ToolTip="Close the side panel">
+                        <FontIcon Glyph="&#xE711;" FontSize="14" />
+                    </Button>
+                </Grid>
                 <Grid x:Name="ViewersSection" Grid.Row="1" RowSpacing="8">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -294,52 +297,6 @@
                         </StackPanel>
                     </StackPanel>
                 </Grid>
-            </Grid>
-            <!-- The rail (the original Kino's icon rail; Fluent's navigation look): Viewers, Playlist, Chat, and folding
-                 the panel. Only in a screen and not in fullscreen (MainWindow.Chrome.cs, UpdateRail). -->
-            <Grid x:Name="SideRail" Grid.Column="2" Width="76" Padding="6,10,6,10" RowSpacing="6" Visibility="Collapsed"
-                  Background="{ThemeResource LayerFillColorAltBrush}"
-                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Button x:Name="ViewersRailButton" Grid.Row="0" Style="{StaticResource RailButton}" Click="OnViewersCountClick"
-                        AutomationProperties.Name="Viewers" ToolTipService.ToolTip="Viewers">
-                    <StackPanel Spacing="4">
-                        <Grid HorizontalAlignment="Center">
-                            <PathIcon local:IconPath.Icon="Viewers" />
-                            <InfoBadge x:Name="ViewersBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-12,0"
-                                       Visibility="Collapsed" Style="{ThemeResource AttentionValueInfoBadgeStyle}" />
-                        </Grid>
-                        <TextBlock Text="Viewers" FontSize="11" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="PlaylistButton" Grid.Row="1" Style="{StaticResource RailButton}" Click="OnPlaylistButtonClick"
-                        AutomationProperties.Name="Playlist" ToolTipService.ToolTip="Playlist">
-                    <StackPanel Spacing="4">
-                        <PathIcon local:IconPath.Icon="Playlist" HorizontalAlignment="Center" />
-                        <TextBlock Text="Playlist" FontSize="11" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="ChatButton" Grid.Row="2" Style="{StaticResource RailButton}" Click="OnChatButtonClick"
-                        AutomationProperties.Name="Chat" ToolTipService.ToolTip="Chat">
-                    <StackPanel Spacing="4">
-                        <Grid HorizontalAlignment="Center">
-                            <PathIcon local:IconPath.Icon="Chat" />
-                            <InfoBadge x:Name="ChatBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-12,0"
-                                       Visibility="Collapsed" />
-                        </Grid>
-                        <TextBlock Text="Chat" FontSize="11" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="FoldRailButton" Grid.Row="4" Style="{StaticResource RailButton}" Height="40" Click="OnFoldSideClick"
-                        AutomationProperties.Name="Fold the side panel" ToolTipService.ToolTip="Fold the side panel">
-                    <FontIcon x:Name="FoldRailIcon" Glyph="&#xE89F;" FontSize="16" HorizontalAlignment="Center" />
-                </Button>
             </Grid>
 
         </Grid>
@@ -722,6 +679,37 @@
                     </Slider>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                    <!-- The side panel's tabs (owner request 2026-12-09: no rail beside the video; as on the web). One
+                         opens the panel on it, another switches it; the panel's close button folds it. Only in a screen
+                         (UpdatePanelTabs). -->
+                    <StackPanel x:Name="PanelTabs" Orientation="Horizontal" Spacing="2" Visibility="Collapsed">
+                        <Button x:Name="ViewersTabButton" Style="{StaticResource PlayerButton}" Click="OnViewersCountClick"
+                                AutomationProperties.Name="Viewers" ToolTipService.ToolTip="Viewers">
+                            <Grid>
+                                <PathIcon local:IconPath.Icon="Viewers" />
+                                <InfoBadge x:Name="ViewersBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-10,0"
+                                           Visibility="Collapsed" Style="{ThemeResource AttentionValueInfoBadgeStyle}" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="PlaylistButton" Style="{StaticResource PlayerButton}" Click="OnPlaylistButtonClick"
+                                AutomationProperties.Name="Playlist" ToolTipService.ToolTip="Playlist">
+                            <Grid>
+                                <PathIcon local:IconPath.Icon="Playlist" />
+                                <InfoBadge x:Name="PlaylistBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-10,0"
+                                           Visibility="Collapsed" Style="{ThemeResource AttentionValueInfoBadgeStyle}" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="ChatButton" Style="{StaticResource PlayerButton}" Click="OnChatButtonClick"
+                                AutomationProperties.Name="Chat" ToolTipService.ToolTip="Chat">
+                            <Grid>
+                                <PathIcon local:IconPath.Icon="Chat" />
+                                <InfoBadge x:Name="ChatBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-10,0"
+                                           Visibility="Collapsed" />
+                            </Grid>
+                        </Button>
+                        <Border Width="1" Height="24" Margin="6,0" VerticalAlignment="Center"
+                                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    </StackPanel>
                     <Button x:Name="AudioButton" Style="{StaticResource PlayerButton}" AutomationProperties.Name="Audio track"
                             ToolTipService.ToolTip="Audio track">
                         <PathIcon local:IconPath.Icon="AudioTrack" />

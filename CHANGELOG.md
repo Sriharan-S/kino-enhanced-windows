@@ -3,8 +3,12 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
-## Unreleased
+## 0.3.0 — 2026-12-09
 
+- **No more rail beside the video:** Viewers, Playlist and Chat are now icons in the bottom bar, just left of audio,
+  subtitles, picture and fullscreen, behind a thin divider (as on the web). Viewers and Playlist show their counts,
+  Chat the unread messages; the open one is highlighted. The side panel has a close button at its top right, and the
+  video takes the whole width while it's closed. The tabs work in fullscreen too: the panel opens beside the video.
 - **New chat pop-ups:** messages over the video now sit at the bottom left, each with the person's initial in their
   colour and their name (in the same colour) above the message or GIF, on a flat dark bubble. The "Mute" button is now
   an icon that shows only while the pointer is near the pop-ups. Clicking a pop-up opens the chat. The colours are the
