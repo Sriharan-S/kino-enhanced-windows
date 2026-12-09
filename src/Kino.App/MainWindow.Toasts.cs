@@ -1,3 +1,4 @@
+using Kino.Core.Media;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -16,7 +17,9 @@ public sealed partial class MainWindow
     private const double ToastWidth = 380;
 
     /// <summary>Shows a notice; the same text again replaces the old one (and restarts its time).</summary>
-    private void Toast(string text, bool sticky = false)
+    /// <param name="action">A button before Dismiss (e.g. "Resume from 12:34"); pressing it also closes the notice.</param>
+    /// <param name="dismissed">Called when Dismiss is pressed.</param>
+    private void Toast(string text, bool sticky = false, (string Label, Action Run)? action = null, Action? dismissed = null)
     {
         foreach (var old in ToastStack.Children.OfType<Border>().Where(b => (b.Tag as ToastTag)?.Text == text).ToList())
             ToastStack.Children.Remove(old);
@@ -24,6 +27,7 @@ public sealed partial class MainWindow
         var message = new TextBlock { Text = text, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         var grid = new Grid { ColumnSpacing = 8 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(message);
         var box = new Border
@@ -34,11 +38,26 @@ public sealed partial class MainWindow
             Child = grid,
             Tag = new ToastTag(text, sticky),
         };
+        if (action is var (label, run))
+        {
+            var act = new Button { Content = label, Padding = new Thickness(8, 2, 8, 2), RequestedTheme = ElementTheme.Dark, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            act.Click += (_, _) =>
+            {
+                RemoveToast(box);
+                run();
+            };
+            Grid.SetColumn(act, 1);
+            grid.Children.Add(act);
+        }
         if (sticky)
         {
             var close = new Button { Content = "Dismiss", Padding = new Thickness(8, 2, 8, 2), RequestedTheme = ElementTheme.Dark };
-            close.Click += (_, _) => RemoveToast(box);
-            Grid.SetColumn(close, 1);
+            close.Click += (_, _) =>
+            {
+                RemoveToast(box);
+                dismissed?.Invoke();
+            };
+            Grid.SetColumn(close, 2);
             grid.Children.Add(close);
         }
         ToastStack.Children.Add(box);
@@ -102,6 +121,31 @@ public sealed partial class MainWindow
     }
 
     private sealed record ToastTag(string Text, bool Sticky);
+
+    /// <summary>
+    /// libmpv's errors. A link that won't play says why (C-14.11, as the web): first the general reason, then what the
+    /// server answered (a refusal with its status, a web page, or no answer at all) once it has been asked.
+    /// </summary>
+    private void OnPlayerError(string message)
+    {
+        string? source = _loadingPath ?? _loadedPath;
+        if (message.StartsWith("Can't play", StringComparison.Ordinal) && source is { } url && url.Contains("://", StringComparison.Ordinal))
+        {
+            Toast(LinkProbe.General, sticky: true);
+            _ = ExplainLinkAsync(url);
+            return;
+        }
+        Toast(message, sticky: NeedsAction(message));
+    }
+
+    private async Task ExplainLinkAsync(string url)
+    {
+        string? reason = await LinkProbe.ExplainAsync(Http, url);
+        Kino.Core.Diag.Add("media", $"link probe: {reason ?? "nothing more"}");
+        if (reason is null || (_loadingPath ?? _loadedPath) != url) return; // nothing to add, or another file since
+        RemoveToasts(LinkProbe.General);
+        Toast(reason, sticky: true);
+    }
 
     /// <summary>libmpv's errors: a file or codec it can't play needs an action; a failed command is only worth a moment.</summary>
     private static bool NeedsAction(string playerError) =>

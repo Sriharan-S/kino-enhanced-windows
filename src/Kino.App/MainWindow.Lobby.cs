@@ -45,6 +45,7 @@ public sealed partial class MainWindow
         if (page != Page.Video && _fullscreen) SetFullscreen(false); // pages need the window
         _page = page;
         bool show = page == Page.Lobby;
+        bool opening = show && !_lobbyVisible;
         _lobbyVisible = show;
         LobbyPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         RolesPanel.Visibility = page == Page.Roles ? Visibility.Visible : Visibility.Collapsed;
@@ -67,7 +68,7 @@ public sealed partial class MainWindow
         }
         if (show)
         {
-            _ = RefreshLobbyAsync(probe: false);
+            _ = RefreshLobbyAsync(probe: opening); // ping each theatre when the lobby opens (C-4.10), as the web
             _lobbyTimer.Start();
             MaybeOfferUpdate();
         }
@@ -119,15 +120,20 @@ public sealed partial class MainWindow
         var probes = await task;
         if (_probes == task)
         {
+            _lastProbes = probes;
             foreach (var p in probes)
             {
                 if (p.Usable && p.RttMs is double rtt) _pings[p.Theatre.Id] = rtt;
                 else _pings.Remove(p.Theatre.Id);
             }
             RefreshTheatrePicker(probes);
+            RenderLobby(); // the strip follows each theatre's /info health (C-4.4)
         }
         return probes;
     }
+
+    /// <summary>The last finished ping round, for the lobby strip.</summary>
+    private TheatreProbe[]? _lastProbes;
 
     /// <summary>No theatre answered its last ping: Create says so and stays disabled (C-4.4).</summary>
     private bool _noTheatreUsable;
@@ -147,9 +153,10 @@ public sealed partial class MainWindow
         {
             var p = probes?[i];
             string name = p is null ? _network.Theatres[i].Name : TheatreName(p);
-            string state = p is null ? "" : p.Usable ? $" · {p.RttMs:0} ms" : " · unavailable";
+            // Why it can't be used, e.g. "needs a newer version of Kino (check for updates)" (C-4.3, C-4.4).
+            string state = p is null ? "" : p.Problem is { } problem ? $" · {problem}" : $" · {p.RttMs:0} ms";
             var item = new ComboBoxItem { Content = name + state, IsEnabled = p is null || p.Usable };
-            if (p is { Usable: false }) ToolTipService.SetToolTip(item, p.Failure ?? p.Info?.Status ?? "It didn't answer.");
+            if (p?.Problem is { } why) ToolTipService.SetToolTip(item, $"{name} can't be used right now: {why}.");
             TheatrePicker.Items.Add(item);
         }
         // A pick that has just become unavailable falls back to Fastest.
@@ -172,7 +179,7 @@ public sealed partial class MainWindow
         {
             var p = probes[idx - 1];
             return p.Usable ? p.Theatre
-                : throw new InvalidOperationException($"{TheatreName(p)} is unavailable right now ({p.Failure ?? p.Info?.Status ?? "unknown"}).");
+                : throw new InvalidOperationException($"{TheatreName(p)} can't be used right now: {p.Problem}.");
         }
         return TheatreNetwork.Fastest(probes)?.Theatre ?? throw new InvalidOperationException("No theatre is reachable right now.");
     }
@@ -218,7 +225,9 @@ public sealed partial class MainWindow
         LobbyList.ItemsSource = shown.Select(e => new LobbyRow(e)).ToList();
 
         TheatreStrip.Children.Clear();
-        foreach (var st in LobbyView.Statuses(_lobbies, _pings))
+        // Each badge follows the theatre's /info health as well as its lobby (C-4.4): down, not "ok", or a protocol this
+        // Kino doesn't speak ("needs a newer version of Kino", C-4.3).
+        foreach (var st in LobbyView.Statuses(_lobbies, _pings, _lastProbes))
         {
             var badge = new Border
             {
@@ -229,11 +238,11 @@ public sealed partial class MainWindow
                 Child = new TextBlock
                 {
                     FontSize = 12,
-                    Text = st.Failure is not null ? $"{st.Theatre.Name} · unavailable"
+                    Text = st.Failure is not null ? $"{st.Theatre.Name} · {st.Failure}"
                          : st.PingMs is double p ? $"{st.Theatre.Name} · {p:0} ms" : st.Theatre.Name,
                 },
             };
-            if (st.Failure is not null) ToolTipService.SetToolTip(badge, st.Failure);
+            if (st.Failure is not null) ToolTipService.SetToolTip(badge, $"{st.Theatre.Name} can't be used right now: {st.Failure}.");
             TheatreStrip.Children.Add(badge);
         }
 

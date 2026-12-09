@@ -176,6 +176,67 @@ public class SyncEngineTests
         Assert.Equal(0, h.Player.Seeks);
     }
 
+    // ---- Buffering from libmpv's paused-for-cache, seeking and core-idle (spec §15.3, C-12.9) ----------------
+
+    [Theory]
+    [InlineData(false, false, false, false, false, false)] // playing
+    [InlineData(true, false, false, false, false, true)]   // waiting for the cache
+    [InlineData(false, true, false, false, false, true)]   // seeking
+    [InlineData(false, true, true, true, false, true)]     // a seek while paused still counts
+    [InlineData(false, false, true, false, false, true)]   // should play, core idle: restarting after a seek or load
+    [InlineData(false, false, true, true, false, false)]   // paused: core-idle, but not buffering
+    [InlineData(false, false, true, false, true, false)]   // at the end (keep-open): not buffering
+    public void Buffering_comes_from_cache_seeking_and_an_idle_core_while_playing(
+        bool cache, bool seeking, bool coreIdle, bool paused, bool eof, bool buffering) =>
+        Assert.Equal(buffering, Kino.Core.Media.PlayerState.IsBuffering(cache, seeking, coreIdle, paused, eof));
+
+    [Fact]
+    public void With_libmpvs_flags_a_far_off_viewer_still_seeks_once_and_converges()
+    {
+        var h = new SimHarness();
+        h.Player.MpvFlags = true;
+        h.Player.Pos = 30; h.Player.Paused = false; h.Player.SeekLatency = 0.4;
+        h.Engine.ApplyAnchor(Playing(100, h.TheatreMs));
+
+        h.Run(20);
+
+        Assert.Equal(1, h.Player.Seeks);
+        Assert.Contains(h.Log, l => l.S.Zone == SyncZone.Buffering); // while the seek lands
+        Assert.InRange(h.TrueDrift, -SyncSettings.Default.EnterCorrection, SyncSettings.Default.EnterCorrection);
+        Assert.InRange(h.Engine.SeekLatency, 0.35, 0.45);
+        Assert.NotEqual(SyncZone.Buffering, h.Engine.Status.Zone);
+    }
+
+    [Fact]
+    public void With_libmpvs_flags_a_paused_player_is_held_not_taken_for_buffering()
+    {
+        var h = new SimHarness();
+        h.Player.MpvFlags = true;
+        h.Player.Pos = 12; h.Player.Paused = false;
+        h.Engine.ApplyAnchor(new Anchor("i1", "paused", 42.5, 1, h.TheatreMs, 1));
+
+        h.Run(3);
+
+        Assert.True(h.Player.Paused);
+        Assert.Equal(42.5, h.Player.Pos, 3);
+        Assert.Equal(SyncZone.Paused, h.Engine.Status.Zone); // core-idle while paused isn't buffering
+    }
+
+    [Fact]
+    public void With_libmpvs_flags_a_late_joiner_starts_from_paused_and_catches_up()
+    {
+        var h = new SimHarness();
+        h.Player.MpvFlags = true;
+        h.Player.Pos = 0; h.Player.Paused = true;
+        h.Engine.ApplyAnchor(Playing(30, h.TheatreMs));
+
+        h.Run(15);
+
+        Assert.False(h.Player.Paused);
+        Assert.InRange(h.TrueDrift, -SyncSettings.Default.EnterCorrection, SyncSettings.Default.EnterCorrection);
+        Assert.Contains(h.Engine.Status.Zone, new[] { SyncZone.InSync, SyncZone.Correcting });
+    }
+
     [Fact]
     public void Paused_anchor_pauses_exactly_at_position()
     {

@@ -16,6 +16,29 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
   lobby (public screens only)"; the lobby then shows "Now playing: …" under the screen, and the search finds it.
 - **Clearer messages:** a limit now says "Slow down a little." and a missing permission names it, e.g. "You don't
   have permission to do that (Send GIFs)."
+- **Device icons:** Viewers shows a small Windows, Android, Linux or web icon before each name (when the screen shows
+  devices); point at it, or use a screen reader, for the name.
+- **Reconnecting, everywhere:** while the connection is down, the screen pill says "Reconnecting…" with an amber dot,
+  and the note over the video says "Reconnecting… (playback continues)", in fullscreen too. It no longer disappears
+  after a moment.
+- **Theatres that can't be used say why:** the lobby's theatre badges and the theatre list in Create follow each
+  theatre's health, and one that needs a newer Kino says "needs a newer version of Kino (check for updates)". Opening
+  the lobby pings the theatres again.
+- **Roles:** "New role" is greyed out at 20 roles (a screen's limit), with the reason.
+- **Buffering is noticed sooner:** waiting for a seek or for the player to start again now counts as buffering (not only
+  a slow network), so a screen that waits for everyone waits for you too.
+- **The display stays on while a film plays** (YouTube too), and may sleep again when it's paused or you leave.
+- **Open a link now:** the playlist's "Add link…" has "Open now" next to "Add link", to play it straight after the
+  current item.
+- **Resume in a screen:** if you watched a file before and may seek, Kino offers "Resume from m:ss" when the screen
+  starts it (for everyone). It's never applied by itself in a screen.
+- **A link that won't play says why:** that the server refused it (with its answer, e.g. 403 or 404), that it's a web
+  page rather than a video, or that it couldn't be reached.
+- **Subtitles:** a subtitle file named after the video in the same folder is offered as "Next to the video: …" (it's
+  no longer switched on by itself); a new "Outline colour"; the Subtitles button is off for YouTube videos (YouTube's
+  own controls have captions).
+- **About:** the lobby has "About" with the version, licence, source code, what stays on your PC and what is shared,
+  and credits.
 
 ## 0.3.0 — 2026-12-09
 

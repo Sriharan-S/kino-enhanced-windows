@@ -3,6 +3,7 @@ using Kino.Core.Media;
 using Kino.Core.Protocol;
 using Kino.Core.Sync;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 
 namespace Kino;
 
@@ -35,6 +36,10 @@ public sealed partial class MainWindow
         YouTubeView.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         YouTubeView.IsHitTestVisible = on && _yt?.NativeControls == true; // only with YouTube's own controls on
         _videoHost.Visible = !on && _page == Page.Video;
+        // YouTube items have no Kino subtitles (C-17.13): YouTube's own controls have its captions (Audio menu).
+        SubtitlesButton.IsEnabled = !on;
+        AutomationProperties.SetName(SubtitlesButton, on ? "Subtitles (not for YouTube videos)" : "Subtitles");
+        if (on) SubtitlesFlyout.Hide();
         if (on)
         {
             _player.SetPaused(true);

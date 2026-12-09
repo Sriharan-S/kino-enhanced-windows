@@ -93,7 +93,7 @@ public sealed partial class MainWindow : Window
             UpdateTitle();
             UpdatePlayPause(); // libmpv reports "pause" only when it changes; a solo file starts already unpaused
         });
-        _player.Error += msg => _ui.TryEnqueue(() => Toast(msg, sticky: NeedsAction(msg)));
+        _player.Error += msg => _ui.TryEnqueue(() => OnPlayerError(msg));
 
         SeekSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _seekDragging = true), true);
         InitChrome();
@@ -118,6 +118,7 @@ public sealed partial class MainWindow : Window
         Closed += async (_, _) =>
         {
             _lobbyTimer?.Stop();
+            _awake.Release();
             if (_session is not null) await _session.DisposeAsync();
             RememberPosition();
             _prefs.Save(_prefsFile);
@@ -192,12 +193,9 @@ public sealed partial class MainWindow : Window
             UpdateSessionText();
             if (_page == Page.Screen) OnScreenSettingsChanged(s.Screen);
         });
-        s.Reconnecting += () => _ui.TryEnqueue(() =>
-        {
-            if (_session != s) return;
-            SetStatus("Reconnecting… (playback continues)");
-            OverlayTitle.Text = "Reconnecting…";
-        });
+        // Reconnecting (C-19.3): the top bar's status and the room pill say so, and so does the overlay, which is drawn over
+        // the video in fullscreen too; each sync tick keeps it (OnSyncStatus) instead of overwriting it.
+        s.Reconnecting += () => _ui.TryEnqueue(() => { if (_session == s) UpdateSessionText(); });
         s.Reconnected += () => _ui.TryEnqueue(() => { if (_session == s) UpdateSessionText(); });
         s.CoHostsChanged += _ => _ui.TryEnqueue(() => { if (_session == s) RenderViewers(); });
         s.ItemChanged += item => _ui.TryEnqueue(() => { if (_session == s) OnItemChanged(item); });
@@ -275,6 +273,7 @@ public sealed partial class MainWindow : Window
         _ownSubs.Clear();
         DetachChat();
         ClearToasts();
+        _resumeOfferKey = _resumeAnswered = null;
         NoticePopup.IsOpen = false;
         PlaylistList.ItemsSource = null;
         PreviousButton.IsEnabled = NextButton.IsEnabled = false;
@@ -293,10 +292,12 @@ public sealed partial class MainWindow : Window
         ShowLobby(true);
     }
 
+    private const string ReconnectingStatus = "Reconnecting… (playback continues)";
+
     private void UpdateSessionText()
     {
-        if (_session is null) return;
-        SetStatus("");
+        if (_session is not { } s) return;
+        SetStatus(s.IsReconnecting ? ReconnectingStatus : "");
         UpdateSessionChrome();
     }
 
@@ -304,7 +305,8 @@ public sealed partial class MainWindow : Window
     {
         if (_session is null) return;
         if (item is not null) OverlayTitle.Text = $"Now playing: {item.Name}";
-        ClearStickyToasts(); // errors about the previous item no longer apply
+        ClearStickyToasts(); // errors (and a resume offer) about the previous item no longer apply
+        _resumeOfferKey = null;
         UpdateTitle();
         RenderPlaylist();
         EnsureCurrentLoaded();
@@ -332,11 +334,14 @@ public sealed partial class MainWindow : Window
         string rtt = double.IsNaN(_session.Clock.RttMs) ? "–" : $"{_session.Clock.RttMs:0} ms";
         // Everyone, the host too, follows the one timeline; a small drift eased back with speed is still "in sync".
         var zone = st.Zone == SyncZone.Correcting && Math.Abs(st.Drift) < StatusReporter.CatchingDrift ? SyncZone.InSync : st.Zone;
-        OverlayTitle.Text = $"{(_session.IsHost ? "Host" : "Viewer")} · {ZoneText(zone)}";
+        bool reconnecting = _session.IsReconnecting;
+        OverlayTitle.Text = reconnecting ? "Reconnecting…" : $"{(_session.IsHost ? "Host" : "Viewer")} · {ZoneText(zone)}";
         string line = $"drift {st.Drift:+0.000;-0.000} s · {st.Rate:0.0000}× · rtt {rtt}";
-        // What the viewer must know (pick your file, waiting, a length mismatch) shows even with the sync details off
-        // (C-20.8); the numbers only with them on.
+        // What the viewer must know (pick your file, waiting, a length mismatch, a dropped connection) shows even with the
+        // sync details off (C-20.8, C-19.3); the numbers only with them on.
         _overlayHint = PlaylistOverlayHint(st.Zone);
+        UpdateResumeOffer();
+        if (reconnecting) _overlayHint = _overlayHint is { } other ? $"{ReconnectingStatus}\n{other}" : ReconnectingStatus;
         bool details = OverlayToggle.IsChecked == true;
         OverlayTitle.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
         OverlayText.Text = details ? (_overlayHint is { } hint ? $"{hint}\n{line}" : line) : _overlayHint ?? "";

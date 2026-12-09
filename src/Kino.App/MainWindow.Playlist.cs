@@ -259,7 +259,10 @@ public sealed partial class MainWindow
 
     private async void OnAddLinkConfirm(object sender, RoutedEventArgs e) => await AddLinkAsync();
 
-    private async Task AddLinkAsync()
+    /// <summary>"Open now" (C-13.10, as the web's link dialog): plays the link next, at once. Enter only ever adds.</summary>
+    private async void OnOpenLinkNow(object sender, RoutedEventArgs e) => await AddLinkAsync(openNow: true);
+
+    private async Task AddLinkAsync(bool openNow = false)
     {
         if (_session is not { } s) return;
         string text = LinkBox.Text.Trim();
@@ -269,14 +272,21 @@ public sealed partial class MainWindow
             return;
         }
         AddLinkRow.Visibility = Visibility.Collapsed;
+        ScreenSession.NewItem item;
         if (YouTube.VideoId(text) is { } videoId)
         {
-            await s.AddToPlaylistAsync([ScreenSession.NewItem.YouTube(videoId, await YouTubeTitleAsync(videoId))]);
-            return;
+            item = ScreenSession.NewItem.YouTube(videoId, await YouTubeTitleAsync(videoId));
         }
-        string name = Uri.UnescapeDataString(uri.Segments.LastOrDefault()?.Trim('/') ?? "");
-        if (name.Length == 0) name = uri.Host;
-        await s.AddToPlaylistAsync([ScreenSession.NewItem.Link(uri.ToString(), name)]);
+        else
+        {
+            string name = Uri.UnescapeDataString(uri.Segments.LastOrDefault()?.Trim('/') ?? "");
+            if (name.Length == 0) name = uri.Host;
+            item = ScreenSession.NewItem.Link(uri.ToString(), name.Length > 200 ? name[..200] : name);
+        }
+        if (_session != s) return;
+        // "Open now" (load) goes right after the current item and becomes current, paused at 0; Add appends.
+        if (openNow) await s.LoadAsync(item);
+        else await s.AddToPlaylistAsync([item]);
     }
 
     // ---- The list ---------------------------------------------------------------------------------------

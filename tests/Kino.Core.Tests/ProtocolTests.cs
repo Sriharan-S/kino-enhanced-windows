@@ -187,6 +187,17 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void New_roles_stop_at_the_theatres_cap_of_20_custom_roles()
+    {
+        Role[] builtin = [new("cohost", "Co-host", null, 900, [], true), new("viewer", "Viewer", null, 0, [], true)];
+        var custom = Enumerable.Range(1, 19).Select(i => new Role($"r{i}", $"R{i}", null, i, [], false)).ToList();
+        Assert.True(Permissions.CanAddRole([.. builtin, .. custom])); // 19: one more fits (built-in roles don't count)
+        custom.Add(new Role("r20", "R20", null, 20, [], false));
+        Assert.False(Permissions.CanAddRole([.. builtin, .. custom]));
+        Assert.Equal(20, Permissions.MaxCustomRoles);
+    }
+
+    [Fact]
     public void Unknown_types_are_tolerated()
     {
         Assert.IsType<ServerMessage.Unknown>(ServerMessage.Parse("""{"type":"future.thing","data":{"x":1}}"""));

@@ -30,6 +30,10 @@ public sealed record SubtitleStyle
     public static readonly (string Label, string Hex)[] Colours =
         [("White", "#FFFFFF"), ("Yellow", "#FFE34D"), ("Cyan", "#7FE8FF"), ("Green", "#8CF08C"), ("Pink", "#FF9EDB")];
 
+    /// <summary>Outline colours (C-17.11): dark ones read over bright pictures, white over dark text colours.</summary>
+    public static readonly (string Label, string Hex)[] OutlineColours =
+        [("Black", "#000000"), ("Dark grey", "#404040"), ("Navy", "#1A2A5A"), ("White", "#FFFFFF")];
+
     public SubtitleStyle Clamped() => this with
     {
         Size = Math.Clamp(Size, 20, 90),
@@ -37,6 +41,7 @@ public sealed record SubtitleStyle
         BackgroundOpacity = Math.Clamp(BackgroundOpacity, 0, 1),
         Position = Math.Clamp(Position, 0, 100),
         Font = string.IsNullOrWhiteSpace(Font) ? "Segoe UI" : Font,
+        OutlineColour = System.Text.RegularExpressions.Regex.IsMatch(OutlineColour ?? "", "^#[0-9A-Fa-f]{6}$") ? OutlineColour! : "#000000",
     };
 
     /// <summary>The libmpv properties for this style, plus the timing offset (ms, positive = later).</summary>

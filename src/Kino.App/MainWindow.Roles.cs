@@ -58,6 +58,11 @@ public sealed partial class MainWindow
         _suppressRoleSelection = false;
 
         NewRoleButton.Visibility = s.Can(Permissions.RolesManage) ? Visibility.Visible : Visibility.Collapsed;
+        // At most 20 custom roles (the theatre's cap, C-8.2): say so instead of sending a role it would refuse.
+        bool roomForRole = Permissions.CanAddRole(s.Roles);
+        NewRoleButton.IsEnabled = roomForRole;
+        ToolTipService.SetToolTip(NewRoleButton, roomForRole ? null : $"A screen can have at most {Permissions.MaxCustomRoles} roles");
+        RolesLimitText.Visibility = roomForRole || !s.Can(Permissions.RolesManage) ? Visibility.Collapsed : Visibility.Visible;
 
         string mine = $"{Permissions.RankOf(me, s.Roles)}|{string.Join(",", me.Permissions)}";
         if (_overridesFor is { } id)
@@ -190,6 +195,7 @@ public sealed partial class MainWindow
         if (_creatingRole)
         {
             if (name.Length == 0) { ShowActionError("Give the role a name."); return; }
+            if (!Permissions.CanAddRole(s.Roles)) { ShowActionError($"A screen can have at most {Permissions.MaxCustomRoles} roles."); return; }
             _selectRoleNamed = name;
             await s.CreateRoleAsync(name, colour, perms, rank);
         }

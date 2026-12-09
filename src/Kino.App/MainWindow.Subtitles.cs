@@ -33,6 +33,7 @@ public sealed partial class MainWindow
     {
         foreach (var f in SubtitleStyle.Fonts) SubFontBox.Items.Add(f);
         foreach (var (label, _) in SubtitleStyle.Colours) SubColourBox.Items.Add(label);
+        foreach (var (label, _) in SubtitleStyle.OutlineColours) SubOutlineColourBox.Items.Add(label);
         _subsReady = true;
     }
 
@@ -99,7 +100,11 @@ public sealed partial class MainWindow
         if (_session is { CurrentItem: { } item } s)
             foreach (var sub in s.Subs.Where(x => x.ItemId == item.Id))
                 Option($"Shared by {sub.FromName}: {sub.Name}", new SubShared(sub.Id));
-        if (SubKey is { } key && _ownSubs.TryGetValue(key, out var own)) Option($"Your file: {Path.GetFileName(own)}", new SubOwn(own));
+        string? own = SubKey is { } key && _ownSubs.TryGetValue(key, out var o) ? o : null;
+        // A same-named file beside the video (C-17.2): offered, never on by itself; once picked it is "Your file".
+        if (NextToVideo() is { } beside && !string.Equals(beside, own, StringComparison.OrdinalIgnoreCase))
+            Option($"Next to the video: {Path.GetFileName(beside)}", new SubOwn(beside));
+        if (own is not null) Option($"Your file: {Path.GetFileName(own)}", new SubOwn(own));
 
         var current = SubKey is { } k && _subChoices.TryGetValue(k, out var c) ? c : null;
         int selected = current is null ? -1 : _subOptions.IndexOf(current);
@@ -120,6 +125,8 @@ public sealed partial class MainWindow
         SubOffsetBox.IsEnabled = _viewKey is not null;
         SubFontBox.SelectedIndex = Math.Max(0, Array.IndexOf(SubtitleStyle.Fonts, st.Font));
         SubColourBox.SelectedIndex = Math.Max(0, Array.FindIndex(SubtitleStyle.Colours, x => x.Hex == st.Colour));
+        SubOutlineColourBox.SelectedIndex = Math.Max(0, Array.FindIndex(SubtitleStyle.OutlineColours, x => x.Hex == st.OutlineColour));
+        SubOutlineColourBox.IsEnabled = !st.Background; // the box replaces the outline
         SubSizeSlider.Value = st.Size;
         SubOutlineSlider.Value = st.Outline;
         SubBackgroundSwitch.IsOn = st.Background;
@@ -134,8 +141,17 @@ public sealed partial class MainWindow
         int i = SubSourceChoice.SelectedIndex;
         if (i < 0 || i >= _subOptions.Count) return;
         _subChoices[key] = _subOptions[i];
+        if (_subOptions[i] is SubOwn picked) _ownSubs[key] = picked.Path; // "Next to the video" becomes your file
         UpdateUnshareButton();
         await ApplyChoiceAsync(_subOptions[i]);
+    }
+
+    /// <summary>The subtitle file named after the video in its folder (C-17.2), for a local file only.</summary>
+    private string? NextToVideo()
+    {
+        if (_ytActive || _loadedPath is not { } path || path.Contains("://", StringComparison.Ordinal)) return null;
+        if (_session is { } s && (s.CurrentItem is not { IsLocal: true } item || s.Engine.LoadedItemId != item.Id)) return null;
+        return SubtitleFiles.FindNextTo(path);
     }
 
     /// <summary>The shared file chosen now, if this viewer may stop sharing it: their own, or with `subtitles.share` (C-17.7).</summary>
@@ -214,6 +230,7 @@ public sealed partial class MainWindow
         {
             Font = SubtitleStyle.Fonts[Math.Max(0, SubFontBox.SelectedIndex)],
             Colour = SubtitleStyle.Colours[Math.Max(0, SubColourBox.SelectedIndex)].Hex,
+            OutlineColour = SubtitleStyle.OutlineColours[Math.Max(0, SubOutlineColourBox.SelectedIndex)].Hex, // C-17.11
             Size = SubSizeSlider.Value,
             Outline = SubOutlineSlider.Value,
             Background = SubBackgroundSwitch.IsOn,
@@ -221,6 +238,7 @@ public sealed partial class MainWindow
             Position = SubPositionSlider.Value,
         }.Clamped();
         _prefs.Save(_prefsFile);
+        SubOutlineColourBox.IsEnabled = !_prefs.Subtitles.Background;
         _player.ApplySubtitleStyle(_prefs.Subtitles, CurrentSubOffset);
     }
 

@@ -216,9 +216,48 @@ public sealed partial class MainWindow
     private void RememberPosition()
     {
         if (_viewKey is null || _paused) return;
+        // In a screen, only the current item's own file, once it is the one loaded (as the web).
+        if (_session is { } s && (s.CurrentItem is not { } item || s.Engine.LoadedItemId != item.Id || item.IsYouTube)) return;
         double pos = _player.GetPosition();
         if (!double.IsFinite(pos)) return;
         _prefs.SetResume(_viewKey, pos, double.IsNaN(_duration) ? null : _duration, DateTimeOffset.Now);
         _prefs.Save(_prefsFile);
+    }
+
+    private const string ResumeOfferPrefix = "You were at ";
+    private string? _resumeOfferKey, _resumeAnswered;
+
+    /// <summary>
+    /// In a screen (C-13.21, the web's rule and words): someone who may seek is offered "Resume from m:ss" for a file they
+    /// watched before, while the screen is still near its start; it seeks for everyone. Never applied by itself. Checked
+    /// on every sync tick, so the offer goes once the item is past its start or the permission goes.
+    /// </summary>
+    private void UpdateResumeOffer()
+    {
+        double? at = null;
+        string? key = null;
+        if (_session is { CurrentItem: { IsYouTube: false } item, Engine.Anchor: { } anchor } s && s.Engine.LoadedItemId == item.Id && _viewKey is { } k)
+        {
+            key = k;
+            at = _prefs.ResumeOffer(k, anchor.ExpectedAt(s.Clock.TheatreNowMs), s.Can(Kino.Core.Protocol.Permissions.PlaybackSeek), _resumeAnswered);
+        }
+        if (at is not double seconds)
+        {
+            if (_resumeOfferKey is not null) RemoveToasts(ResumeOfferPrefix);
+            _resumeOfferKey = null;
+            return;
+        }
+        if (_resumeOfferKey == key) return; // already shown
+        _resumeOfferKey = key;
+        var session = _session!;
+        string time = PlaylistRow.Format(seconds);
+        void Accept()
+        {
+            _resumeAnswered = key;
+            Kino.Core.Diag.Add("ui", $"resume from {seconds:0.0}");
+            if (_session == session) _ = session.SeekAsync(seconds);
+        }
+        Toast($"{ResumeOfferPrefix}{time} last time.", sticky: true, action: ($"Resume from {time}", Accept),
+              dismissed: () => _resumeAnswered = key);
     }
 }

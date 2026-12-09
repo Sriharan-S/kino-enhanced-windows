@@ -13,13 +13,13 @@ namespace Kino.Player;
 /// </summary>
 public sealed class MpvPlayer : IDisposable, IPlayback
 {
-    private enum Prop : ulong { TimePos = 1, Duration, Pause, PausedForCache, Speed, EofReached }
+    private enum Prop : ulong { TimePos = 1, Duration, Pause, PausedForCache, Speed, EofReached, CoreIdle, Seeking }
 
     private IntPtr _ctx;
     private readonly Thread _eventThread;
     private volatile bool _stopping;
     private volatile bool _paused = true;
-    private volatile bool _buffering;
+    private volatile bool _pausedForCache, _coreIdle, _seeking, _eof;
 
     public double Duration { get; private set; } = double.NaN;
 
@@ -28,7 +28,8 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     // ---- IPlayback ------------------------------------------------------------------------
     double? IPlayback.Position => GetPosition() is var p && double.IsFinite(p) ? p : null;
     bool IPlayback.IsPaused => _paused;
-    bool IPlayback.IsBuffering => _buffering;
+    /// <summary>paused-for-cache, seeking, or core-idle while it should be playing (spec §15.3, C-12.9).</summary>
+    bool IPlayback.IsBuffering => PlayerState.IsBuffering(_pausedForCache, _seeking, _coreIdle, _paused, _eof);
     void IPlayback.Seek(double seconds) => SeekAbsolute(seconds);
 
     public event Action<double>? PositionChanged;
@@ -57,6 +58,8 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         Set("osc", "no");
         Set("osd-level", "0");
         Set("hr-seek", "yes");                 // exact seeks
+        Set("stop-screensaver", "no");         // Kino keeps the display awake itself while playing (KeepAwake, C-12.11)
+        Set("sub-auto", "no");                 // a same-named subtitle file is offered, never turned on by itself (C-17.2)
 
         Check(LibMpv.Initialize(_ctx), "mpv_initialize");
         LibMpv.RequestLogMessages(_ctx, "warn"); // to name codecs we can't decode (spec §15.5)
@@ -67,6 +70,8 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         LibMpv.ObserveProperty(_ctx, (ulong)Prop.PausedForCache, "paused-for-cache", LibMpv.Format.Flag);
         LibMpv.ObserveProperty(_ctx, (ulong)Prop.Speed, "speed", LibMpv.Format.Double);
         LibMpv.ObserveProperty(_ctx, (ulong)Prop.EofReached, "eof-reached", LibMpv.Format.Flag);
+        LibMpv.ObserveProperty(_ctx, (ulong)Prop.CoreIdle, "core-idle", LibMpv.Format.Flag);
+        LibMpv.ObserveProperty(_ctx, (ulong)Prop.Seeking, "seeking", LibMpv.Format.Flag);
 
         _eventThread = new Thread(EventLoop) { IsBackground = true, Name = "mpv-events" };
         _eventThread.Start();
@@ -273,7 +278,18 @@ public sealed class MpvPlayer : IDisposable, IPlayback
 
     private void OnPropertyChange(Prop id, LibMpv.EventProperty p)
     {
-        if (p.Format == LibMpv.Format.None || p.Data == IntPtr.Zero) return; // property unavailable
+        if (p.Format == LibMpv.Format.None || p.Data == IntPtr.Zero)
+        {
+            // Unavailable (no file loaded): a state flag mustn't stay stuck on from the last file.
+            switch (id)
+            {
+                case Prop.PausedForCache: _pausedForCache = false; break;
+                case Prop.CoreIdle: _coreIdle = false; break;
+                case Prop.Seeking: _seeking = false; break;
+                case Prop.EofReached: _eof = false; break;
+            }
+            return;
+        }
 
         switch (id)
         {
@@ -285,8 +301,10 @@ public sealed class MpvPlayer : IDisposable, IPlayback
             case Prop.Duration: Duration = ReadDouble(p.Data); DurationChanged?.Invoke(Duration); break;
             case Prop.Speed: SpeedChanged?.Invoke(ReadDouble(p.Data)); break;
             case Prop.Pause: _paused = Marshal.ReadInt32(p.Data) != 0; PausedChanged?.Invoke(_paused); break;
-            case Prop.PausedForCache: _buffering = Marshal.ReadInt32(p.Data) != 0; BufferingChanged?.Invoke(_buffering); break;
-            case Prop.EofReached: EofChanged?.Invoke(Marshal.ReadInt32(p.Data) != 0); break;
+            case Prop.PausedForCache: _pausedForCache = Marshal.ReadInt32(p.Data) != 0; BufferingChanged?.Invoke(_pausedForCache); break;
+            case Prop.CoreIdle: _coreIdle = Marshal.ReadInt32(p.Data) != 0; break;
+            case Prop.Seeking: _seeking = Marshal.ReadInt32(p.Data) != 0; break;
+            case Prop.EofReached: _eof = Marshal.ReadInt32(p.Data) != 0; EofChanged?.Invoke(_eof); break;
         }
     }
 

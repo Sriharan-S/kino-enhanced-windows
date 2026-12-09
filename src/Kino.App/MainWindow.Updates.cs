@@ -99,13 +99,13 @@ public sealed partial class MainWindow
     private void MaybeOfferUpdate()
     {
         if (_update is not { } u || _promptedVersion == u.Version || _settings.SkippedVersion == u.Version) return;
-        if (_page != Page.Lobby || _session is not null || _updateDialogOpen || _updating) return;
+        if (_page != Page.Lobby || _session is not null || _updateDialogOpen || _aboutOpen || _updating) return;
         _ = OfferUpdateAsync(manual: false);
     }
 
     private async Task OfferUpdateAsync(bool manual)
     {
-        if (_update is not { } release || _updateDialogOpen || _updating) return;
+        if (_update is not { } release || _updateDialogOpen || _aboutOpen || _updating) return;
         _promptedVersion = release.Version; // first: showing the lobby below offers it again otherwise
         if (_page != Page.Lobby) ShowPage(Page.Lobby); // dialogs can't draw over the video window
 

@@ -20,7 +20,15 @@ internal sealed class SimPlayer : IPlayback
     public double? Length { get; set; }
     public double? MediaDuration => Length;
     public bool IsPaused => Paused;
-    public bool IsBuffering => Buffering;
+
+    /// <summary>Report buffering as libmpv's properties would (C-12.9): seeking until the seek lands, core-idle while
+    /// paused or restarting, the cache flag from <see cref="Buffering"/>.</summary>
+    public bool MpvFlags { get; set; }
+
+    public bool IsBuffering => MpvFlags
+        ? Kino.Core.Media.PlayerState.IsBuffering(Buffering, seeking: NowSeconds < _frozenUntil,
+            coreIdle: Paused || NowSeconds < _frozenUntil, Paused, eofReached: Length is double l && Pos >= l)
+        : Buffering;
 
     public void SetPaused(bool paused) => Paused = paused;
 

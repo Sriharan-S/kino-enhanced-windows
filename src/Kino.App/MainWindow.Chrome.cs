@@ -44,6 +44,9 @@ public sealed partial class MainWindow
     private IReadOnlyList<(double Time, string? Title)> _chapters = [];
     private readonly bool _animations = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
 
+    /// <summary>The display stays on while something plays, here or in the screen (C-12.11).</summary>
+    private readonly KeepAwake _awake = new(DisplayAwake.Set);
+
     private void InitChrome()
     {
         _videoHost.Clicked += OnVideoClicked;
@@ -136,7 +139,10 @@ public sealed partial class MainWindow
         if (_session is not { } s) return;
         double rtt = s.Clock.RttMs;
         PingText.Text = double.IsNaN(rtt) ? "– ms" : $"{rtt:0} ms";
-        PingDot.Fill = double.IsNaN(rtt) ? _pingNone ??= new SolidColorBrush(Colors.Gray)
+        // Reconnecting (C-19.3): "Reconnecting…" in the pill and an amber dot, as the web; the pill is in the fullscreen bar too.
+        ReconnectingText.Visibility = s.IsReconnecting ? Visibility.Visible : Visibility.Collapsed;
+        PingDot.Fill = s.IsReconnecting ? _pingFair ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 252, 225, 0))
+            : double.IsNaN(rtt) ? _pingNone ??= new SolidColorBrush(Colors.Gray)
             : rtt <= 100 ? _pingGood ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 108, 203, 95))
             : rtt <= 250 ? _pingFair ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 252, 225, 0))
             : _pingPoor ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 153, 164));
@@ -534,6 +540,7 @@ public sealed partial class MainWindow
     private void OnChromeTick(DispatcherQueueTimer sender, object args)
     {
         _videoHost.ReleaseChildInput();
+        _awake.Update(IsPlaying); // only calls Windows when it changes
         if (!_fullscreen) return;
         // Paused (by anyone, from anywhere): the bars come back and stay, as on the web (§15.4).
         if (!_controlsShown && !IsPlaying && _page == Page.Video)

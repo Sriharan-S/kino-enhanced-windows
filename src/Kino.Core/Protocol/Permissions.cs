@@ -52,6 +52,12 @@ public static class Permissions
 
     public const int HostRank = 1000, CoHostRank = 900;
 
+    /// <summary>The theatre's cap on custom roles per screen (<c>MAX_CUSTOM_ROLES</c>; more is <c>bad_request</c>).</summary>
+    public const int MaxCustomRoles = 20;
+
+    /// <summary>Another custom role fits under the cap (C-8.2): checked before "New role" is offered, as on the web.</summary>
+    public static bool CanAddRole(IEnumerable<Role> roles) => roles.Count(r => !r.Builtin) < MaxCustomRoles;
+
     /// <summary>Same ranking as the theatre: host 1000, co-host / acting host 900, else highest custom role, else 0.</summary>
     public static int RankOf(ViewerInfo v, IEnumerable<Role> roles) =>
         v.IsHost ? HostRank

@@ -380,6 +380,27 @@ public class LiveTheatreTests
     }
 
     [LiveFact]
+    public async Task Open_now_plays_a_link_or_a_YouTube_video_right_after_the_current_item()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, _) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Open now test", "public"), "Host");
+        await using var _ = host;
+        await host.AddToPlaylistAsync([ScreenSession.NewItem.Local("A.mkv", 100), ScreenSession.NewItem.Local("C.mkv", 100)]);
+        await WaitFor(host, () => host.CurrentItem?.Name == "A.mkv");
+
+        await host.LoadAsync(ScreenSession.NewItem.Link("https://cdn.example/b.mp4", "b.mp4")); // C-13.10
+        await WaitFor(host, () => host.CurrentItem?.Kind == "url");
+        Assert.Equal(["A.mkv", "b.mp4", "C.mkv"], host.Playlist.Select(i => i.Name));
+
+        await host.LoadAsync(ScreenSession.NewItem.YouTube("dQw4w9WgXcQ", "A video"));
+        await WaitFor(host, () => host.CurrentItem?.IsYouTube == true);
+        Assert.Equal(2, host.Playlist.ToList().FindIndex(i => i.IsYouTube)); // after the link that was current
+        await host.CloseScreenAsync();
+    }
+
+    [LiveFact]
     public async Task A_member_joins_a_private_screen_again_without_the_password()
     {
         if (Url is null) return;

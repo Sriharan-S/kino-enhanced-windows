@@ -56,16 +56,27 @@ public sealed class LocalPrefs
     public double? ResumeAt(string key) =>
         Resume.TryGetValue(key, out var e) && e.Position >= ResumeMinSeconds ? e.Position : null;
 
-    /// <summary>Remembers the position; forgets it near the start or end; keeps the newest entries only.</summary>
+    /// <summary>
+    /// In a screen, where to offer "Resume from m:ss" (C-13.21, the web's rule): never applied by itself (the shared
+    /// timeline rules), only offered to someone who may seek, while the screen's item is still near its start, and not
+    /// again once they answered it for this file (<paramref name="dismissedKey"/>).
+    /// </summary>
+    public double? ResumeOffer(string? key, double screenPosition, bool canSeek, string? dismissedKey) =>
+        key is not null && canSeek && key != dismissedKey && screenPosition < ResumeMinSeconds ? ResumeAt(key) : null;
+
+    /// <summary>
+    /// Remembers the position; forgets it near the end (finished); ignores the first seconds (an earlier position is
+    /// kept, so a restart doesn't lose it, as on the web); keeps the newest entries only.
+    /// </summary>
     public void SetResume(string key, double position, double? duration, DateTimeOffset now)
     {
         if (!double.IsFinite(position)) return;
-        bool finished = duration is double d && position >= d - ResumeEndMarginSeconds;
-        if (position < ResumeMinSeconds || finished)
+        if (duration is double d && d > 0 && position >= d - ResumeEndMarginSeconds)
         {
             Resume.Remove(key);
             return;
         }
+        if (position < ResumeMinSeconds) return;
         Resume[key] = new ResumeEntry(Math.Round(position, 1), duration, now);
         if (Resume.Count > MaxResumeEntries)
             foreach (var old in Resume.OrderBy(kv => kv.Value.UpdatedAt).Take(Resume.Count - MaxResumeEntries).Select(kv => kv.Key).ToList())

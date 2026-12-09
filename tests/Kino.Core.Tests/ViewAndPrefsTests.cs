@@ -57,6 +57,31 @@ public class LocalPrefsTests
     }
 
     [Fact]
+    public void Resume_ignores_the_first_seconds_without_forgetting_where_it_was()
+    {
+        var p = new LocalPrefs();
+        p.SetResume("a", 400, 1000, T0);
+        p.SetResume("a", 4, 1000, T0); // restarted (Home, or a screen starting it at 0): the old place stays
+        Assert.Equal(400, p.ResumeAt("a"));
+        p.SetResume("a", 12, 1000, T0);
+        Assert.Equal(12, p.ResumeAt("a"));
+    }
+
+    [Fact]
+    public void In_a_screen_resume_is_offered_near_the_start_to_someone_who_may_seek()
+    {
+        var p = new LocalPrefs();
+        p.SetResume("film", 1234.5, 5000, T0);
+        Assert.Equal(1234.5, p.ResumeOffer("film", screenPosition: 0, canSeek: true, dismissedKey: null));
+        Assert.Equal(1234.5, p.ResumeOffer("film", 9.9, true, null));
+        Assert.Null(p.ResumeOffer("film", 10, true, null));        // the screen is past the start
+        Assert.Null(p.ResumeOffer("film", 0, canSeek: false, null)); // can't seek for everyone
+        Assert.Null(p.ResumeOffer("film", 0, true, "film"));       // answered already
+        Assert.Null(p.ResumeOffer("other", 0, true, null));        // never watched here
+        Assert.Null(p.ResumeOffer(null, 0, true, null));
+    }
+
+    [Fact]
     public void Resume_keeps_only_the_newest_entries()
     {
         var p = new LocalPrefs();
