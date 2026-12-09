@@ -9,15 +9,21 @@ public class ProtocolTests
     /// Contract tests: the canonical examples from the kino-enhanced repo (<c>protocol/examples/server</c> and
     /// <c>client</c>). Looks for KINO_PROTOCOL_DIR (CI sets it), else a sibling checkout (../kino or ../kino-enhanced).
     /// </summary>
-    internal static string? ExamplesDir(string side = "server")
+    internal static string? ExamplesDir(string side = "server") => ProtocolSubDir(Path.Combine("examples", side));
+
+    /// <summary>
+    /// A folder of the main repo's <c>protocol</c> folder (e.g. <c>sync-vectors</c>): under KINO_PROTOCOL_DIR when set
+    /// (named: a missing folder fails, never skips), else under a sibling checkout's that has it, else null.
+    /// </summary>
+    internal static string? ProtocolSubDir(string sub)
     {
         var env = Environment.GetEnvironmentVariable("KINO_PROTOCOL_DIR");
-        if (!string.IsNullOrEmpty(env)) return Path.Combine(env, "examples", side); // named: missing fails, never skips
+        if (!string.IsNullOrEmpty(env)) return Path.Combine(env, sub);
 
         if (RepoRoot() is not { Parent: { } parent }) return null;
         foreach (var name in new[] { "kino", "kino-enhanced" })
         {
-            var p = Path.Combine(parent.FullName, name, "protocol", "examples", side);
+            var p = Path.Combine(parent.FullName, name, "protocol", sub);
             if (Directory.Exists(p)) return p;
         }
         return null;

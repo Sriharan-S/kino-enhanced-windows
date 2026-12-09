@@ -5,7 +5,7 @@ namespace Kino.Core.Sync;
 /// <summary>What the sync engine needs from a media player. Implementations must be thread-safe.</summary>
 public interface IPlayback
 {
-    /// <summary>Current position in seconds, or null when nothing is loaded.</summary>
+    /// <summary>Current position in seconds, or null when nothing is loaded (NaN counts as null).</summary>
     double? Position { get; }
 
     /// <summary>Length of the loaded file in seconds, or null if unknown.</summary>
@@ -126,15 +126,20 @@ public sealed class SyncEngine
         }
     }
 
+    /// <summary>
+    /// <paramref name="dtSeconds"/> is clamped to 0–1 s (a negative or non-finite one counts as 0), as the session
+    /// already passes it (shared sync vector engine/dt-range).
+    /// </summary>
     public void Tick(double dtSeconds)
     {
-        lock (_gate) if (Enabled) Status = Step(dtSeconds);
+        double dt = double.IsFinite(dtSeconds) ? Math.Clamp(dtSeconds, 0, 1) : 0;
+        lock (_gate) if (Enabled) Status = Step(dt);
     }
 
     private SyncStatus Step(double dt)
     {
         var a = _anchor;
-        double? posOrNull = _player.Position;
+        double? posOrNull = _player.Position is double reported && double.IsFinite(reported) ? reported : null; // NaN: none
         if (a is null) return new(SyncZone.Idle, 0, _appliedSpeed, SeekLatency);
         if (RequireLoadedItem && a.ItemId != LoadedItemId)
         {
