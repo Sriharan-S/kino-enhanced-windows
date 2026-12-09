@@ -132,10 +132,11 @@ public class LiveTheatreTests
         // Settings and code changes reach everyone.
         await host.UpdateSettingsAsync(name: "Renamed", maxViewers: 6);
         await WaitFor(viewer, () => viewer.Screen?.Name == "Renamed" && viewer.Screen.MaxViewers == 6);
-        string oldCode = viewer.Code;
+        string oldCode = host.Code;
         await host.RegenerateCodeAsync();
-        await WaitFor(viewer, () => viewer.Code != oldCode);
+        await WaitFor(host, () => host.Code != oldCode);
         Assert.Null(await api.ResolveAsync(oldCode));
+        Assert.Equal(oldCode, viewer.Code); // only screen.invite holders get the new code (protocol §4.5)
 
         await host.KickAsync(id);
         await WaitFor(host, () => closed is not null);
@@ -302,6 +303,99 @@ public class LiveTheatreTests
         await host.CloseScreenAsync();
         await host.DisposeAsync();
         Assert.False(host.Engine.Enabled); // the player is no longer driven by a screen it left
+    }
+
+    [LiveFact]
+    public async Task A_new_name_reaches_everyone_and_survives_a_reconnect()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, created) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Rename test", "public"), "Host");
+        await using var _ = host;
+        var resolved = (await api.ResolveAsync(created.Code))!;
+        await using var viewer = await ScreenSession.JoinResolvedAsync(api, DeviceIdentity.LoadOrCreate("test-live-viewer"), new SimPlayer(), resolved, "Before");
+        Assert.True(viewer.Supports(ProtocolInfo.Features.NameSet));
+
+        Assert.True(await viewer.SetNameAsync("  After   now "));
+        Assert.Equal("After now", viewer.DisplayName);
+        await WaitFor(host, () => host.Viewers.Any(v => v.Name == "After now"));
+        await WaitFor(host, () => host.Chat.Any(m => m.IsSystem && m.Text?.Contains("is now called") == true));
+
+        // The reconnect's hello carries the new name, so it isn't set back.
+        var back = new TaskCompletionSource();
+        viewer.Reconnected += () => back.TrySetResult();
+        viewer.SimulateNetworkDrop();
+        await back.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        await WaitFor(viewer, () => viewer.Self?.Name == "After now");
+        Assert.DoesNotContain(host.Viewers, v => v.Name == "Before");
+        await host.CloseScreenAsync();
+    }
+
+    [LiveFact]
+    public async Task Only_invite_holders_get_a_new_code_and_the_others_still_reconnect()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, created) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Invite test", "public"), "Host");
+        await using var _ = host;
+        var resolved = (await api.ResolveAsync(created.Code))!;
+        await using var viewer = await ScreenSession.JoinResolvedAsync(api, DeviceIdentity.LoadOrCreate("test-live-viewer"), new SimPlayer(), resolved, "Viewer");
+        Assert.True(host.CanInvite);
+        Assert.False(viewer.CanInvite); // the Viewer role has no screen.invite by default
+
+        await host.RegenerateCodeAsync();
+        await WaitFor(host, () => host.Code != created.Code);
+        await Task.Delay(500);
+        Assert.Equal(created.Code, viewer.Code); // never sent the new code (protocol §4.5)
+
+        var back = new TaskCompletionSource();
+        viewer.Reconnected += () => back.TrySetResult();
+        viewer.SimulateNetworkDrop(); // reconnects with the retired code it has
+        await back.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(created.Code, viewer.Code);
+        await host.CloseScreenAsync();
+    }
+
+    [LiveFact]
+    public async Task The_lobby_shows_what_is_playing_when_the_host_turns_it_on()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, created) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Now playing test", "public"), "Host");
+        await using var _ = host;
+        Assert.False(host.Screen?.ShowNowPlaying); // offered (lobby.nowPlaying), off by default
+        await host.LoadLocalAsync("Film night.mkv", 120);
+        await WaitFor(host, () => host.CurrentItem is not null);
+
+        await host.UpdateSettingsAsync(showNowPlaying: true);
+        await WaitFor(host, () => host.Screen?.ShowNowPlaying == true);
+        string? shown = null;
+        for (var until = DateTime.UtcNow.AddSeconds(10); DateTime.UtcNow < until && shown is null; await Task.Delay(250))
+            shown = (await api.LobbyAsync())?.Screens.FirstOrDefault(s => s.Code == created.Code)?.NowPlaying;
+        Assert.Equal("Film night.mkv", shown);
+        await host.CloseScreenAsync();
+    }
+
+    [LiveFact]
+    public async Task A_member_joins_a_private_screen_again_without_the_password()
+    {
+        if (Url is null) return;
+        var api = new TheatreApi(new Uri(Url));
+        var (host, created) = await ScreenSession.CreateAsync(api, DeviceIdentity.LoadOrCreate("test-live-host"), new SimPlayer(),
+            new CreateScreenRequest("Member test", "private", "letmein1"), "Host");
+        await using var _ = host;
+        var resolved = (await api.ResolveAsync(created.Code))!;
+        var viewerId = DeviceIdentity.LoadOrCreate("test-live-viewer");
+        var first = await ScreenSession.JoinResolvedAsync(api, viewerId, new SimPlayer(), resolved, "Viewer", "letmein1");
+        await first.DisposeAsync(); // left with "leave": no reconnect grace
+
+        // A later join (as from the lobby) without the password: members are let back in (C-6.8).
+        await using var again = await ScreenSession.JoinResolvedAsync(api, viewerId, new SimPlayer(), resolved, "Viewer", password: null);
+        Assert.Equal(2, again.Viewers.Count);
+        await host.CloseScreenAsync();
     }
 
     private static async Task WaitFor(ScreenSession s, Func<bool> condition)

@@ -343,6 +343,13 @@ public sealed partial class MainWindow
     /// <summary>Public screens join straight away; private ones ask for the password first.</summary>
     private async Task BeginJoinAsync(ResolvedScreen found)
     {
+        // Already in it: by the screen's id, since the code this session has may be an older one (C-6.11, §4.5).
+        if (_session is { } current && current.ScreenId == found.Screen.ScreenId && _sessionTheatre?.Id == found.Theatre.Id)
+        {
+            ResetJoinForm(keepCode: false);
+            ShowLobby(false);
+            return;
+        }
         if (!found.Screen.RequiresPassword)
         {
             await JoinAsync(found, null);
@@ -487,16 +494,7 @@ public sealed partial class MainWindow
         TheatreException { Code: "update_required" } => "This version of Kino is too old for that theatre. Please update.",
         TheatreException { Status: 429 } => "Too many attempts. Wait a few minutes and try again.",
         HttpRequestException or TaskCanceledException => "Couldn't reach the theatre. Check your connection and try again.",
-        TheatreException { Code: not null } t => Sentence(t.Message), // the theatre's own words, e.g. a limit
+        TheatreException { Code: not null } t => ErrorText.Describe(t.Code, t.Message), // the theatre's own words, e.g. a limit (C-19.1)
         _ => ex.Message,
     };
-
-    /// <summary>"private screens need a password" → "Private screens need a password."</summary>
-    internal static string Sentence(string text)
-    {
-        string t = text.Trim();
-        if (t.Length == 0) return t;
-        t = char.ToUpperInvariant(t[0]) + t[1..];
-        return t[^1] is '.' or '!' or '?' or ')' ? t : t + ".";
-    }
 }

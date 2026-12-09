@@ -6,38 +6,87 @@ namespace Kino.Core.Tests;
 public class ProtocolTests
 {
     /// <summary>
-    /// Contract test: parses the canonical server examples from the kino-enhanced repo.
-    /// Looks for a sibling checkout (../kino or ../kino-enhanced) or KINO_PROTOCOL_DIR.
+    /// Contract tests: the canonical examples from the kino-enhanced repo (<c>protocol/examples/server</c> and
+    /// <c>client</c>). Looks for KINO_PROTOCOL_DIR (CI sets it), else a sibling checkout (../kino or ../kino-enhanced).
     /// </summary>
-    internal static string? ExamplesDir()
+    internal static string? ExamplesDir(string side = "server")
     {
         var env = Environment.GetEnvironmentVariable("KINO_PROTOCOL_DIR");
-        if (env is not null) return Path.Combine(env, "examples", "server");
+        if (!string.IsNullOrEmpty(env)) return Path.Combine(env, "examples", side); // named: missing fails, never skips
 
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Kino.slnx"))) dir = dir.Parent;
-        if (dir?.Parent is null) return null;
-
+        if (RepoRoot() is not { Parent: { } parent }) return null;
         foreach (var name in new[] { "kino", "kino-enhanced" })
         {
-            var p = Path.Combine(dir.Parent.FullName, name, "protocol", "examples", "server");
+            var p = Path.Combine(parent.FullName, name, "protocol", "examples", side);
             if (Directory.Exists(p)) return p;
         }
         return null;
     }
 
+    internal static DirectoryInfo? RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Kino.slnx"))) dir = dir.Parent;
+        return dir;
+    }
+
+    /// <summary>The examples folder, or a failure that says where it was looked for (never a silent pass).</summary>
+    private static string[] Examples(string side)
+    {
+        var dir = ExamplesDir(side);
+        Assert.True(dir is not null && Directory.Exists(dir),
+            $"The protocol's {side} examples weren't found ({dir ?? "no KINO_PROTOCOL_DIR and no sibling kino checkout"}).");
+        var files = Directory.GetFiles(dir!, "*.json");
+        Assert.NotEmpty(files);
+        return files;
+    }
+
     [ContractFact]
     public void Parses_all_canonical_server_examples()
     {
-        var dir = ExamplesDir()!; // [ContractFact] skips the test when the protocol folder isn't there
-
-        var files = Directory.GetFiles(dir, "*.json");
-        Assert.NotEmpty(files);
-        foreach (var f in files)
+        foreach (var f in Examples("server"))
         {
             var msg = ServerMessage.Parse(File.ReadAllText(f));
             Assert.IsNotType<ServerMessage.Unknown>(msg);
         }
+    }
+
+    /// <summary>Client messages Windows doesn't send, and why (as the web's contract test lists them).</summary>
+    private static readonly Dictionary<string, string> NotSent = new()
+    {
+        ["buffering"] = "the older form of status; Windows sends status: buffering",
+        ["reanchor"] = "the theatre ignores it since one timeline (C-11.15); nobody re-anchors",
+    };
+
+    /// <summary>
+    /// Every client message in the spec is one Windows sends (found in ScreenSession.cs as <c>SendAsync("type"</c>), or
+    /// is listed above as not sent; and every client example is a JSON envelope with a type and an object of data.
+    /// </summary>
+    [ContractFact]
+    public void Sends_every_client_message_in_the_spec()
+    {
+        var root = RepoRoot();
+        Assert.NotNull(root);
+        string source = File.ReadAllText(Path.Combine(root.FullName, "src", "Kino.Core", "ScreenSession.cs"));
+        var sent = System.Text.RegularExpressions.Regex.Matches(source, @"SendAsync\(\s*""([a-z.]+)""")
+            .Select(m => m.Groups[1].Value).ToHashSet();
+
+        var types = new List<string>();
+        foreach (var f in Examples("client"))
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(f));
+            string type = doc.RootElement.GetProperty("type").GetString()!;
+            Assert.Equal(Path.GetFileNameWithoutExtension(f), type);
+            if (doc.RootElement.TryGetProperty("data", out var data))
+                Assert.Equal(System.Text.Json.JsonValueKind.Object, data.ValueKind);
+            types.Add(type);
+        }
+        string[] missing = [.. types.Where(t => !sent.Contains(t) && !NotSent.ContainsKey(t))];
+        string[] sentAnyway = [.. NotSent.Keys.Where(sent.Contains)]; // listed as not sent, but it is
+        string[] unknown = [.. sent.Where(t => !types.Contains(t))];  // sent, but not in the spec
+        Assert.Equal([], missing);
+        Assert.Equal([], sentAnyway);
+        Assert.Equal([], unknown);
     }
 
     [Fact]
@@ -53,6 +102,43 @@ public class ProtocolTests
         Assert.Equal("7K3QXM", w.Screen.Code);
         Assert.False(w.Anchor.IsPlaying);
     }
+
+    [Fact]
+    public void Features_and_now_playing_parse_and_default_on_older_theatres()
+    {
+        const string json = """
+            {"type":"welcome","data":{"self":{"id":"a","name":"Al","device":"windows","isHost":true,"rtt":null,"buffering":false},
+             "screen":{"code":"7K3QXM","name":"M","visibility":"public","maxViewers":10,"showDevices":true,"showNowPlaying":false},
+             "viewers":[],"item":null,"anchor":{"itemId":null,"state":"paused","position":0,"rate":1,"at":5,"seq":0},"serverTime":9,
+             "features":["name.set","lobby.nowPlaying","invite.permission"]}}
+            """;
+        var w = Assert.IsType<ServerMessage.WelcomeMsg>(ServerMessage.Parse(json)).Data;
+        Assert.Contains(ProtocolInfo.Features.NameSet, w.Features);
+        Assert.Contains(ProtocolInfo.Features.InvitePermission, w.Features);
+        Assert.False(w.Screen.ShowNowPlaying);
+
+        // An older theatre: no features, no showNowPlaying (the setting isn't offered).
+        var old = Assert.IsType<ServerMessage.WelcomeMsg>(ServerMessage.Parse("""
+            {"type":"welcome","data":{"self":{"id":"a","name":"Al","device":"windows","isHost":true,"rtt":null,"buffering":false},
+             "screen":{"code":"7K3QXM","name":"M","visibility":"public","maxViewers":10,"showDevices":true},
+             "viewers":[],"item":null,"anchor":{"itemId":null,"state":"paused","position":0,"rate":1,"at":5,"seq":0},"serverTime":9}}
+            """)).Data;
+        Assert.Empty(old.Features);
+        Assert.Null(old.Screen.ShowNowPlaying);
+
+        var info = System.Text.Json.JsonSerializer.Deserialize<TheatreInfo>(
+            """{"id":"a","name":"A","protocol":1,"minProtocol":1,"status":"ok","time":1,"features":["name.set"]}""", ProtocolInfo.Json)!;
+        Assert.Equal(["name.set"], info.Features);
+    }
+
+    [Theory]
+    [InlineData("  Al   Smith ", "Al Smith")]
+    [InlineData("a\tb\nc", "abc")] // control characters go first, as on the theatre
+    [InlineData("x\u0007y", "xy")]
+    [InlineData("   ", null)]
+    [InlineData("0123456789012345678901234567890123456789", "01234567890123456789012345678901")]
+    public void Names_are_cleaned_as_the_theatre_does(string raw, string? expected) =>
+        Assert.Equal(expected, ScreenSession.CleanName(raw));
 
     [Fact]
     public void Viewer_roles_and_permissions_parse()
@@ -125,12 +211,17 @@ public class ProtocolTests
     }
 }
 
-/// <summary>Needs the main repo's protocol examples: skipped (not passed) when they can't be found.</summary>
+/// <summary>
+/// Needs the main repo's protocol examples. On a developer's PC without them it is skipped (not passed); in CI (the
+/// <c>CI</c> variable, set by GitHub Actions) or with KINO_PROTOCOL_DIR set it always runs, so a missing folder fails.
+/// </summary>
 public sealed class ContractFactAttribute : FactAttribute
 {
     public ContractFactAttribute()
     {
-        if (ProtocolTests.ExamplesDir() is null)
+        bool required = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"))
+                        || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("KINO_PROTOCOL_DIR"));
+        if (!required && ProtocolTests.ExamplesDir() is null)
             Skip = "The protocol examples weren't found: check out kino-enhanced next to this repo, or set KINO_PROTOCOL_DIR.";
     }
 }

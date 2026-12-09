@@ -8,6 +8,19 @@ public static class ProtocolInfo
 {
     public const int Version = 1;
 
+    /// <summary>Additive theatre features (<c>features</c> in <c>/info</c> and <c>welcome</c>): used only when listed.</summary>
+    public static class Features
+    {
+        /// <summary>Change your display name while in a screen (C-3.2).</summary>
+        public const string NameSet = "name.set";
+
+        /// <summary>The "show what's playing in the lobby" screen setting (C-4.8).</summary>
+        public const string LobbyNowPlaying = "lobby.nowPlaying";
+
+        /// <summary>Only <c>screen.invite</c> holders get the current code (C-6.11, protocol §4.5).</summary>
+        public const string InvitePermission = "invite.permission";
+    }
+
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -70,6 +83,11 @@ public sealed record ScreenInfo(string Code, string Name, string Visibility, int
 
     /// <summary>"keep" playing while someone buffers, or "wait" for everyone (spec §14.10).</summary>
     public string BufferingPolicy { get; init; } = "keep";
+
+    /// <summary>The lobby shows the current item's title (public screens; C-4.8). Null on theatres without
+    /// <c>lobby.nowPlaying</c>: the setting isn't offered there.</summary>
+    public bool? ShowNowPlaying { get; init; }
+
     public bool IsPrivate => Visibility == "private";
 }
 
@@ -82,6 +100,9 @@ public sealed record Welcome(ViewerInfo Self, ScreenInfo Screen, ViewerInfo[] Vi
     public SubMeta[] Subs { get; init; } = [];
     public ReadyCheck? Ready { get; init; }
     public string[]? Hold { get; init; }
+
+    /// <summary>Additive features of this theatre (<see cref="ProtocolInfo.Features"/>); empty on older theatres.</summary>
+    public string[] Features { get; init; } = [];
 }
 
 /// <summary>A ready check (spec §14.14). Answers are by viewer id.</summary>
@@ -109,7 +130,11 @@ public sealed record ServerError(string Code, string Message);
 
 // ---- HTTP API ---------------------------------------------------------------------------
 
-public sealed record TheatreInfo(string Id, string Name, int Protocol, int MinProtocol, string Status, double Time);
+public sealed record TheatreInfo(string Id, string Name, int Protocol, int MinProtocol, string Status, double Time)
+{
+    /// <summary>Additive features (<see cref="ProtocolInfo.Features"/>); empty on older theatres.</summary>
+    public string[] Features { get; init; } = [];
+}
 
 public sealed record CreateScreenRequest(string Name, string Visibility, string? Password = null, bool? Hidden = null, int? MaxViewers = null);
 
@@ -117,7 +142,11 @@ public sealed record CreateScreenResponse(string Theatre, string Code, string Sc
 
 public sealed record ResolveResponse(string Code, string ScreenId, string Name, string Visibility, bool RequiresPassword);
 
-public sealed record LobbyScreen(string Code, string Name, string Visibility, int Viewers, int MaxViewers, string? Host);
+public sealed record LobbyScreen(string Code, string Name, string Visibility, int Viewers, int MaxViewers, string? Host)
+{
+    /// <summary>The current item's title while the host shows it (public screens only, C-4.8); null or absent otherwise.</summary>
+    public string? NowPlaying { get; init; }
+}
 
 public sealed record LobbyResponse(TheatreRef Theatre, LobbyScreen[] Screens);
 

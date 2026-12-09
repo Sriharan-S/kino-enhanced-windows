@@ -7,7 +7,21 @@ namespace Kino.Core.Net;
 public sealed record TheatreProbe(TheatreEntry Theatre, TheatreInfo? Info, double? RttMs, string? Failure)
 {
     /// <summary>Reachable, reports ok, and accepts this client's protocol version.</summary>
-    public bool Usable => Info is { Status: "ok" } i && i.MinProtocol <= ProtocolInfo.Version && ProtocolInfo.Version <= i.Protocol;
+    public bool Usable => Problem is null;
+
+    /// <summary>
+    /// Why this theatre can't be used right now, as the lobby strip and Create say it (C-4.3, C-4.4; the web's
+    /// <c>probeProblem</c>), or null when it can.
+    /// </summary>
+    public string? Problem =>
+        Info is not { } i ? (Failure is { Length: > 0 } f ? $"unavailable ({f})" : "unavailable")
+        : i.MinProtocol > ProtocolInfo.Version ? NeedsNewerKino
+        : i.Protocol < ProtocolInfo.Version ? "out of date (runs an older protocol)"
+        : i.Status != "ok" ? $"unavailable ({i.Status})"
+        : null;
+
+    /// <summary>The theatre only accepts a newer protocol than this Kino speaks.</summary>
+    public const string NeedsNewerKino = "needs a newer version of Kino (check for updates)";
 }
 
 /// <summary>One theatre's lobby listing, or why it couldn't be fetched.</summary>

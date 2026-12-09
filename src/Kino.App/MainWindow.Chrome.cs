@@ -118,7 +118,8 @@ public sealed partial class MainWindow
             : s.Self?.ActingHost == true ? "acting host"
             : s.Self?.CoHost is not null ? "a co-host"
             : "a viewer";
-        ToolTipService.SetToolTip(ScreenNameText, $"Screen code {s.Code} · you are {role}");
+        // The code only for screen.invite holders (C-6.11).
+        ToolTipService.SetToolTip(ScreenNameText, s.CanInvite ? $"Screen code {s.Code} · you are {role}" : $"You are {role}");
         TheatreText.Text = _sessionTheatre?.Name ?? "";
         UpdatePing();
 

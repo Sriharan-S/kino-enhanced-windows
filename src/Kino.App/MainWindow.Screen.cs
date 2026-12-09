@@ -27,7 +27,9 @@ public sealed partial class MainWindow
     {
         var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Desktop };
         picker.FileTypeChoices.Add("Text", [".txt"]);
-        picker.SuggestedFileName = $"kino-diagnostics-{_session?.Code ?? "none"}-{DateTime.Now:yyyyMMdd-HHmmss}";
+        // The code only for screen.invite holders (C-6.11), as everywhere else.
+        string code = _session is { CanInvite: true } inv ? inv.Code : _session is null ? "none" : "screen";
+        picker.SuggestedFileName = $"kino-diagnostics-{code}-{DateTime.Now:yyyyMMdd-HHmmss}";
         WinRT.Interop.InitializeWithWindow.Initialize(picker, _hwnd);
         var file = await picker.PickSaveFileAsync();
         if (file is null) return;
@@ -36,7 +38,7 @@ public sealed partial class MainWindow
         [
             $"Kino for Windows {Kino.Core.Updates.CurrentVersion} ({System.Runtime.InteropServices.RuntimeInformation.OSDescription})",
             $"WebView2 Runtime {YouTubePlayer.RuntimeVersion() ?? "not installed"}",
-            $"screen {_session?.Code ?? "-"} · theatre {_sessionTheatre?.Name ?? "-"} · me {_session?.Self?.Id[..Math.Min(6, _session.Self.Id.Length)] ?? "-"} ({role})",
+            $"screen {(_session is null ? "-" : code)} · theatre {_sessionTheatre?.Name ?? "-"} · me {_session?.Self?.Id[..Math.Min(6, _session.Self.Id.Length)] ?? "-"} ({role})",
             $"clock offset {_session?.Clock.Offset:0.0} ms · rtt {_session?.Clock.RttMs:0.0} ms · personal offset {_session?.Engine.PersonalOffsetMs:0} ms",
         ];
         await Windows.Storage.FileIO.WriteTextAsync(file, Kino.Core.Diag.Text(header));
@@ -44,19 +46,24 @@ public sealed partial class MainWindow
         SettingsMessage.Visibility = Visibility.Visible;
     }
 
+    /// <summary>The invite for this screen, only for <c>screen.invite</c> holders (C-6.11): nobody else is shown the code.</summary>
     private InviteLink? CurrentInvite() =>
-        _session is { Code.Length: > 0 } s && _sessionTheatre is { } t ? new InviteLink(t.Id, s.Code) : null;
+        _session is { CanInvite: true, Code.Length: > 0 } s && _sessionTheatre is { } t ? new InviteLink(t.Id, s.Code) : null;
 
     /// <summary>Fills the page. Settings fields are reset only when asked, so a refresh doesn't wipe edits in progress.</summary>
     private void RenderScreenPage(bool resetFields)
     {
         if (_session is not { Screen: { } screen } s) return;
 
+        // The invite part only with screen.invite (C-6.11, protocol §4.5); losing it hides the part (and its New code
+        // confirmation) at once. The settings stay for everyone.
+        bool invite = s.CanInvite;
+        InvitePart.Visibility = invite ? Visibility.Visible : Visibility.Collapsed;
+        if (!invite) _regenerateMenu?.Hide();
         bool listed = _sessionTheatre is { Id: not "custom" };
-        InviteCodeText.Text = s.Code;
-        InviteLinkText.Text = listed ? CurrentInvite()!.WebLink : "";
+        InviteCodeText.Text = invite ? s.Code : "";
+        InviteLinkText.Text = invite && listed ? CurrentInvite()!.WebLink : "";
         CopyInviteButton.IsEnabled = listed;
-        RegenerateCodeButton.Visibility = s.Can(Permissions.ScreenInvite) ? Visibility.Visible : Visibility.Collapsed;
         InviteHint.Text = !listed ? "This theatre isn't in the directory, so share the code instead of a link."
             : screen.IsPrivate ? "Anyone with the link or code also needs the password."
             : "Anyone with the link or code can join.";
@@ -65,8 +72,10 @@ public sealed partial class MainWindow
         SettingsHint.Text = canEdit ? "Changes apply to everyone at once. Viewers already here keep their place."
                                     : "You can see the settings, but not change them.";
         SaveSettingsButton.Visibility = canEdit ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var c in new Control[] { SettingsNameBox, SettingsPrivateSwitch, SettingsMaxViewersBox, SettingsPasswordBox, SettingsHiddenBox, SettingsDevicesSwitch, SettingsAutoAdvanceSwitch, SettingsBufferingSwitch })
+        foreach (var c in new Control[] { SettingsNameBox, SettingsPrivateSwitch, SettingsMaxViewersBox, SettingsPasswordBox, SettingsHiddenBox, SettingsDevicesSwitch, SettingsAutoAdvanceSwitch, SettingsNowPlayingBox, SettingsBufferingSwitch })
             c.IsEnabled = canEdit;
+        // "Show what's playing in the lobby" only where the theatre has it (C-4.8).
+        SettingsNowPlayingBox.Visibility = screen.ShowNowPlaying is null ? Visibility.Collapsed : Visibility.Visible;
 
         if (!resetFields) return;
         _settingsFilledFrom = screen;
@@ -76,6 +85,7 @@ public sealed partial class MainWindow
         SettingsHiddenBox.IsChecked = screen.Hidden;
         SettingsDevicesSwitch.IsOn = screen.ShowDevices;
         SettingsAutoAdvanceSwitch.IsOn = screen.AutoAdvance;
+        SettingsNowPlayingBox.IsChecked = screen.ShowNowPlaying == true;
         SettingsBufferingSwitch.IsOn = screen.BufferingPolicy == "wait";
         SettingsPasswordBox.Password = "";
         OnSettingsPrivateToggled(this, new RoutedEventArgs());
@@ -95,6 +105,7 @@ public sealed partial class MainWindow
         && (!screen.IsPrivate || (SettingsHiddenBox.IsChecked == true) == screen.Hidden)
         && SettingsDevicesSwitch.IsOn == screen.ShowDevices
         && SettingsAutoAdvanceSwitch.IsOn == screen.AutoAdvance
+        && (screen.ShowNowPlaying is null || (SettingsNowPlayingBox.IsChecked == true) == screen.ShowNowPlaying)
         && SettingsBufferingSwitch.IsOn == (screen.BufferingPolicy == "wait");
 
     /// <summary>A change from the theatre: refill the form unless the viewer is part-way through editing it.</summary>
@@ -127,7 +138,8 @@ public sealed partial class MainWindow
             password: priv ? password : null,
             hidden: priv ? SettingsHiddenBox.IsChecked == true : null,
             maxViewers: max == screen.MaxViewers ? null : max,
-            showDevices: SettingsDevicesSwitch.IsOn == screen.ShowDevices ? null : SettingsDevicesSwitch.IsOn);
+            showDevices: SettingsDevicesSwitch.IsOn == screen.ShowDevices ? null : SettingsDevicesSwitch.IsOn,
+            showNowPlaying: screen.ShowNowPlaying is bool now && (SettingsNowPlayingBox.IsChecked == true) != now ? SettingsNowPlayingBox.IsChecked == true : null); // C-4.8: only when changed, where the theatre has it
         if (SettingsAutoAdvanceSwitch.IsOn != screen.AutoAdvance) await s.SetAutoAdvanceAsync(SettingsAutoAdvanceSwitch.IsOn);
         if (SettingsBufferingSwitch.IsOn != (screen.BufferingPolicy == "wait")) await s.SetBufferingPolicyAsync(SettingsBufferingSwitch.IsOn);
         SettingsPasswordBox.Password = "";
@@ -145,7 +157,7 @@ public sealed partial class MainWindow
 
     private void OnCopyCodeClick(object sender, RoutedEventArgs e)
     {
-        if (_session is { Code.Length: > 0 } s) CopyText(s.Code);
+        if (_session is { CanInvite: true, Code.Length: > 0 } s) CopyText(s.Code);
     }
 
     private static void CopyText(string text)
@@ -155,13 +167,16 @@ public sealed partial class MainWindow
         Clipboard.SetContent(data);
     }
 
+    private MenuFlyout? _regenerateMenu;
+
     private void OnRegenerateCodeClick(object sender, RoutedEventArgs e)
     {
-        if (_session is not { } s) return;
+        if (_session is not { CanInvite: true } s) return;
         var menu = new MenuFlyout();
         var yes = new MenuFlyoutItem { Text = "Make a new code (the old code and links stop working)" };
-        yes.Click += async (_, _) => await s.RegenerateCodeAsync();
+        yes.Click += async (_, _) => { if (s.CanInvite) await s.RegenerateCodeAsync(); };
         menu.Items.Add(yes);
+        _regenerateMenu = menu;
         menu.ShowAt(RegenerateCodeButton);
     }
 

@@ -28,10 +28,20 @@ internal static class RoleColours
 /// <summary>Display model for one viewer in the side panel (x:Bind source).</summary>
 public sealed class ViewerRow
 {
-    public ViewerRow(ViewerInfo viewer, IReadOnlyList<Role> roles, bool isSelf, string? quiet = null)
+    /// <param name="canRename">Your own row on a theatre with <c>name.set</c>: shows "Change name…" (C-3.2).</param>
+    public ViewerRow(ViewerInfo viewer, IReadOnlyList<Role> roles, bool isSelf, string? quiet = null, bool canRename = false)
     {
         Viewer = viewer;
         Name = viewer.Name + (isSelf ? " (you)" : "");
+        RenameVisibility = isSelf && canRename ? Visibility.Visible : Visibility.Collapsed;
+
+        // The device as an icon before the name, named for screen readers and in its tooltip (C-10.3, as the web). The
+        // theatre sends null when the screen's "Show devices" is off; a device Kino doesn't know is named as text.
+        if (viewer.Device is { Length: > 0 } device)
+        {
+            DeviceName = DeviceIcons.Name(device);
+            if (DeviceIcons.For(device) is { } icon) DeviceGeometry = IconPath.Geometry(icon);
+        }
 
         var custom = roles.Where(r => !r.Builtin && viewer.Roles.Contains(r.Id)).OrderByDescending(r => r.Position).ToList();
         var badges = new List<string>();
@@ -62,7 +72,7 @@ public sealed class ViewerRow
                 _ => "🟢 in sync",
             });
         }
-        if (viewer.Device is { } d) detail.Add(char.ToUpperInvariant(d[0]) + d[1..]);
+        if (DeviceName is { Length: > 0 } unknown && DeviceGeometry is null) detail.Add(unknown);
         if (viewer.Connected)
         {
             // Latency bands (spec §12): green < 100 ms, yellow 100–250 ms, red > 250 ms.
@@ -76,6 +86,15 @@ public sealed class ViewerRow
     public string Badges { get; }
     public string Detail { get; }
     public Brush ColourBrush { get; }
+
+    /// <summary>"Windows", "Android", "Linux", "Web browser" (or the device as sent), or "" when not shown.</summary>
+    public string DeviceName { get; } = "";
+
+    /// <summary>The device's icon, or null (no device shown, or one without an icon).</summary>
+    public Geometry? DeviceGeometry { get; }
+
+    public Visibility DeviceVisibility => DeviceGeometry is null ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility RenameVisibility { get; }
     public Visibility BadgesVisibility => Badges.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MutedVisibility => Viewer.Muted ? Visibility.Visible : Visibility.Collapsed;
     public double RowOpacity => Viewer.Connected ? 1.0 : 0.5;

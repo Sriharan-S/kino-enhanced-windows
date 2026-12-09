@@ -205,7 +205,7 @@ public sealed partial class MainWindow : Window
         {
             if (_session != s) return;
             if (err.Code is "kicked" or "banned" or "closed") _fatalMessage = err.Message;
-            else ShowActionError(err.Message);
+            else ShowActionError(ErrorText.Describe(err.Code, err.Message)); // plain language (C-19.1)
         });
         s.Closed += reason => _ui.TryEnqueue(async () =>
         {

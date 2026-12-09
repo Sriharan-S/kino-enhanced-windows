@@ -79,8 +79,60 @@ public class LobbyViewTests
             new(Orion, [], null, "timed out"),
         ]);
         Assert.Equal(40, st[0].PingMs);
-        Assert.Equal("timed out", st[1].Failure);
+        Assert.Equal("unavailable (timed out)", st[1].Failure);
         Assert.Null(st[1].PingMs);
+    }
+
+    private static TheatreProbe Probe(TheatreEntry t, int min = 1, int max = 1, string status = "ok") =>
+        new(t, new TheatreInfo(t.Id, t.Name, max, min, status, 0), 30, null);
+
+    [Fact]
+    public void Statuses_follow_the_theatres_health_from_info()
+    {
+        // The lobby answered, but /info says the theatre can't be used (C-4.4), or needs a newer Kino (C-4.3).
+        var st = LobbyView.Statuses(
+            [new(Aurora, [], 40, null), new(Nova, [], 50, null), new(Orion, [], 60, null)],
+            probes: [Probe(Aurora, status: "quota_exhausted"), Probe(Nova, min: 2, max: 2), Probe(Orion)]);
+        Assert.Equal("unavailable (quota_exhausted)", st[0].Failure);
+        Assert.Equal(TheatreProbe.NeedsNewerKino, st[1].Failure);
+        Assert.Null(st[1].PingMs);
+        Assert.Null(st[2].Failure);
+        Assert.Equal(60, st[2].PingMs);
+    }
+
+    [Fact]
+    public void Probe_problems_name_the_reason()
+    {
+        Assert.Null(Probe(Aurora).Problem);
+        Assert.True(Probe(Aurora).Usable);
+        Assert.Equal("needs a newer version of Kino (check for updates)", Probe(Aurora, min: 2, max: 3).Problem);
+        Assert.Equal("out of date (runs an older protocol)", Probe(Aurora, min: 0, max: 0).Problem);
+        Assert.Equal("unavailable (down)", Probe(Aurora, status: "down").Problem);
+        Assert.Equal("unavailable (timed out)", new TheatreProbe(Aurora, null, null, "timed out").Problem);
+        Assert.Equal("unavailable", new TheatreProbe(Aurora, null, null, null).Problem);
+        Assert.False(Probe(Aurora, min: 2, max: 3).Usable);
+    }
+
+    [Fact]
+    public void Search_matches_what_is_playing()
+    {
+        var all = LobbyView.Merge([new(Aurora, [S("AAAAAA", "Movie night", 3) with { NowPlaying = "The Third Man" }, S("BBBBBB", "Other", 1)], 40, null)]);
+        Assert.Single(LobbyView.Apply(all, new LobbyQuery(Search: "third man")));
+        Assert.Equal("AAAAAA", LobbyView.Apply(all, new LobbyQuery(Search: "third man"))[0].Screen.Code);
+    }
+
+    [Fact]
+    public void Lobby_rows_parse_now_playing_and_tolerate_older_theatres()
+    {
+        var lobby = System.Text.Json.JsonSerializer.Deserialize<LobbyResponse>("""
+            { "theatre": { "id": "a", "name": "A" }, "screens": [
+              { "code": "AAAAAA", "name": "M", "visibility": "public", "viewers": 2, "maxViewers": 10, "host": "Sam", "nowPlaying": "Film" },
+              { "code": "BBBBBB", "name": "N", "visibility": "private", "viewers": 1, "maxViewers": 10, "host": null, "nowPlaying": null },
+              { "code": "CCCCCC", "name": "O", "visibility": "public", "viewers": 1, "maxViewers": 10, "host": null } ] }
+            """, ProtocolInfo.Json)!;
+        Assert.Equal("Film", lobby.Screens[0].NowPlaying);
+        Assert.Null(lobby.Screens[1].NowPlaying);
+        Assert.Null(lobby.Screens[2].NowPlaying);
     }
 }
 

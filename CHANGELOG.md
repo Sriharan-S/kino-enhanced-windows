@@ -3,6 +3,20 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## Unreleased
+
+- **Change your name in a screen:** your own row in Viewers has "Change name…". The new name shows for everyone at
+  once (chat says "… is now called …"), stays after a reconnect, and is kept for next time. Needs an up-to-date
+  theatre; on older ones the new name applies from your next join, as before.
+- **The invite code only for people who may invite:** the code, the invite link, the copy buttons, "New code" and the
+  code in the screen name's tooltip show only if you have "See and regenerate the invite code" (the host, co-hosts, or
+  a role that grants it). Everyone else sees "Screen settings…" with the settings only. Losing the permission hides
+  the invite at once.
+- **What's playing, in the lobby:** hosts (or anyone who may edit the settings) can turn on "Show what's playing in the
+  lobby (public screens only)"; the lobby then shows "Now playing: …" under the screen, and the search finds it.
+- **Clearer messages:** a limit now says "Slow down a little." and a missing permission names it, e.g. "You don't
+  have permission to do that (Send GIFs)."
+
 ## 0.3.0 — 2026-12-09
 
 - **No more rail beside the video:** Viewers, Playlist and Chat are now icons in the bottom bar, just left of audio,

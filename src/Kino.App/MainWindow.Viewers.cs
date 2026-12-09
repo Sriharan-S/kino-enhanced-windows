@@ -1,3 +1,4 @@
+using Kino.Core;
 using Kino.Core.Protocol;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -22,7 +23,8 @@ public sealed partial class MainWindow
             .OrderByDescending(v => Permissions.RankOf(v, roles))
             .ThenBy(v => v.CoHost ?? int.MaxValue)
             .ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase);
-        ViewersList.ItemsSource = ordered.Select(v => new ViewerRow(v, roles, v.Id == s.Self?.Id, _prefs.QuietOf(s.ScreenId, v.Id))).ToList();
+        bool rename = s.Supports(ProtocolInfo.Features.NameSet);
+        ViewersList.ItemsSource = ordered.Select(v => new ViewerRow(v, roles, v.Id == s.Self?.Id, _prefs.QuietOf(s.ScreenId, v.Id), rename)).ToList();
         ViewersHeader.Text = $"Viewers ({s.Viewers.Count})";
         UpdateSideTitle();
 
@@ -31,6 +33,8 @@ public sealed partial class MainWindow
         AwayCoHostsText.Text = "Away: " + string.Join(", ", away.Select(x => $"{x.c.Name} (co-host #{x.i + 1})"));
         AwayCoHostsText.Visibility = away.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        // The page always has the settings (read-only without screen.settings); the invite part only for screen.invite (C-6.11).
+        ScreenButton.Content = s.CanInvite ? "Invite & settings…" : "Screen settings…";
         RolesButton.Visibility = s.Can(Permissions.RolesManage) ? Visibility.Visible : Visibility.Collapsed;
         CloseScreenButton.Visibility = s.IsHost ? Visibility.Visible : Visibility.Collapsed;
         ReadyCheckButton.Visibility = s.Can(Permissions.ReadyCheck) ? Visibility.Visible : Visibility.Collapsed;
@@ -157,6 +161,54 @@ public sealed partial class MainWindow
             Add(why, () => Task.CompletedTask, enabled: false);
         }
         return menu;
+    }
+
+    /// <summary>
+    /// "Change name…" on your own row (C-3.2): the web's name dialog as a windowed flyout (a dialog would sit under the
+    /// video window). Save keeps the name for this profile (as the lobby's name box does) and sends <c>name.set</c>;
+    /// reconnects use it too.
+    /// </summary>
+    private void OnChangeNameClick(object sender, RoutedEventArgs e)
+    {
+        if (_session is not { } s || sender is not FrameworkElement anchor) return;
+        var flyout = new Flyout { ShouldConstrainToRootBounds = false, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+        var box = new TextBox { PlaceholderText = "Name", MaxLength = 32, Text = s.DisplayName, Width = 260 };
+        var save = new Button { Content = "Save", Style = (Style)Application.Current.Resources["AccentButtonStyle"], IsEnabled = box.Text.Trim().Length > 0 };
+        var cancel = new Button { Content = "Cancel" };
+        box.TextChanged += (_, _) => save.IsEnabled = box.Text.Trim().Length > 0;
+
+        async Task SaveAsync()
+        {
+            if (ScreenSession.CleanName(box.Text) is not { } name) return;
+            flyout.Hide();
+            NameBox.Text = name;
+            SaveName(); // this profile's name from now on (not when --name was given for this run)
+            if (_session == s && name != s.DisplayName) await s.SetNameAsync(name);
+        }
+        save.Click += async (_, _) => await SaveAsync();
+        cancel.Click += (_, _) => flyout.Hide();
+        box.KeyDown += async (_, k) =>
+        {
+            if (k.Key != Windows.System.VirtualKey.Enter) return;
+            k.Handled = true;
+            await SaveAsync();
+        };
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(save);
+        var panel = new StackPanel { Spacing = 10 };
+        panel.Children.Add(new TextBlock { Text = "Your name", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
+        panel.Children.Add(new TextBlock { Text = "Shown to others in the screen. Up to 32 characters.", Opacity = 0.75, TextWrapping = TextWrapping.Wrap, MaxWidth = 260 });
+        panel.Children.Add(box);
+        panel.Children.Add(buttons);
+        flyout.Content = panel;
+        flyout.Opened += (_, _) =>
+        {
+            box.Focus(FocusState.Programmatic);
+            box.SelectAll();
+        };
+        flyout.ShowAt(anchor);
     }
 
     private void OnCloseScreenClick(object sender, RoutedEventArgs e)

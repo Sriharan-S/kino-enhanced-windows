@@ -87,6 +87,21 @@ public sealed class ScreenSession : IAsyncDisposable
     /// <summary>Convenience for enabling controls. The theatre enforces permissions regardless.</summary>
     public bool Can(string permission) => Self?.Can(permission) == true;
 
+    /// <summary>Additive features of this screen's theatre (from the welcome; empty on older theatres).</summary>
+    public IReadOnlyList<string> Features { get; private set; } = [];
+
+    /// <summary>The theatre lists <paramref name="feature"/> (<see cref="ProtocolInfo.Features"/>).</summary>
+    public bool Supports(string feature) => Features.Contains(feature);
+
+    /// <summary>
+    /// May this viewer see and share the code (C-6.11, protocol §4.5)? The same check whatever the theatre sends: older
+    /// theatres send everyone the current code, but only <c>screen.invite</c> holders are shown it.
+    /// </summary>
+    public bool CanInvite => Can(Permissions.ScreenInvite);
+
+    /// <summary>The name sent in <c>hello</c> (joins and reconnects) and <c>name.set</c>.</summary>
+    public string DisplayName => _name;
+
     public event Action<Item?>? ItemChanged;
     public event Action<IReadOnlyList<Item>>? PlaylistChanged;
     public event Action<ChatMessage>? ChatReceived;
@@ -214,6 +229,7 @@ public sealed class ScreenSession : IAsyncDisposable
     private void ApplyWelcome(Welcome w, bool notify)
     {
         Joined = w;
+        Features = w.Features ?? [];
         Screen = w.Screen;
         Code = w.Screen.Code;
         CurrentItem = w.Item;
@@ -326,6 +342,37 @@ public sealed class ScreenSession : IAsyncDisposable
     public Task LoadUrlAsync(string url, string name, double? duration) =>
         _conn.SendAsync("load", new { kind = "url", name, duration, url });
 
+    /// <summary>"Open now" (C-13.10): inserts the item after the current one and makes it current, paused at 0.</summary>
+    public Task LoadAsync(NewItem item) =>
+        _conn.SendAsync("load", new { kind = item.Kind, name = item.Name, duration = item.Duration, url = item.Url });
+
+    // ---- Display name (C-3.2) -------------------------------------------------------------------
+
+    /// <summary>
+    /// A display name as the theatre keeps it: runs of whitespace become one space, trimmed, at most 32 characters.
+    /// Null when nothing is left.
+    /// </summary>
+    public static string? CleanName(string? name)
+    {
+        if (name is null) return null;
+        string t = System.Text.RegularExpressions.Regex.Replace(name, @"[\u0000-\u001F\u007F]", "");
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"\s+", " ").Trim();
+        if (t.Length > 32) t = t[..32].TrimEnd();
+        return t.Length == 0 ? null : t;
+    }
+
+    /// <summary>
+    /// Changes your name in the screen now, on theatres with <c>name.set</c> (C-3.2); later <c>hello</c>s (reconnects)
+    /// carry it too. False when the theatre can't (the name then applies from the next join) or the name is empty.
+    /// </summary>
+    public async Task<bool> SetNameAsync(string name)
+    {
+        if (CleanName(name) is not { } clean || !Supports(ProtocolInfo.Features.NameSet)) return false;
+        _name = clean;
+        await _conn.SendAsync("name.set", new { name = clean });
+        return true;
+    }
+
     // ---- Playlist (§13) ----------------------------------------------------------------------
 
     /// <summary>A playlist entry to add. Local files share only their name and duration, never the path.</summary>
@@ -397,7 +444,7 @@ public sealed class ScreenSession : IAsyncDisposable
 
     /// <summary>Changes screen settings (<c>screen.settings</c>). Only the given fields change; a password is needed to go private.</summary>
     public Task UpdateSettingsAsync(string? name = null, bool? isPrivate = null, string? password = null, bool? hidden = null,
-                                    int? maxViewers = null, bool? showDevices = null) =>
+                                    int? maxViewers = null, bool? showDevices = null, bool? showNowPlaying = null) =>
         _conn.SendAsync("settings.update", new
         {
             name,
@@ -406,6 +453,7 @@ public sealed class ScreenSession : IAsyncDisposable
             hidden,
             maxViewers,
             showDevices,
+            showNowPlaying, // only where the theatre has lobby.nowPlaying (ScreenInfo.ShowNowPlaying not null), C-4.8
         });
 
     /// <summary>New screen code (<c>screen.invite</c>); the old code and links stop working.</summary>

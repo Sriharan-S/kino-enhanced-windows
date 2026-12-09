@@ -15,6 +15,14 @@ public sealed class LobbyRow(LobbyEntry entry)
         $"code {Entry.Screen.Code}" +
         (Entry.IsFull ? " · full" : "");
 
+    /// <summary>"Now playing: <title>" when the host shows it (public screens, C-4.8), else "".</summary>
+    public string NowPlaying => Entry.Screen.NowPlaying is { Length: > 0 } title ? $"Now playing: {title}" : "";
+
+    /// <summary>The whole title, for the tooltip of a line cut short.</summary>
+    public string NowPlayingTitle => Entry.Screen.NowPlaying ?? "";
+
+    public Visibility NowPlayingVisibility => NowPlaying.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
     public string Theatre => Entry.Theatre.Name;
 
     public string Viewers => $"{Entry.Screen.Viewers}/{Entry.Screen.MaxViewers}";
