@@ -12,6 +12,9 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
       Start menu.
 - [ ] The portable zip runs from a folder of its own.
 - [ ] About shows the version you're releasing.
+- [ ] **Update from the previous release:** its lobby offers this version; Update now downloads, installs (or replaces
+      the portable copy) and restarts Kino, which says "Kino updated to <version>" once. Check for updates then says
+      "Kino is up to date".
 - [ ] The window can't be made smaller than 720 × 480; resizing and moving between displays keep the video in place.
 
 ## 2. Screens
@@ -19,6 +22,10 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
 - [ ] Create a public screen; the lobby lists it with its theatre.
 - [ ] Join it from another device with the invite link, and with the code typed in.
 - [ ] A private screen asks for the password; a wrong one is refused with a reason; rejoining later doesn't ask again.
+- [ ] Change name… on your own row in Viewers: the other device sees the new name at once.
+- [ ] A viewer without "See and regenerate the invite code" sees no code, link or New code; the host's New code
+      reaches only those who may invite.
+- [ ] "Show what's playing in the lobby" on a public screen: the lobby card says "Now playing: …".
 - [ ] Leave: back to the lobby; the other device sees you go.
 
 ## 3. Playback and sync
@@ -30,16 +37,21 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
       sync". Lock the PC for a minute, unlock: it catches up on its own.
 - [ ] Fullscreen (F, double-click): the controls fade after 3 s and the pointer hides; Esc leaves.
 - [ ] A viewer without the file sees "Pick your file"; dropping the file on the video makes it their copy.
+- [ ] A file watched before offers "Resume from m:ss" when the screen starts it; nothing moves until it's clicked.
+- [ ] The display doesn't sleep while a film plays, and may again once it's paused.
+- [ ] Wi-Fi off for 10 s while playing: "Reconnecting… (playback continues)", then back in step without rejoining.
 
 ## 4. Chat and reactions
 
-- [ ] Messages and a GIF both ways; with the chat closed or in fullscreen they pop up bottom right.
+- [ ] Messages and a GIF both ways; with the chat closed or in fullscreen they pop up at the bottom left of the
+      video; clicking one opens the chat.
 - [ ] A reaction floats up from the bottom on both devices.
 - [ ] Mute someone's pop-ups, then hide them, from the viewers list; show them again.
 
 ## 5. Subtitles and YouTube
 
-- [ ] A same-named `.srt` next to the video is offered; sharing it reaches the other device; style and offset apply.
+- [ ] A same-named `.srt` next to the video is offered as "Next to the video" (not turned on by itself); sharing
+      it reaches the other device; style, outline colour and offset apply.
 - [ ] A YouTube link plays on both, in step; pause and seek follow.
 
 ## 6. Leave and uninstall
