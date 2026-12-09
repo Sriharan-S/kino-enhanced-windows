@@ -3,7 +3,7 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
-## Unreleased
+## 0.4.0 — 2026-12-09
 
 - **Change your name in a screen:** your own row in Viewers has "Change name…". The new name shows for everyone at
   once (chat says "… is now called …"), stays after a reconnect, and is kept for next time. Needs an up-to-date

@@ -170,8 +170,8 @@ public sealed partial class MainWindow
     /// </summary>
     private void OnChangeNameClick(object sender, RoutedEventArgs e)
     {
-        if (_session is not { } s || sender is not FrameworkElement anchor) return;
-        var flyout = new Flyout { ShouldConstrainToRootBounds = false, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+        if (_session is not { } s) return;
+        var flyout = new Flyout { ShouldConstrainToRootBounds = false, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.LeftEdgeAlignedTop };
         var box = new TextBox { PlaceholderText = "Name", MaxLength = 32, Text = s.DisplayName, Width = 260 };
         var save = new Button { Content = "Save", Style = (Style)Application.Current.Resources["AccentButtonStyle"], IsEnabled = box.Text.Trim().Length > 0 };
         var cancel = new Button { Content = "Cancel" };
@@ -208,7 +208,7 @@ public sealed partial class MainWindow
             box.Focus(FocusState.Programmatic);
             box.SelectAll();
         };
-        flyout.ShowAt(anchor);
+        flyout.ShowAt(ViewersList); // the list, not the row: rows are rebuilt whenever the viewers change
     }
 
     private void OnCloseScreenClick(object sender, RoutedEventArgs e)
