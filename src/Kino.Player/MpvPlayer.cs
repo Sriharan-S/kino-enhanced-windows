@@ -15,7 +15,9 @@ public sealed class MpvPlayer : IDisposable, IPlayback
 {
     private enum Prop : ulong { TimePos = 1, Duration, Pause, PausedForCache, Speed, EofReached, CoreIdle, Seeking }
 
-    private IntPtr _ctx;
+    private readonly IntPtr _ctx;
+    private volatile bool _closed;
+    private int _inFlight; // calls into libmpv in progress (any thread), so it is never destroyed under one
     private readonly Thread _eventThread;
     private volatile bool _stopping;
     private volatile bool _paused = true;
@@ -97,7 +99,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         if (paused != _paused) Diag.Add("player", $"{(paused ? "pause" : "play")} at {GetPosition():0.000}");
         _paused = paused; // optimistic; the observed property confirms it shortly after
         int flag = paused ? 1 : 0;
-        LibMpv.SetProperty(_ctx, "pause", LibMpv.Format.Flag, ref flag);
+        Call(ctx => LibMpv.SetProperty(ctx, "pause", LibMpv.Format.Flag, ref flag));
     }
 
     public void SeekAbsolute(double seconds)
@@ -115,15 +117,15 @@ public sealed class MpvPlayer : IDisposable, IPlayback
             Diag.Add("player", $"speed {speed:0.0000}");
             _loggedSpeed = speed;
         }
-        LibMpv.SetProperty(_ctx, "speed", LibMpv.Format.Double, ref speed);
+        Call(ctx => LibMpv.SetProperty(ctx, "speed", LibMpv.Format.Double, ref speed));
     }
 
-    public void SetVolume(double percent) => LibMpv.SetProperty(_ctx, "volume", LibMpv.Format.Double, ref percent);
+    public void SetVolume(double percent) => Call(ctx => LibMpv.SetProperty(ctx, "volume", LibMpv.Format.Double, ref percent));
 
     public void SetMuted(bool muted)
     {
         int flag = muted ? 1 : 0;
-        LibMpv.SetProperty(_ctx, "mute", LibMpv.Format.Flag, ref flag);
+        Call(ctx => LibMpv.SetProperty(ctx, "mute", LibMpv.Format.Flag, ref flag));
     }
 
     // ---- Picture (local only, spec §16) -----------------------------------------------------
@@ -144,7 +146,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
 
     /// <summary>The picture's display aspect ratio, once a video is loaded.</summary>
     public double? VideoAspect =>
-        LibMpv.GetProperty(_ctx, "video-params/aspect", LibMpv.Format.Double, out var a) >= 0 && a > 0 ? a : null;
+        Call(ctx => LibMpv.GetProperty(ctx, "video-params/aspect", LibMpv.Format.Double, out var a) >= 0 && a > 0 ? a : (double?)null, null);
 
     private static double? AspectOf(string ratio)
     {
@@ -160,7 +162,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     public IReadOnlyList<Track> Tracks(string type)
     {
         var list = new List<Track>();
-        if (LibMpv.GetProperty(_ctx, "track-list/count", LibMpv.Format.Double, out double count) < 0) return list;
+        if (GetDouble("track-list/count") is not { } count) return list;
         for (int i = 0; i < (int)count; i++)
         {
             if (GetString($"track-list/{i}/type") != type) continue;
@@ -178,10 +180,10 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     public IReadOnlyList<(double Time, string? Title)> Chapters()
     {
         var list = new List<(double, string?)>();
-        if (LibMpv.GetProperty(_ctx, "chapter-list/count", LibMpv.Format.Double, out double count) < 0) return list;
+        if (GetDouble("chapter-list/count") is not { } count) return list;
         for (int i = 0; i < (int)count; i++)
         {
-            if (LibMpv.GetProperty(_ctx, $"chapter-list/{i}/time", LibMpv.Format.Double, out double t) < 0 || !double.IsFinite(t)) continue;
+            if (GetDouble($"chapter-list/{i}/time") is not { } t || !double.IsFinite(t)) continue;
             list.Add((t, GetString($"chapter-list/{i}/title")));
         }
         return list;
@@ -209,16 +211,21 @@ public sealed class MpvPlayer : IDisposable, IPlayback
 
     public string? GetString(string name)
     {
-        IntPtr p = LibMpv.GetPropertyString(_ctx, name);
-        if (p == IntPtr.Zero) return null;
-        try { return Marshal.PtrToStringUTF8(p); }
-        finally { LibMpv.Free(p); }
+        return Call(ctx =>
+        {
+            IntPtr p = LibMpv.GetPropertyString(ctx, name);
+            if (p == IntPtr.Zero) return null;
+            try { return Marshal.PtrToStringUTF8(p); }
+            finally { LibMpv.Free(p); }
+        }, (string?)null);
     }
 
-    private void SetString(string name, string value) => LibMpv.SetPropertyString(_ctx, name, value);
+    private void SetString(string name, string value) => Call(ctx => LibMpv.SetPropertyString(ctx, name, value));
 
-    public double GetPosition() =>
-        LibMpv.GetProperty(_ctx, "time-pos", LibMpv.Format.Double, out var v) >= 0 ? v : double.NaN;
+    public double GetPosition() => GetDouble("time-pos") ?? double.NaN;
+
+    private double? GetDouble(string name) =>
+        Call(ctx => LibMpv.GetProperty(ctx, name, LibMpv.Format.Double, out double v) >= 0 ? v : (double?)null, null);
 
     // ---- Internals ------------------------------------------------------------------------
 
@@ -230,7 +237,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         try
         {
             for (int i = 0; i < args.Length; i++) ptrs[i] = Marshal.StringToCoTaskMemUTF8(args[i]);
-            int rc = LibMpv.Command(_ctx, ptrs);
+            int rc = Call(ctx => LibMpv.Command(ctx, ptrs), 0);
             if (rc < 0) Error?.Invoke($"{args[0]} failed: {LibMpv.Error(rc)}");
         }
         finally
@@ -338,13 +345,58 @@ public sealed class MpvPlayer : IDisposable, IPlayback
 
     private static double ReadDouble(IntPtr p) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(p));
 
-    public void Dispose()
+    // ---- Calls and shutdown -------------------------------------------------------------------------------
+
+    /// <summary>Calls libmpv unless the player has been shut down; <paramref name="closed"/> then.</summary>
+    private T Call<T>(Func<IntPtr, T> call, T closed)
     {
-        if (_ctx == IntPtr.Zero) return;
-        _stopping = true;
-        LibMpv.Wakeup(_ctx);
-        _eventThread.Join(TimeSpan.FromSeconds(2));
-        LibMpv.TerminateDestroy(_ctx);
-        _ctx = IntPtr.Zero;
+        Interlocked.Increment(ref _inFlight);
+        try { return _closed ? closed : call(_ctx); }
+        finally { Interlocked.Decrement(ref _inFlight); }
     }
+
+    private void Call(Action<IntPtr> call)
+    {
+        Interlocked.Increment(ref _inFlight);
+        try { if (!_closed) call(_ctx); }
+        finally { Interlocked.Decrement(ref _inFlight); }
+    }
+
+    /// <summary>
+    /// Ends libmpv (closing Kino). From then on every call does nothing. libmpv is destroyed on a thread of its own:
+    /// <c>mpv_terminate_destroy</c> waits for its video thread, which destroys its window inside the video host and so
+    /// needs answers from the UI thread; called on the UI thread with a plain wait, that never finished and Kino never
+    /// exited (0.4.0's freeze after closing). <paramref name="wait"/> waits for it on the caller's thread (the UI thread
+    /// passes <see cref="NativeWait.PumpingSentMessages"/>). True if libmpv finished within <paramref name="timeout"/>;
+    /// if not, it is left to the process exit.
+    /// </summary>
+    public bool Shutdown(TimeSpan timeout, Func<WaitHandle, TimeSpan, bool>? wait = null)
+    {
+        if (_closed) return _terminated;
+        _closed = true;
+        _stopping = true;
+        var done = new ManualResetEvent(false);
+        void Terminate()
+        {
+            try
+            {
+                // Calls that started before _closed finish first (they are short), and the event thread leaves mpv_wait_event.
+                for (int i = 0; i < 100 && Volatile.Read(ref _inFlight) > 0; i++) Thread.Sleep(5);
+                LibMpv.Wakeup(_ctx);
+                if (!_eventThread.Join(TimeSpan.FromSeconds(1))) return; // still inside libmpv: never destroy under it
+                LibMpv.TerminateDestroy(_ctx);
+                _terminated = true;
+            }
+            catch (Exception e) { Diag.Add("player", $"shutdown failed: {e.Message}"); }
+            finally { done.Set(); }
+        }
+        new Thread(Terminate) { IsBackground = true, Name = "mpv-terminate" }.Start();
+        bool finished = (wait ?? ((h, t) => h.WaitOne(t)))(done, timeout);
+        Diag.Add("player", finished ? (_terminated ? "shut down" : "shut down without destroying libmpv") : "shutdown timed out");
+        return finished && _terminated;
+    }
+
+    private volatile bool _terminated;
+
+    public void Dispose() => Shutdown(TimeSpan.FromSeconds(3));
 }

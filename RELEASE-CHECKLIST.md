@@ -31,6 +31,8 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
 ## 3. Playback and sync
 
 - [ ] Add a file (button, and dragged from Explorer onto the video: the hint says what will happen); it plays on both.
+- [ ] Add a Google Drive download link (`drive.usercontent.google.com/download?…`): the item is named after the file,
+      not "download", and it plays on both (or a link that doesn't play says why, never "a web page" for a video).
 - [ ] Play, pause, seek on the bar and with the arrow keys: the other device follows within a second.
 - [ ] Media keys and Windows' media overlay (volume flyout) show the item and pause/play the screen.
 - [ ] **5-minute sync check:** both devices playing, side by side; no jumps, no audible echo, the overlay stays "In
@@ -43,8 +45,9 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
 
 ## 4. Chat and reactions
 
-- [ ] Messages and a GIF both ways; with the chat closed or in fullscreen they pop up at the bottom left of the
-      video; clicking one opens the chat.
+- [ ] Messages and a GIF both ways; with the chat closed or in fullscreen they pop up at the bottom right of the
+      video, newest at the bottom, with notices moving left of them; clicking one opens the chat. In fullscreen a new
+      pop-up has an outline in the sender's colour and a ring that pulses twice and fades.
 - [ ] A reaction floats up from the bottom on both devices.
 - [ ] Mute someone's pop-ups, then hide them, from the viewers list; show them again.
 
@@ -57,6 +60,8 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
 ## 6. Leave and uninstall
 
 - [ ] Close Kino while in a screen: the other device sees you leave.
+- [ ] Close Kino while a film plays, windowed (the X) and in fullscreen (Alt+F4): within a few seconds Kino.exe is
+      gone from Task Manager, and clicking other windows works (no error sound). The same after an in-app update.
 - [ ] Uninstall from Settings, Apps: Kino is gone from the Start menu. (Your settings stay in
       `%LOCALAPPDATA%\Kino` unless you remove them.)
 

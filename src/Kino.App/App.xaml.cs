@@ -53,6 +53,10 @@ public partial class App : Application
 
         _instance = new SingleInstance(options.Profile);
         _instance.Listen(forwarded => _window.DispatcherQueue.TryEnqueue(() => _window.OnForwardedLaunch(LaunchOptions.Parse(forwarded))));
-        _window.Closed += (_, _) => _instance.Dispose();
+        _window.Closed += (_, _) =>
+        {
+            _instance.Dispose();
+            Exit(); // the window has ended everything (MainWindow.Shutdown.cs); end the app too, not only the window
+        };
     }
 }

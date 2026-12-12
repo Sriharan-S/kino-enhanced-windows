@@ -336,11 +336,9 @@ public sealed class ScreenSession : IAsyncDisposable
     public Task PauseAsync() => _conn.SendAsync("pause");
     public Task SeekAsync(double seconds) => _conn.SendAsync("seek", new { to = seconds });
 
-    public Task LoadLocalAsync(string fileName, double? duration) =>
-        _conn.SendAsync("load", new { kind = "local", name = fileName, duration });
+    public Task LoadLocalAsync(string fileName, double? duration) => LoadAsync(NewItem.Local(fileName, duration));
 
-    public Task LoadUrlAsync(string url, string name, double? duration) =>
-        _conn.SendAsync("load", new { kind = "url", name, duration, url });
+    public Task LoadUrlAsync(string url, string name, double? duration) => LoadAsync(NewItem.Link(url, name, duration));
 
     /// <summary>"Open now" (C-13.10): inserts the item after the current one and makes it current, paused at 0.</summary>
     public Task LoadAsync(NewItem item) =>
@@ -375,12 +373,17 @@ public sealed class ScreenSession : IAsyncDisposable
 
     // ---- Playlist (§13) ----------------------------------------------------------------------
 
-    /// <summary>A playlist entry to add. Local files share only their name and duration, never the path.</summary>
+    /// <summary>
+    /// A playlist entry to add. Local files share only their name and duration, never the path. The factories always give
+    /// a name the theatre takes: cleaned, at most 200 characters, never empty (<see cref="Media.LinkName"/>).
+    /// </summary>
     public sealed record NewItem(string Kind, string Name, double? Duration, string? Url = null)
     {
-        public static NewItem Local(string fileName, double? duration) => new("local", fileName, duration);
-        public static NewItem Link(string url, string name, double? duration = null) => new("url", name, duration, url);
-        public static NewItem YouTube(string videoId, string name, double? duration = null) => new("youtube", name, duration, Media.YouTube.WatchUrl(videoId));
+        public static NewItem Local(string fileName, double? duration) => new("local", Media.LinkName.Safe(fileName, "Video file", Media.LinkName.TheatreMaxLength), duration);
+        public static NewItem Link(string url, string name, double? duration = null) =>
+            new("url", Media.LinkName.Clean(name) ?? Media.LinkName.For(url), duration, url);
+        public static NewItem YouTube(string videoId, string name, double? duration = null) =>
+            new("youtube", Media.LinkName.Safe(name, "YouTube video"), duration, Media.YouTube.WatchUrl(videoId));
     }
 
     public Task AddToPlaylistAsync(IEnumerable<NewItem> items, int? at = null) =>

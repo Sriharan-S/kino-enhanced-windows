@@ -66,6 +66,7 @@ public sealed partial class VideoHost : IDisposable
         get => _visible;
         set
         {
+            if (Hwnd == IntPtr.Zero || (_closing && value)) return; // closing: it stays hidden
             _visible = value;
             ShowWindow(Hwnd, value ? SW_SHOWNA : SW_HIDE);
         }
@@ -86,9 +87,12 @@ public sealed partial class VideoHost : IDisposable
     }
 
     /// <summary>Position in physical pixels relative to the parent window's client area. Keeps the host on top.</summary>
-    public void SetBounds(int x, int y, int width, int height) =>
+    public void SetBounds(int x, int y, int width, int height)
+    {
+        if (Hwnd == IntPtr.Zero || _closing) return;
         SetWindowPos(Hwnd, HWND_TOP, x, y, Math.Max(1, width), Math.Max(1, height),
                      SWP_NOACTIVATE | (_visible ? SWP_SHOWWINDOW : 0));
+    }
 
     /// <summary>
     /// Windows that libmpv (or a driver) creates inside the host would take the mouse; disabled, they let it through to
@@ -96,6 +100,7 @@ public sealed partial class VideoHost : IDisposable
     /// </summary>
     public int ReleaseChildInput()
     {
+        if (_closing) return 0;
         int n = 0;
         for (IntPtr child = FindWindowExW(Hwnd, IntPtr.Zero, null, null); child != IntPtr.Zero;
              child = FindWindowExW(Hwnd, child, null, null))
@@ -105,6 +110,32 @@ public sealed partial class VideoHost : IDisposable
             n++;
         }
         return n;
+    }
+
+    private bool _closing;
+
+    /// <summary>
+    /// The first step of closing Kino, before libmpv ends: gives libmpv's windows their input back (a disabled window
+    /// that outlives its process's UI answers every click with the error sound; <see cref="ReleaseChildInput"/> no
+    /// longer runs after this) and hides the host, and with it everything libmpv drew, so nothing of the video can stay
+    /// on screen whatever happens next.
+    /// </summary>
+    public void PrepareForShutdown()
+    {
+        _closing = true;
+        if (Hwnd == IntPtr.Zero) return;
+        for (IntPtr child = FindWindowExW(Hwnd, IntPtr.Zero, null, null); child != IntPtr.Zero;
+             child = FindWindowExW(Hwnd, child, null, null))
+            if (!IsWindowEnabled(child)) EnableWindow(child, true);
+        Visible = false;
+    }
+
+    /// <summary>Takes back the file drop registration (closing Kino), without destroying the window.</summary>
+    public void RevokeFileDrops()
+    {
+        if (!_dropsRegistered || Hwnd == IntPtr.Zero) return;
+        _dropsRegistered = false;
+        FileDropTarget.Revoke(Hwnd);
     }
 
     private bool _dropsRegistered;
@@ -150,7 +181,7 @@ public sealed partial class VideoHost : IDisposable
         if (Hwnd != IntPtr.Zero)
         {
             Hosts.Remove(Hwnd);
-            if (_dropsRegistered) FileDropTarget.Revoke(Hwnd);
+            RevokeFileDrops();
             DestroyWindow(Hwnd);
         }
         Hwnd = IntPtr.Zero;

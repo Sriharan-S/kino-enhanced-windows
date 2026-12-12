@@ -115,18 +115,10 @@ public sealed partial class MainWindow : Window
             await LoadTheatresAsync();
             await AutoStartAsync();
         };
-        Closed += async (_, _) =>
-        {
-            _lobbyTimer?.Stop();
-            _awake.Release();
-            if (_session is not null) await _session.DisposeAsync();
-            RememberPosition();
-            _prefs.Save(_prefsFile);
-            _syncLog?.Dispose();
-            DisposeMediaControls();
-            _player.Dispose();
-            _videoHost.Dispose();
-        };
+        // Everything ends while the window still exists, synchronously (MainWindow.Shutdown.cs). Closing comes from the X,
+        // Alt+F4 and the taskbar; Window.Close() (after an update) only raises Closed, so that ends it too.
+        AppWindow.Closing += (_, _) => ShutDown();
+        Closed += (_, _) => ShutDown();
 
         if (options.SyncLog is not null)
         {
@@ -372,7 +364,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Keeps the native video window and the overlay popup aligned with the XAML layout.</summary>
     private void LayoutOverlays()
     {
-        if (VideoArea.XamlRoot is null) return;
+        if (VideoArea.XamlRoot is null || _closing) return;
         double scale = VideoArea.XamlRoot.RasterizationScale;
         Point origin = VideoArea.TransformToVisual(null).TransformPoint(new Point(0, 0));
 
@@ -386,8 +378,8 @@ public sealed partial class MainWindow : Window
         OverlayPopup.VerticalOffset = origin.Y + 16 + top;
         NoticePopup.HorizontalOffset = origin.X + Math.Max(16, VideoArea.ActualWidth / 2 - 170);
         NoticePopup.VerticalOffset = origin.Y + 24 + top;
-        double pops = LayoutChatPops(origin, bottom); // bottom left
-        LayoutToasts(origin, bottom, pops > 0 ? 16 + ChatPopStack.ActualWidth : double.NegativeInfinity, pops);
+        var pops = LayoutChatPops(origin, bottom); // bottom right
+        LayoutToasts(origin, bottom, pops.Width, pops.Height);
     }
 
     private void OnPosition(double pos)
@@ -418,18 +410,26 @@ public sealed partial class MainWindow : Window
         {
             ShowLobby(false);
             if (!pathOrUrl.Contains("://")) _ = OfferFilesAsync([pathOrUrl], addToPlaylist: true, openNow: true);
-            else if (s.Can(Permissions.PlaylistAddExternal)) _ = s.AddToPlaylistAsync([ScreenSession.NewItem.Link(pathOrUrl, pathOrUrl)]);
+            else if (s.Can(Permissions.PlaylistAddExternal) && Uri.TryCreate(pathOrUrl, UriKind.Absolute, out var uri))
+                _ = AddOpenedLinkAsync(s, uri);
             return;
         }
         _loadedPath = pathOrUrl;
         _loadingPath = null;
-        _loadedFileName = pathOrUrl.Contains("://") ? pathOrUrl : Path.GetFileName(pathOrUrl);
+        _loadedFileName = pathOrUrl.Contains("://") ? LinkName.For(pathOrUrl) : Path.GetFileName(pathOrUrl);
         _duration = 0;
         _player.Load(pathOrUrl);
         ClearStickyToasts();
         UpdateTitle();
         ShowLobby(false);
         _player.SetPaused(false); // solo playback
+    }
+
+    /// <summary>A link opened from outside (the command line, another launch): added, named as links added by hand are.</summary>
+    private async Task AddOpenedLinkAsync(ScreenSession s, Uri uri)
+    {
+        var item = await LinkItemAsync(uri);
+        if (_session == s) await s.AddToPlaylistAsync([item]);
     }
 
     private async void OnPlayPauseClick(object sender, RoutedEventArgs e)

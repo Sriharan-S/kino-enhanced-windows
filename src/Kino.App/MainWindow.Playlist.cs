@@ -271,6 +271,11 @@ public sealed partial class MainWindow
             ShowPlaylistStatus("Enter a full https link: a YouTube video or a video file.");
             return;
         }
+        if (uri.AbsoluteUri.Length > LinkName.TheatreMaxUrl)
+        {
+            ShowPlaylistStatus($"That link is too long (over {LinkName.TheatreMaxUrl} characters). Use a shorter link to the video.");
+            return;
+        }
         AddLinkRow.Visibility = Visibility.Collapsed;
         ScreenSession.NewItem item;
         if (YouTube.VideoId(text) is { } videoId)
@@ -279,14 +284,29 @@ public sealed partial class MainWindow
         }
         else
         {
-            string name = Uri.UnescapeDataString(uri.Segments.LastOrDefault()?.Trim('/') ?? "");
-            if (name.Length == 0) name = uri.Host;
-            item = ScreenSession.NewItem.Link(uri.ToString(), name.Length > 200 ? name[..200] : name);
+            item = await LinkItemAsync(uri);
         }
         if (_session != s) return;
         // "Open now" (load) goes right after the current item and becomes current, paused at 0; Add appends.
         if (openNow) await s.LoadAsync(item);
         else await s.AddToPlaylistAsync([item]);
+    }
+
+    /// <summary>
+    /// A direct link as a playlist item, named by its server (<c>Content-Disposition</c>, as Google Drive gives it) or else
+    /// its path or host (<see cref="LinkName"/>). One request (<see cref="LinkProbe.ProbeAsync"/>, at most 4 s); offline,
+    /// the path or host. Never refused here: libmpv tries it, and a link that doesn't play says why then.
+    /// </summary>
+    private async Task<ScreenSession.NewItem> LinkItemAsync(Uri uri)
+    {
+        ShowPlaylistStatus("Checking the link…");
+        LinkAnswer answer;
+        try { answer = await LinkProbe.ProbeAsync(Http, uri.AbsoluteUri, TimeSpan.FromSeconds(4)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { answer = new LinkAnswer(LinkKind.Unknown); }
+        finally { ShowPlaylistStatus(null); }
+        Kino.Core.Diag.Add("media", $"link added: {answer.Kind}{(answer.FileName is null ? "" : ", named by the server")}");
+        // AbsoluteUri, not ToString(): that unescapes some characters (%20 becomes a space), so the link sent wasn't the one given.
+        return ScreenSession.NewItem.Link(uri.AbsoluteUri, LinkName.For(uri, answer.FileName));
     }
 
     // ---- The list ---------------------------------------------------------------------------------------

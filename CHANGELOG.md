@@ -3,6 +3,26 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## 0.4.1 — 2026-12-12
+
+- **Closing Kino no longer leaves the PC stuck:** after closing, clicks everywhere could give the error sound and the
+  windows that were open before stopped responding, because Kino didn't really exit: the video player was shut down
+  too late, in a way that could wait for ever, and its (invisible) video window stayed over the screen. Kino now hides
+  its window and ends the player, the pop-ups, the timers and the screen connection while the window is closing, never
+  waits on anything for more than a moment, and makes sure it has exited a few seconds later whatever happens. This
+  also lets an update replace Kino straight away.
+- **Google Drive download links get their real name, and aren't called a web page:** Drive answers a quick check
+  with an empty web page, so Kino said "That link is a web page" when such a link didn't play. Kino now also asks for
+  the first bytes of the file and only calls a link a web page when those are a web page too. A link you add (or
+  open) is named by the file name the server gives (for Drive, e.g. "Spider-Man 2 (2004) … .mkv" instead of
+  "download"), else by the end of the link, else by the site; names are tidied and kept to 200 characters, so the
+  theatre never refuses a link for its name. A link longer than the theatre allows (2048 characters) says so instead
+  of failing.
+- **Chat pop-ups at the bottom right:** others' messages now pop up at the bottom right of the video, newest at the
+  bottom (the owner's request; the same on every Kino). Notices at the bottom centre move left of them instead of
+  overlapping. In fullscreen, each new pop-up has an outline in the sender's colour and a ring that pulses briefly to
+  catch your eye (just shown for a moment, without the pulse, when Windows' animations are off).
+
 ## 0.4.0 — 2026-12-09
 
 - **Change your name in a screen:** your own row in Viewers has "Change name…". The new name shows for everyone at

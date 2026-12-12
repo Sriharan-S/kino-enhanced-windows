@@ -539,6 +539,7 @@ public sealed partial class MainWindow
     /// <summary>Every 200 ms: keep libmpv's windows from taking the mouse; in fullscreen, watch the pointer and hide when idle.</summary>
     private void OnChromeTick(DispatcherQueueTimer sender, object args)
     {
+        if (_closing) return;
         _videoHost.ReleaseChildInput();
         _awake.Update(IsPlaying); // only calls Windows when it changes
         if (!_fullscreen) return;
