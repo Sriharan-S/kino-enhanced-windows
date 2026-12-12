@@ -78,6 +78,8 @@ public sealed partial class MainWindow
         foreach (var t in new[] { _chromeTimer, _clickTimer, _lobbyTimer, _noticeTimer, _resumeTimer, _updateTimer, _popsNearTimer, _dropHintHide, _ytUiTimer })
             t?.Stop();
         _fade?.Stop();
+        StopPanelAnimation(); // the side panel's per-frame handler
+        StopGlow();
     }
 
     /// <summary>
@@ -89,8 +91,9 @@ public sealed partial class MainWindow
         ClearReactions();
         ChatPopStack.Children.Clear();
         ToastStack.Children.Clear();
-        foreach (var p in new[] { OverlayPopup, NoticePopup, ToastPopup, ChatPopPopup, DropPopup, TopBarPopup, BottomBarPopup, SeekPreviewPopup })
+        foreach (var p in new[] { OverlayPopup, NoticePopup, ToastPopup, ChatPopPopup, DropPopup, TopBarPopup, BottomBarPopup, SeekPreviewPopup, DialogPopup })
             p.IsOpen = false;
+        foreach (var p in _glowEdges) if (p is not null) p.IsOpen = false;
         if (Root.XamlRoot is { } root)
             foreach (var p in VisualTreeHelper.GetOpenPopupsForXamlRoot(root))
                 p.IsOpen = false;
