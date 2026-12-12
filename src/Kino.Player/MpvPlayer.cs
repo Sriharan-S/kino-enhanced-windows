@@ -62,6 +62,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         Set("hr-seek", "yes");                 // exact seeks
         Set("stop-screensaver", "no");         // Kino keeps the display awake itself while playing (KeepAwake, C-12.11)
         Set("sub-auto", "no");                 // a same-named subtitle file is offered, never turned on by itself (C-17.2)
+        foreach (var (name, value) in SubtitleStyle.MpvOptions) Set(name, value); // ASS subtitles take Kino's style too
 
         Check(LibMpv.Initialize(_ctx), "mpv_initialize");
         LibMpv.RequestLogMessages(_ctx, "warn"); // to name codecs we can't decode (spec §15.5)
@@ -204,7 +205,11 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     /// <summary>Local look and timing (spec §17.4).</summary>
     public void ApplySubtitleStyle(SubtitleStyle style, double offsetMs)
     {
-        foreach (var (name, value) in style.MpvProperties(offsetMs)) SetString(name, value);
+        foreach (var (name, value) in style.MpvProperties(offsetMs))
+        {
+            int rc = Call(ctx => LibMpv.SetPropertyString(ctx, name, value), 0);
+            if (rc < 0) Diag.Add("player", $"subtitle style: {name} refused ({LibMpv.Error(rc)})"); // never silently again
+        }
     }
 
     public void SelectAudio(int id) => SetString("aid", id.ToString(CultureInfo.InvariantCulture));

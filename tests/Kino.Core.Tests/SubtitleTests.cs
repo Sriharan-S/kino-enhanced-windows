@@ -8,16 +8,48 @@ public class SubtitleTests
     [Fact]
     public void Style_maps_to_libmpv_properties()
     {
-        var props = new SubtitleStyle { Size = 50, Colour = "#FFE34D", Outline = 2 }.MpvProperties(offsetMs: -250).ToDictionary();
+        var props = new SubtitleStyle { Font = "Georgia", Size = 50, Colour = "#FFE34D", Outline = 2, Position = 80 }.MpvProperties(offsetMs: -250).ToDictionary();
         Assert.Equal("-0.25", props["sub-delay"]);
+        Assert.Equal("Georgia", props["sub-font"]);
         Assert.Equal("50", props["sub-font-size"]);
         Assert.Equal("#FFE34D", props["sub-color"]);
+        Assert.Equal("2", props["sub-outline-size"]);
+        Assert.Equal("80", props["sub-pos"]);
         Assert.Equal("outline-and-shadow", props["sub-border-style"]);
         Assert.Equal("#00000000", props["sub-back-color"]);
 
         var boxed = new SubtitleStyle { Background = true, BackgroundOpacity = 0.5 }.MpvProperties(0).ToDictionary();
         Assert.Equal("background-box", boxed["sub-border-style"]);
-        Assert.Equal("#80000000", boxed["sub-back-color"]);
+        Assert.Equal("#80000000", boxed["sub-back-color"]); // alpha first
+    }
+
+    [Fact]
+    public void Only_current_libmpv_names_are_used()
+    {
+        // sub-border-color and sub-border-size are deprecated aliases since libmpv 0.38; sub-ass-override is an option set
+        // once before libmpv starts (changing it while playing left SRT subtitles in their old look).
+        var names = new SubtitleStyle().MpvProperties(0).Select(p => p.Name).ToList();
+        Assert.DoesNotContain("sub-border-color", names);
+        Assert.DoesNotContain("sub-border-size", names);
+        Assert.DoesNotContain("sub-ass-override", names);
+        Assert.Equal(names.Count, names.Distinct().Count());
+    }
+
+    [Fact]
+    public void Ass_subtitles_take_the_style_too()
+    {
+        // libmpv's default (scale) keeps an ASS file's own styles: the font, colour, size, outline and box were ignored.
+        Assert.Contains(("sub-ass-override", "force"), SubtitleStyle.MpvOptions);
+    }
+
+    [Fact]
+    public void Colours_are_hex_and_a_bad_saved_colour_falls_back()
+    {
+        var props = new SubtitleStyle { Colour = "yellow", OutlineColour = "#12" }.MpvProperties(0).ToDictionary();
+        Assert.Equal("#FFFFFF", props["sub-color"]);
+        Assert.Equal("#000000", props["sub-outline-color"]);
+        Assert.All(SubtitleStyle.Colours, c => Assert.Matches("^#[0-9A-F]{6}$", c.Hex));
+        Assert.All(SubtitleStyle.OutlineColours, c => Assert.Matches("^#[0-9A-F]{6}$", c.Hex));
     }
 
     [Fact]
@@ -32,14 +64,24 @@ public class SubtitleTests
     }
 
     [Fact]
-    public void The_outline_colour_is_the_border_colour_without_a_box()
+    public void The_outline_colour_is_the_outline_without_a_box_and_the_box_colour_with_one()
     {
         var outlined = new SubtitleStyle { OutlineColour = "#1A2A5A" }.MpvProperties(0).ToDictionary();
-        Assert.Equal("#1A2A5A", outlined["sub-border-color"]);
+        Assert.Equal("#1A2A5A", outlined["sub-outline-color"]);
         var boxed = new SubtitleStyle { OutlineColour = "#FFFFFF", Background = true, BackgroundOpacity = 1 }.MpvProperties(0).ToDictionary();
-        Assert.Equal("#FF000000", boxed["sub-border-color"]); // the box's colour
+        Assert.Equal("#FF000000", boxed["sub-outline-color"]); // the box's colour
+        Assert.Equal("#FF000000", boxed["sub-back-color"]);
         Assert.Contains(SubtitleStyle.OutlineColours, c => c.Hex == "#000000");
     }
+
+    [Theory]
+    [InlineData("hdmv_pgs_subtitle", true)]
+    [InlineData("dvd_subtitle", true)]
+    [InlineData("subrip", false)]
+    [InlineData("ass", false)]
+    [InlineData(null, false)]
+    public void Picture_subtitles_cant_be_restyled(string? codec, bool picture) =>
+        Assert.Equal(picture, SubtitleStyle.IsPictureCodec(codec));
 
     [Theory]
     [InlineData("Film.srt", "Film.mkv", true)]
