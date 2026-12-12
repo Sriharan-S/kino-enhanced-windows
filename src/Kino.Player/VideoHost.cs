@@ -86,12 +86,16 @@ public sealed partial class VideoHost : IDisposable
         }
     }
 
-    /// <summary>Position in physical pixels relative to the parent window's client area. Keeps the host on top.</summary>
-    public void SetBounds(int x, int y, int width, int height)
+    /// <summary>
+    /// Position in physical pixels relative to the parent window's client area. Keeps the host on top. <paramref name="live"/>:
+    /// one step of a resize animation (the side panel sliding, once per frame): the old pixels aren't copied to the new
+    /// place (SWP_NOCOPYBITS), since libmpv redraws the picture for the new size anyway, and a copied frame would smear.
+    /// </summary>
+    public void SetBounds(int x, int y, int width, int height, bool live = false)
     {
         if (Hwnd == IntPtr.Zero || _closing) return;
         SetWindowPos(Hwnd, HWND_TOP, x, y, Math.Max(1, width), Math.Max(1, height),
-                     SWP_NOACTIVATE | (_visible ? SWP_SHOWWINDOW : 0));
+                     SWP_NOACTIVATE | (_visible ? SWP_SHOWWINDOW : 0) | (live ? SWP_NOCOPYBITS : 0));
     }
 
     /// <summary>
@@ -213,7 +217,7 @@ public sealed partial class VideoHost : IDisposable
     private const uint CS_DBLCLKS = 0x0008;
     private const int BLACK_BRUSH = 4;
     private const uint WM_SETCURSOR = 0x0020, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203;
-    private const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
+    private const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040, SWP_NOCOPYBITS = 0x0100;
     private static readonly IntPtr HWND_TOP = IntPtr.Zero;
     private static readonly IntPtr IDC_ARROW = 32512;
     private const int SW_HIDE = 0, SW_SHOWNA = 8;

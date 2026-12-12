@@ -42,7 +42,7 @@ public sealed partial class MainWindow
     private long _lastSeekKeyAt;
     private bool _muted;
     private IReadOnlyList<(double Time, string? Title)> _chapters = [];
-    private readonly bool _animations = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+    private readonly bool _animations = Anim.Enabled;
 
     /// <summary>The display stays on while something plays, here or in the screen (C-12.11).</summary>
     private readonly KeepAwake _awake = new(DisplayAwake.Set);
@@ -57,7 +57,7 @@ public sealed partial class MainWindow
         _chromeTimer.Tick += OnChromeTick;
         _chromeTimer.Start();
 
-        foreach (var f in new FlyoutBase[] { PictureFlyout, SubtitlesFlyout, AudioMenu, BoostFlyout })
+        foreach (var f in new FlyoutBase[] { PictureFlyout, SubtitlesFlyout, AudioMenu, BoostFlyout, EmojiFlyout })
         {
             f.Opened += (_, _) => { _openFlyouts++; Activity(); };
             f.Closed += (_, _) => { _openFlyouts = Math.Max(0, _openFlyouts - 1); Activity(); };
@@ -91,21 +91,26 @@ public sealed partial class MainWindow
         SessionText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>What's playing, in the top bar and as the window's title (taskbar, Alt+Tab): "&lt;item&gt; – Kino", or "Kino".</summary>
     private void UpdateTitle()
     {
         string? name = _session is { } s ? s.CurrentItem?.Name : _loadedFileName;
         TitleText.Text = string.IsNullOrWhiteSpace(name) ? "Kino" : name;
         ToolTipService.SetToolTip(TitleText, string.IsNullOrWhiteSpace(name) ? null : name);
+        string title = Kino.Core.Ui.WindowTitle.For(name, _opt.Profile);
+        if (Title != title) Title = title;
         UpdateMediaControls();
     }
 
-    /// <summary>"3 viewers | Movie night | 42 ms ● Aurora", the title, and which buttons apply.</summary>
+    /// <summary>The room pill ("Movie night · Aurora · 42 ms"), the title, and which buttons apply.</summary>
     private void UpdateSessionChrome()
     {
         UpdateTitle();
         bool inScreen = _session is not null;
         SessionInfo.Visibility = inScreen ? Visibility.Visible : Visibility.Collapsed;
         LeaveButton.Visibility = inScreen ? Visibility.Visible : Visibility.Collapsed;
+        // In a screen the only way back to the lobby is Leave (owner request 2026-12-12); playing alone, Lobby goes home.
+        LobbyButton.Visibility = inScreen ? Visibility.Collapsed : Visibility.Visible;
         ChatButton.IsEnabled = PlaylistButton.IsEnabled = inScreen;
         UpdateRail();
         if (_session is not { } s)
@@ -114,15 +119,13 @@ public sealed partial class MainWindow
             BackButton.IsEnabled = ForwardButton.IsEnabled = true;
             return;
         }
-        int count = s.Viewers.Count;
-        ViewersCountButton.Content = $"{count} viewer{(count == 1 ? "" : "s")}";
         ScreenNameText.Text = s.Screen?.Name ?? "";
         string role = s.IsHost ? "the host"
             : s.Self?.ActingHost == true ? "acting host"
             : s.Self?.CoHost is not null ? "a co-host"
             : "a viewer";
         // The code only for screen.invite holders (C-6.11).
-        ToolTipService.SetToolTip(ScreenNameText, s.CanInvite ? $"Screen code {s.Code} · you are {role}" : $"You are {role}");
+        ToolTipService.SetToolTip(SessionInfo, Kino.Core.Ui.RoomPill.ToolTip(role, s.CanInvite ? s.Code : null));
         TheatreText.Text = _sessionTheatre?.Name ?? "";
         UpdatePing();
 
@@ -132,24 +135,19 @@ public sealed partial class MainWindow
         BackButton.IsEnabled = ForwardButton.IsEnabled = s.Can(Permissions.PlaybackSeek);
     }
 
-    private SolidColorBrush? _pingGood, _pingFair, _pingPoor, _pingNone;
-
+    /// <summary>The pill's ping; "Reconnecting…" in its place while the connection is down (C-19.3), fullscreen too.</summary>
     private void UpdatePing()
     {
         if (_session is not { } s) return;
         double rtt = s.Clock.RttMs;
-        PingText.Text = double.IsNaN(rtt) ? "– ms" : $"{rtt:0} ms";
-        // Reconnecting (C-19.3): "Reconnecting…" in the pill and an amber dot, as the web; the pill is in the fullscreen bar too.
+        PingText.Text = Kino.Core.Ui.RoomPill.Ping(rtt);
+        PingText.Visibility = s.IsReconnecting ? Visibility.Collapsed : Visibility.Visible;
         ReconnectingText.Visibility = s.IsReconnecting ? Visibility.Visible : Visibility.Collapsed;
-        PingDot.Fill = s.IsReconnecting ? _pingFair ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 252, 225, 0))
-            : double.IsNaN(rtt) ? _pingNone ??= new SolidColorBrush(Colors.Gray)
-            : rtt <= 100 ? _pingGood ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 108, 203, 95))
-            : rtt <= 250 ? _pingFair ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 252, 225, 0))
-            : _pingPoor ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 153, 164));
+        AutomationProperties.SetName(ScreenNameText,
+            Kino.Core.Ui.RoomPill.AccessibleName(s.Screen?.Name ?? "", _sessionTheatre?.Name ?? "", rtt, s.IsReconnecting));
     }
 
-    // The bottom bar's panel tabs and the viewer count open a tab; the open tab stays open (only the panel's close
-    // button folds it, as on the web).
+    // The bottom bar's panel tabs open a tab; the open tab stays open (only the panel's close button folds it, as on the web).
     private void OnViewersCountClick(object sender, RoutedEventArgs e) => OpenSideTab(ViewersTab, toggle: false);
 
     private void OnChatButtonClick(object sender, RoutedEventArgs e) => OpenSideTab(ChatTab, toggle: false);
@@ -159,25 +157,83 @@ public sealed partial class MainWindow
     /// <summary>Opens the side panel on a tab; the same button again closes it.</summary>
     private void OpenSideTab(SelectorBarItem tab, bool toggle = true)
     {
-        bool open = SideColumn.Width.Value > 0;
-        if (open && toggle && SideTabs.SelectedItem == tab)
+        if (SidePanelOpen && toggle && SideTabs.SelectedItem == tab)
         {
-            SideColumn.Width = new GridLength(0);
-            UpdateRail();
+            OpenSidePanel(false);
             return;
         }
-        SideColumn.Width = new GridLength(SidePanelWidth);
+        OpenSidePanel(true); // first: the chat box takes the focus on the tab change
         if (SideTabs.SelectedItem != tab) SideTabs.SelectedItem = tab; // the tab change does the rest
         else if (tab == ChatTab) ClearUnread();
         if (tab == ViewersTab) RenderViewers();
-        UpdateRail();
     }
 
     /// <summary>The side panel's close button: folds the panel; the bottom bar's tabs open it again.</summary>
-    private void OnSideCloseClick(object sender, RoutedEventArgs e)
+    private void OnSideCloseClick(object sender, RoutedEventArgs e) => OpenSidePanel(false);
+
+    // ---- The side panel opening and closing (owner request 2026-12-12) ------------------------------------
+    //
+    // The video adjusts smoothly instead of jumping: the panel's column grows (or shrinks) over 200 ms on Fluent's
+    // decelerate (accelerate) curve, one width per frame from CompositionTarget.Rendering. Each width lays the stage out
+    // once, and VideoArea.SizeChanged moves the native video window once (LayoutOverlays: one SetWindowPos per frame, without
+    // copying old pixels, SWP_NOCOPYBITS). libmpv follows its host window and redraws at the new size; letterboxing is
+    // black on black, so the few frames it may lag show no seam. The panel itself keeps its full width and slides with the
+    // video's edge (clipped by the window), so its lists aren't laid out again on each frame; picture settings that depend
+    // on the window shape are applied once at the end. 12 small layouts and 12 window moves at 60 Hz, then nothing. With
+    // Windows' animation effects off, the panel opens and closes at once.
+
+    private const int PanelMs = Kino.Core.Ui.Motion.NormalMs;
+    private double _panelFrom, _panelTo;
+    private long _panelStart;
+    private bool _panelAnimating;
+
+    /// <summary>Open, or opening (the state the tabs show, not the width this frame).</summary>
+    private bool SidePanelOpen => (_panelAnimating ? _panelTo : SideColumn.Width.Value) > 0;
+
+    private void OpenSidePanel(bool open, bool animate = true)
     {
-        SideColumn.Width = new GridLength(0);
+        double to = open ? SidePanelWidth : 0, from = SideColumn.Width.Value;
+        if (_panelAnimating && _panelTo == to && animate) return; // already on its way there
+        var duration = Kino.Core.Ui.Motion.Duration(PanelMs, _animations && animate && !_closing && VideoArea.XamlRoot is not null);
+        if (open) SidePanel.Visibility = Visibility.Visible;
+        if (from == to || duration == TimeSpan.Zero)
+        {
+            StopPanelAnimation();
+            SideColumn.Width = new GridLength(to);
+            if (!open) SidePanel.Visibility = Visibility.Collapsed; // out of the tab order while folded
+            UpdateRail();
+            return;
+        }
+        _panelFrom = from; // from wherever it is now, also mid-way through the other direction
+        _panelTo = to;
+        _panelStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (!_panelAnimating)
+        {
+            _panelAnimating = true;
+            CompositionTarget.Rendering += OnPanelFrame;
+        }
         UpdateRail();
+    }
+
+    private void OnPanelFrame(object? sender, object e)
+    {
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(_panelStart);
+        var duration = TimeSpan.FromMilliseconds(PanelMs);
+        double width = Kino.Core.Ui.Motion.PanelWidth(_panelFrom, _panelTo, elapsed, duration);
+        if (SideColumn.Width.Value != width) SideColumn.Width = new GridLength(width);
+        if (elapsed < duration && !_closing) return;
+        StopPanelAnimation();
+        SideColumn.Width = new GridLength(_panelTo);
+        if (_panelTo == 0) SidePanel.Visibility = Visibility.Collapsed; // out of the tab order while folded
+        LayoutOverlays(); // once more without "live", and the picture settings for the final shape
+        if (_viewKey is not null) ApplyView();
+    }
+
+    private void StopPanelAnimation()
+    {
+        if (!_panelAnimating) return;
+        _panelAnimating = false;
+        CompositionTarget.Rendering -= OnPanelFrame;
     }
 
     private SolidColorBrush? _tabOnFill, _tabOnText;
@@ -190,7 +246,7 @@ public sealed partial class MainWindow
     private void UpdateRail()
     {
         PanelTabs.Visibility = _session is not null ? Visibility.Visible : Visibility.Collapsed;
-        bool open = SideColumn.Width.Value > 0;
+        bool open = SidePanelOpen;
         var selected = open ? SideTabs.SelectedItem : null;
         foreach (var (button, tab, label) in new[] { (ViewersTabButton, ViewersTab, "Viewers"), (PlaylistButton, PlaylistTab, "Playlist"), (ChatButton, ChatTab, "Chat") })
         {
@@ -213,6 +269,7 @@ public sealed partial class MainWindow
             int here = s.Viewers.Count(v => v.Connected != false);
             ViewersBadge.Value = here;
             ViewersBadge.Visibility = here > 0 ? Visibility.Visible : Visibility.Collapsed;
+            AutomationProperties.SetName(ViewersTabButton, $"Viewers, {here} here"); // the count the room pill no longer shows
             int items = s.Playlist.Count;
             PlaylistBadge.Value = items;
             PlaylistBadge.Visibility = items > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -356,9 +413,15 @@ public sealed partial class MainWindow
 
     // ---- Clicks on the video ----------------------------------------------------------------------------
 
-    /// <summary>A click toggles play/pause (after a short wait, so a double-click doesn't); it also leaves a text field.</summary>
+    /// <summary>
+    /// A click on the video no longer plays or pauses (owner request 2026-12-12, C-12.14: the play button, Space, K and the
+    /// media keys do). It leaves a text field, and in fullscreen with the bars hidden it only brings them back
+    /// (<see cref="Kino.Core.Ui.VideoClicks.Single"/>). It still waits out the double-click time, so a double click
+    /// (fullscreen) is never also taken as a click.
+    /// </summary>
     private void OnVideoClicked()
     {
+        var action = Kino.Core.Ui.VideoClicks.Single(_fullscreen, _controlsShown); // before Activity() shows the bars
         FocusPlayer(force: true);
         Activity();
         if (_clickTimer is null)
@@ -366,10 +429,19 @@ public sealed partial class MainWindow
             _clickTimer = _ui.CreateTimer();
             _clickTimer.Interval = TimeSpan.FromMilliseconds(ClickDelayMs);
             _clickTimer.IsRepeating = false;
-            _clickTimer.Tick += (_, _) => OnPlayPauseClick(this, new RoutedEventArgs());
+            _clickTimer.Tick += (_, _) => OnSingleVideoClick();
         }
+        _pendingClick = action;
         _clickTimer.Stop();
         _clickTimer.Start();
+    }
+
+    private Kino.Core.Ui.VideoClick _pendingClick;
+
+    /// <summary>A single click, once it is clear it wasn't a double click: nothing, or the bars back in fullscreen.</summary>
+    private void OnSingleVideoClick()
+    {
+        if (_pendingClick == Kino.Core.Ui.VideoClick.ShowBars) ShowControls();
     }
 
     private void OnVideoDoubleClicked()
@@ -436,16 +508,17 @@ public sealed partial class MainWindow
         _fade = null;
         if (on)
         {
-            _sideWidthBeforeFullscreen = SideColumn.Width;
-            SideColumn.Width = new GridLength(0);
-            UpdateRail();
+            _sideWidthBeforeFullscreen = new GridLength(SidePanelOpen ? SidePanelWidth : 0);
+            OpenSidePanel(false, animate: false); // the whole window changes at once anyway
             if (_page != Page.Video) ShowPage(Page.Video);
             Root.Children.Remove(TopBar);
             Root.Children.Remove(TransportBar);
             TopBar.Background = TransportBar.Background = Scrim();
             AppButtons.Visibility = Visibility.Collapsed;
+            TopBar.Visibility = TransportBar.Visibility = Visibility.Visible;
             TopBarPopup.Child = TopBar;
             BottomBarPopup.Child = TransportBar;
+            OpenGlowEdges(); // before the bars: windowed popups opened later are drawn above it
             _controlsShown = false;
             ShowControls();
         }
@@ -453,12 +526,13 @@ public sealed partial class MainWindow
         {
             TopBarPopup.IsOpen = BottomBarPopup.IsOpen = false;
             TopBarPopup.Child = BottomBarPopup.Child = null;
+            CloseGlowEdges();
             TopBar.Width = TransportBar.Width = double.NaN;
             TopBar.Background = TransportBar.Background = (Brush)Root.Resources["PlayerBarBrush"];
             AppButtons.Visibility = Visibility.Visible;
             Root.Children.Add(TopBar);
             Root.Children.Add(TransportBar);
-            if (SideColumn.Width.Value == 0) SideColumn.Width = _sideWidthBeforeFullscreen;
+            if (!SidePanelOpen && _sideWidthBeforeFullscreen.Value > 0) OpenSidePanel(true, animate: false);
             UpdateRail();
             if (Root.XamlRoot is not null) ApplyMinimumSize(Root.XamlRoot.RasterizationScale, force: true);
             _controlsShown = true;
@@ -505,7 +579,7 @@ public sealed partial class MainWindow
         _controlsShown = true;
         TopBarPopup.IsOpen = BottomBarPopup.IsOpen = true;
         LayoutOverlays();
-        Fade(1, 100, null);
+        Fade(1, Kino.Core.Ui.Motion.FastMs, Kino.Core.Ui.Motion.Decelerate, null);
     }
 
     private void HideControls()
@@ -514,26 +588,20 @@ public sealed partial class MainWindow
         _videoHost.CursorHidden = true;
         SeekPreviewPopup.IsOpen = false;
         LayoutOverlays();
-        Fade(0, _animations ? 200 : 100, () =>
+        Fade(0, Kino.Core.Ui.Motion.NormalMs, Kino.Core.Ui.Motion.Accelerate, () =>
         {
             if (!_controlsShown) TopBarPopup.IsOpen = BottomBarPopup.IsOpen = false;
         });
     }
 
-    private void Fade(double to, int ms, Action? done)
+    /// <summary>The fullscreen bars fade together (150 ms in, 200 ms out); with animations off they show or go at once.</summary>
+    private void Fade(double to, int ms, Kino.Core.Ui.CubicBezier curve, Action? done)
     {
         _fade?.Stop();
-        var sb = new Storyboard();
-        foreach (var el in new UIElement[] { TopBar, TransportBar })
-        {
-            var a = new DoubleAnimation { To = to, Duration = TimeSpan.FromMilliseconds(ms) };
-            Storyboard.SetTarget(a, el);
-            Storyboard.SetTargetProperty(a, "Opacity");
-            sb.Children.Add(a);
-        }
-        sb.Completed += (_, _) => { if (_fade == sb) done?.Invoke(); };
+        _fade = null;
+        Anim.Fade(TransportBar, to, ms, curve);
+        var sb = Anim.Fade(TopBar, to, ms, curve, () => { if (_fade is null || _fade.GetCurrentState() != ClockState.Active) done?.Invoke(); });
         _fade = sb;
-        sb.Begin();
     }
 
     /// <summary>Every 200 ms: keep libmpv's windows from taking the mouse; in fullscreen, watch the pointer and hide when idle.</summary>
@@ -557,7 +625,7 @@ public sealed partial class MainWindow
             return;
         }
         if (_controlsShown && Environment.TickCount64 - _lastActivity > HideControlsAfterMs
-            && IsPlaying && _openFlyouts == 0 && _page == Page.Video && !(known && PointerOverBars(pt)))
+            && IsPlaying && _openFlyouts == 0 && _page == Page.Video && _dialog == DialogKind.None && !(known && PointerOverBars(pt)))
             HideControls();
     }
 

@@ -19,6 +19,9 @@ public static class ProtocolInfo
 
         /// <summary>Only <c>screen.invite</c> holders get the current code (C-6.11, protocol §4.5).</summary>
         public const string InvitePermission = "invite.permission";
+
+        /// <summary><c>react</c> takes any single emoji, not just the legacy eight (2026-12-12): the emoji picker shows.</summary>
+        public const string ReactEmoji = "react.emoji";
     }
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)

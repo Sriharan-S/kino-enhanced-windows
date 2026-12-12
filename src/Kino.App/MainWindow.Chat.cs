@@ -48,7 +48,7 @@ public sealed partial class MainWindow
         GifToggle.IsChecked = false;
     }
 
-    private bool ChatVisible => SideColumn.Width.Value > 0 && SideTabs.SelectedItem == ChatTab;
+    private bool ChatVisible => SidePanelOpen && SideTabs.SelectedItem == ChatTab;
 
     private void RebuildChat()
     {
@@ -112,7 +112,7 @@ public sealed partial class MainWindow
         ChatInput.PlaceholderText = muted ? "You are muted in this screen" : s.Can(Permissions.ChatSend) ? "Message" : "You can't send messages here";
         // GIF search needs Kino's GIPHY key, built in by the release workflow; pasted GIF links work without it.
         GifToggle.Visibility = BuildKeys.Giphy is not null && s.Can(Permissions.ChatGif) && !muted ? Visibility.Visible : Visibility.Collapsed;
-        ReactionBar.Visibility = s.Can(Permissions.ChatReact) && !muted ? Visibility.Visible : Visibility.Collapsed;
+        ReactionRow.Visibility = s.Can(Permissions.ChatReact) && !muted ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- Sending -------------------------------------------------------------------------------
@@ -135,17 +135,6 @@ public sealed partial class MainWindow
         else await s.SendChatAsync(text);
     }
 
-    private void BuildReactionBar()
-    {
-        if (ReactionBar.Children.Count > 0) return;
-        foreach (string emoji in ScreenSession.Reactions)
-        {
-            var b = new Button { Content = emoji, Padding = new Thickness(6, 2, 6, 2), FontSize = 16, MinWidth = 0 };
-            b.Click += async (_, _) => { if (_session is { } s) await s.ReactAsync(emoji); };
-            ReactionBar.Children.Add(b);
-        }
-    }
-
     private const int MaxReactions = 6;
     private const double ReactionRise = 40, ReactionBoxWidth = 120, ReactionBoxHeight = 120;
     private readonly List<Popup> _reactions = [];
@@ -159,7 +148,7 @@ public sealed partial class MainWindow
     private void ShowReaction(Reaction r)
     {
         if (_session is { } s && _prefs.Hidden(s.ScreenId, r.From)) return;
-        if (_page != Page.Video || VideoArea.XamlRoot is null || VideoArea.ActualWidth < 1) return;
+        if (!OverlaysAllowed || VideoArea.XamlRoot is null || VideoArea.ActualWidth < 1) return;
 
         var white = new SolidColorBrush(Microsoft.UI.Colors.White);
         var rising = new StackPanel { Spacing = 2, Opacity = 0, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center };
@@ -240,8 +229,8 @@ public sealed partial class MainWindow
     /// or hidden here. The owner's design (2026-12-08, the same on every client): the person's initial in their colour
     /// (<see cref="ChatColors"/>), their name in that colour over the message or GIF, on a flat dark bubble. A click
     /// opens the chat; the mute icon shows only while the pointer is near the bubbles (<see cref="UpdatePopsNear"/>).
-    /// In fullscreen (2026-12-12, <see cref="ChatPops"/>) the bubble has a 2 px outline in the sender's colour and a ring
-    /// around it that pulses for 1.6 s and fades; solid colours only.
+    /// In fullscreen (owner correction 2026-12-12, <see cref="ChatPops"/>) the edge of the whole video glows in the sender's
+    /// colour (MainWindow.Glow.cs); the bubble itself has no outline.
     /// </summary>
     private void PopChat(ChatMessage m)
     {
@@ -334,17 +323,12 @@ public sealed partial class MainWindow
             LayoutOverlays();
         };
 
-        bool glow = _fullscreen; // the attention outline and ring: fullscreen only, for the bubble's whole life
-        double ring = glow ? ChatPops.RingWidth : 0;
         var bubble = new Border
         {
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xD9, 0x14, 0x12, 0x18)), // #141218 at 85 %
             CornerRadius = new CornerRadius(16),
             Padding = new Thickness(12, 8, 12, 8),
-            // Room for the mute icon on the top right (ChatPops.MuteRoom), and in fullscreen for the ring on every side.
-            Margin = new Thickness(ring, ChatPops.MuteRoom, ChatPops.MuteRoom + ring, ring),
-            BorderBrush = glow ? who : null,
-            BorderThickness = new Thickness(glow ? ChatPops.OutlineWidth : 0),
+            Margin = new Thickness(0, ChatPops.MuteRoom, ChatPops.MuteRoom, 0), // room for the mute icon on the top right
             MaxWidth = 320,
             Child = open,
         };
@@ -375,14 +359,15 @@ public sealed partial class MainWindow
         mute.LostFocus += (_, _) => { mute.Opacity = _popsNear ? 1 : 0; mute.IsHitTestVisible = _popsNear; };
 
         var box = new Grid { Tag = from, HorizontalAlignment = HorizontalAlignment.Right }; // the stack is right-aligned, like the web
-        if (glow) box.Children.Add(PopRing(r, g, bl));
         box.Children.Add(bubble);
         box.Children.Add(mute);
         ChatPopStack.Children.Add(box);
         while (ChatPopStack.Children.Count > MaxChatPops) ChatPopStack.Children.RemoveAt(0);
-        ChatPopPopup.IsOpen = _page == Page.Video;
+        ChatPopPopup.IsOpen = OverlaysAllowed;
+        Anim.RiseIn(box);
         LayoutOverlays();
         WatchPopsNear();
+        if (ChatPopPopup.IsOpen) StartGlow(Windows.UI.Color.FromArgb(0xFF, r, g, bl)); // fullscreen only (StartGlow checks)
 
         var timer = _ui.CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(m.Gif is null ? 6 : 8);
@@ -394,36 +379,6 @@ public sealed partial class MainWindow
             LayoutOverlays(); // notices lifted above the pop-ups come back down
         };
         timer.Start();
-    }
-
-    /// <summary>
-    /// The fullscreen ring around a new bubble (<see cref="ChatPops.RingFrames"/>): 3 px of the sender's colour at 45 %,
-    /// just outside the outline. It pulses twice over 1.6 s and fades out; with Windows' animations off it shows for
-    /// 1.6 s and goes. It ignores the mouse, so the bubble and its mute icon keep their clicks.
-    /// </summary>
-    private UIElement PopRing(byte r, byte g, byte b)
-    {
-        var ring = new Border
-        {
-            // The bubble's box (its margin in PopChat), widened by the ring on every side.
-            Margin = new Thickness(0, ChatPops.MuteRoom - ChatPops.RingWidth, ChatPops.MuteRoom, 0),
-            CornerRadius = new CornerRadius(16 + ChatPops.RingWidth),
-            BorderThickness = new Thickness(ChatPops.RingWidth),
-            BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(ChatPops.RingAlphaByte, r, g, b)),
-            IsHitTestVisible = false,
-            Opacity = 0,
-        };
-        var frames = new DoubleAnimationUsingKeyFrames();
-        foreach (var f in ChatPops.RingFrames(_animations))
-            frames.KeyFrames.Add(f.Step
-                ? new DiscreteDoubleKeyFrame { KeyTime = f.At, Value = f.Opacity }
-                : new LinearDoubleKeyFrame { KeyTime = f.At, Value = f.Opacity });
-        Storyboard.SetTarget(frames, ring);
-        Storyboard.SetTargetProperty(frames, "Opacity");
-        var story = new Storyboard();
-        story.Children.Add(frames);
-        ring.Loaded += (_, _) => story.Begin();
-        return ring;
     }
 
     private const string MuteTag = "mute";

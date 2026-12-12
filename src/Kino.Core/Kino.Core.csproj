@@ -13,4 +13,9 @@
     <InternalsVisibleTo Include="Kino.Core.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The emoji picker's list (tools/make-emoji.mjs). -->
+    <EmbeddedResource Include="Chat\emoji.txt" LogicalName="Kino.Core.Chat.emoji.txt" />
+  </ItemGroup>
+
 </Project>

@@ -33,31 +33,35 @@ public sealed partial class MainWindow
 
     // ---- Lobby visibility -------------------------------------------------------------------
 
-    private enum Page { Video, Lobby, Roles, Screen }
+    private enum Page { Video, Lobby }
 
     private Page _page = Page.Video;
 
     private void ShowLobby(bool show) => ShowPage(show ? Page.Lobby : Page.Video);
 
-    /// <summary>Lobby and roles pages cover the stage. The native video window is hidden then (XAML can't draw over it).</summary>
+    /// <summary>
+    /// The video, or the home page (the lobby). The home page covers the whole window: the player bars go with it (owner
+    /// request 2026-12-12: no player controls in the lobby) and so does the native video window (XAML can't draw over it).
+    /// In a screen there is no way to the lobby but Leave; a dialog over either is MainWindow.Dialogs.cs.
+    /// </summary>
     private void ShowPage(Page page)
     {
-        if (page != Page.Video && _fullscreen) SetFullscreen(false); // pages need the window
+        if (page != Page.Video && _fullscreen) SetFullscreen(false); // the home page needs the window
+        if (page != Page.Video) CloseDialog(immediate: true);
         _page = page;
         bool show = page == Page.Lobby;
         bool opening = show && !_lobbyVisible;
         _lobbyVisible = show;
         LobbyPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        RolesPanel.Visibility = page == Page.Roles ? Visibility.Visible : Visibility.Collapsed;
-        ScreenPanel.Visibility = page == Page.Screen ? Visibility.Visible : Visibility.Collapsed;
+        if (!_fullscreen) TopBar.Visibility = TransportBar.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
         _videoHost.Visible = page == Page.Video && !_ytActive;
-        UpdateOverlayPopup();
-        if (page != Page.Video) ClearReactions();
-        ChatPopPopup.IsOpen = page == Page.Video && ChatPopStack.Children.Count > 0;
-        if (page != Page.Video) NoticePopup.IsOpen = false;
-        else if (_session is not null) RenderNotice();
-        UpdateToasts();
-        LobbyButtonText.Text = page == Page.Video ? "Lobby" : "Back to video";
+        RefreshOverlays();
+        if (opening)
+        {
+            UpdateAloneCard();
+            LobbyPanel.Opacity = Anim.Enabled ? 0 : 1; // from black (the hidden video) to the page
+            Anim.Fade(LobbyPanel, 1, Kino.Core.Ui.Motion.NormalMs, Kino.Core.Ui.Motion.Decelerate);
+        }
         if (page == Page.Video) FocusPlayer(); // out of the lobby's fields, so shortcuts work
 
         if (_lobbyTimer is null)
@@ -78,7 +82,11 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnLobbyButtonClick(object sender, RoutedEventArgs e) => ShowPage(_page == Page.Video ? Page.Lobby : Page.Video);
+    /// <summary>The top bar's Lobby button, outside a screen only (playing alone): back to the home page.</summary>
+    private void OnLobbyButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (_session is null) ShowPage(Page.Lobby);
+    }
 
     // ---- Theatres ----------------------------------------------------------------------------
 
@@ -210,6 +218,8 @@ public sealed partial class MainWindow
 
     private void OnLobbyQueryChanged(object sender, object e) => RenderLobby();
 
+    private void OnLobbySearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) => RenderLobby();
+
     private LobbyQuery CurrentQuery() => new(
         Search: SearchBox.Text,
         Visibility: (VisibilityFilter)Math.Max(0, VisibilityFilterBox.SelectedIndex),
@@ -225,25 +235,30 @@ public sealed partial class MainWindow
         LobbyList.ItemsSource = shown.Select(e => new LobbyRow(e)).ToList();
 
         TheatreStrip.Children.Clear();
-        // Each badge follows the theatre's /info health as well as its lobby (C-4.4): down, not "ok", or a protocol this
-        // Kino doesn't speak ("needs a newer version of Kino", C-4.3).
+        // Each theatre follows its /info health as well as its lobby (C-4.4): down, not "ok", or a protocol this Kino doesn't
+        // speak ("needs a newer version of Kino", C-4.3). A dot (green: usable, red: not), the name, then the ping or why.
         foreach (var st in LobbyView.Statuses(_lobbies, _pings, _lastProbes))
         {
-            var badge = new Border
+            string text = st.Failure is not null ? $"{st.Theatre.Name} · {st.Failure}"
+                : st.PingMs is double p ? $"{st.Theatre.Name} · {p:0} ms" : st.Theatre.Name;
+            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
             {
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(8, 2, 8, 2),
-                Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
-                Opacity = st.Failure is null ? 1 : 0.5,
-                Child = new TextBlock
-                {
-                    FontSize = 12,
-                    Text = st.Failure is not null ? $"{st.Theatre.Name} · {st.Failure}"
-                         : st.PingMs is double p ? $"{st.Theatre.Name} · {p:0} ms" : st.Theatre.Name,
-                },
+                Width = 8,
+                Height = 8,
+                VerticalAlignment = VerticalAlignment.Center,
+                Fill = (Brush)Application.Current.Resources[st.Failure is null ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush"],
             };
-            if (st.Failure is not null) ToolTipService.SetToolTip(badge, $"{st.Theatre.Name} can't be used right now: {st.Failure}.");
-            TheatreStrip.Children.Add(badge);
+            var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            item.Children.Add(dot);
+            item.Children.Add(new TextBlock
+            {
+                FontSize = 12,
+                Text = text,
+                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            });
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, st.Failure is null ? $"{text}, available" : $"{st.Theatre.Name} can't be used right now: {st.Failure}");
+            if (st.Failure is not null) ToolTipService.SetToolTip(item, $"{st.Theatre.Name} can't be used right now: {st.Failure}.");
+            TheatreStrip.Children.Add(item);
         }
 
         string updated = $"updated {_lobbyUpdated:HH:mm:ss}";
@@ -411,6 +426,7 @@ public sealed partial class MainWindow
 
     private void ShowJoinMessage(string text)
     {
+        if (_session is not null) { Toast(text); return; } // in a screen the lobby isn't shown: say it over the video
         if (!_lobbyVisible) ShowLobby(true); // errors are shown in the lobby, which may be hidden after --join
         JoinMessage.Text = text;
         JoinMessage.Visibility = Visibility.Visible;

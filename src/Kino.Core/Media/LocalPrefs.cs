@@ -42,6 +42,9 @@ public sealed class LocalPrefs
     public SubtitleStyle Subtitles { get; set; } = new();
     public Dictionary<string, double> SubtitleOffsets { get; set; } = [];
 
+    /// <summary>Reactions this profile has sent, for the quick bar of the most used (<see cref="Chat.Reactions.Quick"/>).</summary>
+    public Dictionary<string, Chat.ReactionUse> ReactionUses { get; set; } = [];
+
     public sealed record ResumeEntry(double Position, double? Duration, DateTimeOffset UpdatedAt);
 
     /// <summary>Paths compare case-insensitively on Windows; links as-is.</summary>

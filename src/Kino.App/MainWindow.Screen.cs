@@ -12,15 +12,14 @@ namespace Kino;
 /// <summary>Invite (code, links, regenerate) and screen settings; invite links and forwarded launches.</summary>
 public sealed partial class MainWindow
 {
+    /// <summary>Invite and screen settings, as a dialog over the video (MainWindow.Dialogs.cs) instead of a page.</summary>
     private void OnScreenClick(object sender, RoutedEventArgs e)
     {
-        if (_session is null) return;
+        if (_session is not { } s) return;
         SettingsMessage.Visibility = Visibility.Collapsed;
-        ShowPage(Page.Screen);
         RenderScreenPage(resetFields: true);
+        OpenDialog(DialogKind.Screen, s.CanInvite ? "Invite and screen settings" : "Screen settings");
     }
-
-    private void OnScreenDoneClick(object sender, RoutedEventArgs e) => ShowPage(Page.Video);
 
     /// <summary>Saves the diagnostics log (C-19.8) where the user chooses: the same format as the web client's.</summary>
     private async void OnSaveDiagnosticsClick(object sender, RoutedEventArgs e)
@@ -223,7 +222,18 @@ public sealed partial class MainWindow
         SetForegroundWindow(_hwnd);
 
         if (options.Media is not null) OpenMedia(options.Media);
-        if (options.Invite is { } link) await JoinInviteAsync(link);
+        if (options.Invite is not { } link) return;
+        // In a screen the only way out is Leave (owner request 2026-12-12): an invite to another screen asks first, then
+        // leaves and joins from the lobby (where a password or an error is shown).
+        if (_session is { } current && !(current.Code == link.Code && _sessionTheatre?.Id == link.TheatreId))
+        {
+            string name = current.Screen?.Name is { Length: > 0 } n ? $"“{n}”" : "this screen";
+            if (!await ConfirmAsync("Join another screen?", $"You're in {name}. Leave it and join the screen from the invite ({link.Code})?", "Leave and join"))
+                return;
+            if (_session == current) await LeaveSessionAsync(); // (unless it ended meanwhile)
+            ShowLobby(true);
+        }
+        await JoinInviteAsync(link);
     }
 
     [DllImport("user32.dll")]

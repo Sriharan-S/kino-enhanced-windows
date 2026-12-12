@@ -77,7 +77,7 @@ public sealed partial class MainWindow
         }
 
         NoticeText.Text = text ?? "";
-        NoticePopup.IsOpen = text is not null && _page == Page.Video;
+        NoticePopup.IsOpen = text is not null && OverlaysAllowed;
         if (NoticePopup.IsOpen) LayoutOverlays();
     }
 

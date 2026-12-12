@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace Kino;
 
 /// <summary>
-/// The roles page: create, edit and delete roles, and edit one viewer's permission overrides.
+/// The roles dialog (over the video; MainWindow.Dialogs.cs): create, edit and delete roles, and edit one viewer's permission overrides.
 /// It only offers what the theatre would accept (rank and "can't grant what you lack"); the theatre enforces it.
 /// </summary>
 public sealed partial class MainWindow
@@ -21,8 +21,6 @@ public sealed partial class MainWindow
 
     private void OnRolesClick(object sender, RoutedEventArgs e) => OpenRolesPage(null);
 
-    private void OnRolesDoneClick(object sender, RoutedEventArgs e) => ShowPage(Page.Video);
-
     private void OpenRolesPage(ViewerInfo? overridesFor)
     {
         if (_session is null) return;
@@ -32,8 +30,8 @@ public sealed partial class MainWindow
         RolesMessage.Visibility = Visibility.Collapsed;
         if (RoleColourBox.Items.Count == 0)
             foreach (var (label, _) in RoleColours.Presets) RoleColourBox.Items.Add(label);
-        ShowPage(Page.Roles);
         RefreshRolesPage();
+        OpenDialog(DialogKind.Roles, overridesFor is null ? "Roles" : $"Permissions for {overridesFor.Name}");
     }
 
     /// <summary>Re-renders after roles or viewers change. The editor is rebuilt only if what it shows changed.</summary>

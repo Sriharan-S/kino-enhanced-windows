@@ -53,19 +53,25 @@ public sealed partial class MainWindow : Window
             AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, w, h));
         else
             AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 800));
-        Title = options.Profile == "default" ? "Kino" : $"Kino — {options.Profile}";
+        Title = Kino.Core.Ui.WindowTitle.For(null, options.Profile); // then the item playing (UpdateTitle)
         string icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Kino.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
         string logo = Path.Combine(AppContext.BaseDirectory, "Assets", "Kino.png");
         if (File.Exists(logo))
+        {
             BrandLogo.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(logo)) { DecodePixelWidth = 64 };
+            HomeLogo.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(logo)) { DecodePixelWidth = 80 };
+        }
         else
-            BrandLogo.Visibility = Visibility.Collapsed;
+        {
+            BrandLogo.Visibility = HomeLogo.Visibility = Visibility.Collapsed;
+        }
 
         InitPlayerFeatures();
         // The saved name (C-3.1), unless --name was given; the Windows user name the first time.
         NameBox.Text = options.NameGiven ? options.Name : _prefs.DisplayName ?? options.Name;
         NameBox.LostFocus += (_, _) => SaveName();
+        InitHome();
         double volume = options.Volume ?? _prefs.Volume;
         VolumeSlider.Value = volume;
 
@@ -103,8 +109,10 @@ public sealed partial class MainWindow : Window
         VideoArea.SizeChanged += (_, _) =>
         {
             LayoutOverlays();
-            if (_viewKey is not null) ApplyView(); // fit width/height depend on the window shape
+            // Fit width/height depend on the window shape; while the side panel slides, once at its end (OnPanelFrame).
+            if (_viewKey is not null && !_panelAnimating) ApplyView();
         };
+        Root.SizeChanged += (_, _) => LayoutDialog();
         Root.Loaded += async (_, _) =>
         {
             Root.XamlRoot.Changed += (_, _) => ApplyMinimumSize(Root.XamlRoot.RasterizationScale); // moved to another display
@@ -183,7 +191,7 @@ public sealed partial class MainWindow : Window
         {
             if (_session != s) return;
             UpdateSessionText();
-            if (_page == Page.Screen) OnScreenSettingsChanged(s.Screen);
+            if (_dialog == DialogKind.Screen) OnScreenSettingsChanged(s.Screen);
         });
         // Reconnecting (C-19.3): the top bar's status and the room pill say so, and so does the overlay, which is drawn over
         // the video in fullscreen too; each sync tick keeps it (OnSyncStatus) instead of overwriting it.
@@ -244,8 +252,8 @@ public sealed partial class MainWindow : Window
         UpdateSessionChrome();
         RenderViewers();
         UpdateChatPermissions();
-        if (_page == Page.Roles) RefreshRolesPage();
-        if (_page == Page.Screen) RenderScreenPage(resetFields: false);
+        if (_dialog == DialogKind.Roles) RefreshRolesPage();
+        if (_dialog == DialogKind.Screen) RenderScreenPage(resetFields: false);
     }
 
     private async Task LeaveSessionAsync()
@@ -256,9 +264,9 @@ public sealed partial class MainWindow : Window
         await s.DisposeAsync();
         _player.SetSpeed(1.0);
         SetStatus("Not in a screen");
-        SideColumn.Width = new GridLength(0);
-        UpdateRail();
-        if (_page is Page.Roles or Page.Screen) ShowPage(Page.Video);
+        OpenSidePanel(false, animate: false);
+        CloseDialog(immediate: true);
+        StopGlow();
         _loadingItemId = null;
         ShowYouTube(false);
         _subChoices.Clear();
@@ -368,11 +376,14 @@ public sealed partial class MainWindow : Window
         double scale = VideoArea.XamlRoot.RasterizationScale;
         Point origin = VideoArea.TransformToVisual(null).TransformPoint(new Point(0, 0));
 
+        // While the side panel slides this runs once per frame (the column width changes once per frame): the video window is
+        // moved without copying its old pixels, which libmpv redraws anyway (MainWindow.Chrome.cs, OpenSidePanel).
         _videoHost.SetBounds(
             (int)Math.Round(origin.X * scale), (int)Math.Round(origin.Y * scale),
-            (int)Math.Round(VideoArea.ActualWidth * scale), (int)Math.Round(VideoArea.ActualHeight * scale));
+            (int)Math.Round(VideoArea.ActualWidth * scale), (int)Math.Round(VideoArea.ActualHeight * scale), live: _panelAnimating);
 
         LayoutBars(origin);
+        LayoutGlow(origin);
         var (top, bottom) = BarInsets(); // fullscreen bars, while shown
         OverlayPopup.HorizontalOffset = origin.X + 16;
         OverlayPopup.VerticalOffset = origin.Y + 16 + top;
@@ -465,7 +476,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The overlay shows with the sync details on, or when there's a hint for the viewer (C-20.8).</summary>
     private void UpdateOverlayPopup()
     {
-        bool open = _page == Page.Video && (OverlayToggle.IsChecked == true || (_session is not null && _overlayHint is not null));
+        bool open = OverlaysAllowed && (OverlayToggle.IsChecked == true || (_session is not null && _overlayHint is not null));
         if (OverlayPopup.IsOpen != open) OverlayPopup.IsOpen = open;
     }
 

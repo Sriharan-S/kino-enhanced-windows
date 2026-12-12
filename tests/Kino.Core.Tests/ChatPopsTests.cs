@@ -45,27 +45,41 @@ public class ChatPopsTests
     }
 
     [Fact]
-    public void The_ring_pulses_twice_over_1_6_s_then_fades()
+    public void The_screen_glow_pulses_twice_over_1_6_s_then_fades_over_0_4_s()
     {
-        var f = ChatPops.RingFrames(animations: true);
+        var f = ChatPops.GlowFrames(animations: true);
         Assert.Equal([0, 1, 0.35, 1, 0.35, 0], f.Select(x => x.Opacity));
         Assert.Equal([0, 0.4, 0.8, 1.2, 1.6, 2.0], f.Select(x => Math.Round(x.At.TotalSeconds, 3)));
         Assert.All(f, x => Assert.False(x.Step));
+        Assert.Equal(TimeSpan.FromSeconds(2), ChatPops.GlowLength(animations: true));
     }
 
     [Fact]
-    public void Without_animations_the_ring_shows_for_1_6_s_and_goes_without_a_pulse()
+    public void Without_animations_the_glow_shows_for_1_6_s_and_goes_without_a_pulse()
     {
-        var f = ChatPops.RingFrames(animations: false);
+        var f = ChatPops.GlowFrames(animations: false);
         Assert.Equal([(0.0, 1.0), (1.6, 0.0)], f.Select(x => (Math.Round(x.At.TotalSeconds, 3), x.Opacity)));
         Assert.All(f, x => Assert.True(x.Step));
+        Assert.Equal(TimeSpan.FromSeconds(1.6), ChatPops.GlowLength(animations: false));
     }
 
     [Fact]
-    public void The_ring_is_the_senders_colour_at_45_percent()
+    public void The_glow_is_fullscreen_only_and_only_for_a_pop_up_that_showed()
     {
-        Assert.Equal(115, ChatPops.RingAlphaByte);
-        Assert.Equal(2, ChatPops.OutlineWidth);
-        Assert.Equal(3, ChatPops.RingWidth);
+        Assert.True(ChatPops.Glows(fullscreen: true, popped: true));
+        Assert.False(ChatPops.Glows(fullscreen: false, popped: true));
+        Assert.False(ChatPops.Glows(fullscreen: true, popped: false)); // a muted sender never pops up
+    }
+
+    [Fact]
+    public void The_glow_is_a_3_px_inset_outline_along_the_four_edges()
+    {
+        Assert.Equal(3, ChatPops.GlowWidth);
+        var e = ChatPops.GlowEdges(1920, 1080);
+        Assert.Equal((0.0, 0.0, 1920.0, 3.0), e[0]);    // top
+        Assert.Equal((0.0, 1077.0, 1920.0, 3.0), e[1]); // bottom
+        Assert.Equal((0.0, 3.0, 3.0, 1074.0), e[2]);    // left, between them
+        Assert.Equal((1917.0, 3.0, 3.0, 1074.0), e[3]); // right
+        Assert.All(ChatPops.GlowEdges(4, 2), x => Assert.True(x.Width >= 0 && x.Height >= 0)); // never negative
     }
 }

@@ -27,7 +27,7 @@ public sealed partial class MainWindow
 
     private async Task CheckForUpdatesAsync()
     {
-        VersionText.Text = $"Kino {Updates.CurrentVersion}";
+        VersionText.Text = $"Kino for Windows, version {Updates.CurrentVersion}";
         Updater.CleanUp();
         ShowUpdateOutcome();
         if (!_settings.CheckForUpdates) return;
@@ -68,30 +68,34 @@ public sealed partial class MainWindow
         if (manual)
         {
             CheckUpdatesButton.IsEnabled = false;
-            CheckUpdatesButton.Content = "Checking…";
+            UpdateCheckRing.IsActive = true;
+            UpdateCheckRing.Visibility = Visibility.Visible;
+            ShowUpdateStatus("Checking…");
         }
         var check = await Updates.CheckAsync(Http, CompareVersion);
         Diag.Add("update", check.Failed ? "check failed" : $"latest newer: {check.Newer?.Version ?? "none"}");
         if (manual)
         {
             CheckUpdatesButton.IsEnabled = true;
-            CheckUpdatesButton.Content = "Check for updates";
+            UpdateCheckRing.IsActive = false;
+            UpdateCheckRing.Visibility = Visibility.Collapsed;
         }
         if (check.Newer is { } release)
         {
             _update = release;
             ShowUpdateBar(InfoBarSeverity.Informational, $"Kino {release.Version} is available", $"You have {CompareVersion}.",
                 "Update", () => _ = OfferUpdateAsync(manual: true));
-            VersionText.Text = $"Kino {CompareVersion} · {release.Version} available";
+            VersionText.Text = $"Kino for Windows, version {CompareVersion} · {release.Version} available";
+            if (manual) ShowUpdateStatus($"Kino {release.Version} is available.");
             if (manual) await OfferUpdateAsync(manual: true);
             else MaybeOfferUpdate();
         }
         else if (manual)
         {
-            ShowUpdateBar(check.Failed ? InfoBarSeverity.Warning : InfoBarSeverity.Success,
-                check.Failed ? "Couldn't check for updates" : "Kino is up to date",
-                check.Failed ? "Check your connection and try again." : $"You have the latest version, {Updates.CurrentVersion}.",
-                null, null);
+            // Plain words either way (C-19.1): the result next to the button, where the check was asked for.
+            ShowUpdateStatus(check.Failed
+                ? "Couldn't check for updates: Kino couldn't reach GitHub. Check your connection and try again."
+                : $"You're up to date ({Updates.CurrentVersion}).");
         }
     }
 
@@ -251,6 +255,15 @@ public sealed partial class MainWindow
     private void OnUpdateBarClick(object sender, RoutedEventArgs e) => _updateBarAction?.Invoke();
 
     private async void OnCheckUpdatesClick(object sender, RoutedEventArgs e) => await CheckNowAsync(manual: true);
+
+    /// <summary>The home page's line under Check for updates (read out by screen readers as it changes).</summary>
+    private void ShowUpdateStatus(string text)
+    {
+        UpdateStatusText.Text = text;
+        UpdateStatusText.Visibility = Visibility.Visible;
+        Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(UpdateStatusText)
+            ?.RaiseAutomationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged);
+    }
 
     private void SaveSettings()
     {

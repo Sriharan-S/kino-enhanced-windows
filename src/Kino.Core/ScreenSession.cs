@@ -65,8 +65,8 @@ public sealed class ScreenSession : IAsyncDisposable
     private List<ChatMessage> _chat = [];
     private readonly Lock _chatLock = new();
 
-    /// <summary>The fixed reaction set (spec §18).</summary>
-    public static readonly string[] Reactions = ["👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "🎉"];
+    /// <summary>The legacy reactions every theatre accepts (spec §18); with <c>react.emoji</c>, any one emoji.</summary>
+    public static IReadOnlyList<string> Reactions => Kino.Core.Chat.Reactions.Legacy;
     public IReadOnlyList<ViewerInfo> Viewers { get; private set; } = [];
     public IReadOnlyList<Role> Roles { get; private set; } = [];
 

@@ -25,12 +25,16 @@ At startup the app loads the theatre list from the
 [directory](https://kino.sriharan.me/servers.json). If that fails, it uses the last good copy
 (`%LOCALAPPDATA%\Kino\servers.json`), and after that the list built into the app (`TheatreDirectory.Bundled`).
 
-The app opens on the **lobby**:
+The app opens on the **home page** (the lobby): the logo and **your name** at the top (click it to change it; it's what
+others see), cards to **create a screen**, **join with a code** and **watch alone** (open a file), the screens, and
+**About** (version, **Check for updates**, licence, source links, credits). There are no player controls on it.
 
-- **Screens:** every listed screen from every theatre in one list, with its theatre badge, viewers and ping. You can search, filter by public/private or theatre, and sort by viewers, ping or name. The list refreshes every 15 s and when you click Refresh. A theatre that is down shows as *unavailable* and doesn't hold up the others.
+- **Screens:** every listed screen from every theatre in one list, with its host, theatre, ping and viewers, and each
+  theatre's state above it (a dot, its ping, or why it can't be used). You can search, filter by public/private or theatre, and sort by viewers, ping or name. The list refreshes every 15 s and when you click Refresh. A theatre that is down shows as *unavailable* and doesn't hold up the others.
 - **Join:** click a screen, or enter a code. Codes are looked up on every theatre in parallel, so you never have to say which theatre a screen is on. Private screens ask for their password in place.
 - **Create a screen:** a name is required. The theatre defaults to **Fastest** (the reachable, compatible theatre with the lowest ping). Private screens need a password and can be hidden from the lobby. Max viewers is 2–25.
-- **Your name** (above Join) is what others see. **Lobby / Back to video** on the top bar switches between the lobby and the player. Playback keeps running while the lobby is open.
+- **Playing alone**, **Lobby** on the top bar goes back to the home page and **Back to video** returns. **In a screen**
+  the only way back is **Leave**; an invite to another screen opened meanwhile asks before leaving.
 - `--theatre http://127.0.0.1:8787` uses only a local `wrangler dev` theatre instead of the directory.
 
 ## Roles, co-hosts and moderation
@@ -64,8 +68,8 @@ The **Playlist** tab in the side panel holds the screen's items: local files and
 
 ## Player
 
-- **Layout:** the top bar shows what's playing and, in a screen, `3 viewers | Movie night | 42 ms ● Aurora` (click the
-  viewer count for the viewers panel), with **Screen settings** on the right if you may change any. Below the video:
+- **Layout:** the top bar shows what's playing (also the window's title: "<item> – Kino") and, in a screen, the room
+  pill `Movie night · Aurora · 42 ms`, with **Screen settings** on the right if you may change any. Below the video:
   elapsed time, the seek bar (with chapter marks) and the total time; then play/pause, 10 s back, 10 s forward,
   previous, next and volume on the left, and audio track, subtitles, chat, playlist, picture and sound and fullscreen on
   the right.
@@ -77,7 +81,10 @@ The **Playlist** tab in the side panel holds the screen's items: local files and
 - **Fullscreen:** the fullscreen button, F, F11 or a double-click on the video; Esc exits. The controls lie over the
   video and fade after 3 seconds without input while playing, and the pointer hides with them; move the mouse or press
   any key to bring them back. In a window they always show.
-- **Mouse:** a click on the video plays or pauses.
+- **Mouse:** a click on the video doesn't play or pause (the play button, Space, K and the media keys do); a double click
+  toggles fullscreen, and in fullscreen a click brings the hidden controls back.
+- **Side panel** (Viewers, Playlist, Chat, from the bottom bar): it slides open and closed and the video resizes with it.
+  Transitions are short and follow Windows' "Animation effects" setting.
 - **Shortcuts:** Space/K play-pause · ←/→ 5 s · J/L 10 s · ↑/↓ volume · M mute · F fullscreen · Esc leave fullscreen ·
   N/P next/previous · Home restart. They work whatever has focus, except while you type. In a screen, seeking and
   play/pause still need the matching permission.
@@ -97,7 +104,10 @@ video is picked up automatically.
 
 ## Chat
 
-The **Chat** tab has text chat (500 characters), GIFs and reactions. Reactions float briefly over the video. System lines
+The **Chat** tab has text chat (500 characters), GIFs and reactions. Reactions float briefly over the video. The quick
+reactions are the eight you use most; on theatres with `react.emoji`, **More…** opens a picker with every emoji
+(search and categories; Windows' Win + . panel works too). In fullscreen a chat pop-up makes the edge of the video glow
+in the sender's colour. System lines
 show joins, leaves, role and host changes, and what's now playing. People who join later see the last 100 messages.
 
 - **GIFs** are searched on GIPHY straight from your PC; only the chosen GIF's link is sent to the screen. Kino has its own
@@ -107,8 +117,9 @@ show joins, leaves, role and host changes, and what's now playing. People who jo
 
 ## Sync status, buffering and ready checks
 
-- The viewers panel shows everyone's **sync status** (🟢 in sync, 🟡 catching up, 🔵 buffering, ⚠ file differs,
-  ⏳ waiting, ⛔ no file) and **latency** (🟢 < 100 ms, 🟡 100–250 ms, 🔴 > 250 ms). Each app reports its own status, only
+- The viewers panel shows everyone as a card: the name with a *host* or *co-host* badge, the **ping**, and the device;
+  the **sync status** (in sync, catching up, buffering, file differs, waiting, no file) and roles are in the card's
+  tooltip. Each app reports its own status, only
   when it changes.
 - **When someone is buffering** (Invite & settings): *Keep playing* (default), or *Wait for everyone*. With *Wait*, anyone
   buffering for more than 2 s pauses the screen ("Waiting for Alex…"). It resumes for everyone when they're ready. Anyone who
@@ -118,7 +129,7 @@ show joins, leaves, role and host changes, and what's now playing. People who jo
 
 ## Invites, settings and reconnecting
 
-- **Screen settings** (top bar, if you may change any) or **Invite & settings…** (viewers panel, for everyone) shows the screen code and its invite link, for example
+- **Screen settings** (top bar, if you may change any) or **Invite & settings…** (viewers panel, for everyone) opens a dialog over the video with the screen code and its invite link, for example
   `https://kino.sriharan.me/join#aurora/7K3QXM`. The web page opens the app through `kino://join/aurora/7K3QXM`.
   With `screen.invite` you can make a **new code**; the old code and links stop working. With `screen.settings` you can change
   the name, visibility, password, hide-from-lobby, max viewers and whether devices are shown.
@@ -161,7 +172,7 @@ These links always point at the newest version:
 - **Updates:** Kino checks GitHub for a newer release at start and every 6 hours, and offers it in a pop-up in the
   lobby. "Update now" downloads the file for your edition and architecture, checks its SHA-256 against the release's
   `SHA256SUMS.txt`, then runs the installer silently (or, portable, swaps the files and keeps `Data`) and restarts
-  Kino. "Check for updates" is beside the version in the lobby. Turn automatic checks off with
+  Kino. **Check for updates** is in About on the home page. Turn automatic checks off with
   `"checkForUpdates": false` in `settings.json`.
 
 **Maintainers:**

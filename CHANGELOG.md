@@ -3,6 +3,43 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## Unreleased
+
+- **A proper home page:** outside a screen Kino opens on a home page laid out like the web's lobby: the logo and your
+  name at the top (click your name to change it), three cards to create a screen, join one with a code or a link, or
+  watch a file alone, then the screens from every theatre with search, filters and each theatre's state (a dot, its
+  ping, or why it can't be used), and an About card with the version, a **Check for updates** button ("Checking…",
+  "You're up to date (0.5.0)", or the update offer; a failed check says why in plain words), the licence, links to the
+  source on GitHub and to kino.sriharan.me for downloads, and the credits. The cards sit side by side on a wide window
+  and stack on a narrow one.
+- **No player controls on the home page,** and **in a screen the only way back to it is Leave:** the Lobby button is
+  gone from the top bar while you're in a screen. An invite opened from outside while you're in a screen asks first,
+  then leaves and joins.
+- **Invite and screen settings, and roles, open as dialogs over the video** instead of replacing it: the video keeps
+  playing, dimmed, behind them. Esc or ✕ closes them, Tab stays inside them, and errors show in them as before.
+- **Subtitle styling works:** the font, colour, size, outline, box and position now apply to every text subtitle,
+  including .ass files and the subtitle tracks inside most MKV files, which kept their own look before. A subtitle
+  track made of pictures (as on Blu-ray rips) says it can't be restyled.
+- **The side panel slides open and closed** and the video resizes smoothly with it, instead of jumping. Other movements
+  (the fullscreen bars, pop-ups, dialogs, the home page) are short and use the same easing, and all of them are off
+  when Windows' "Animation effects" setting is off.
+- **The room pill at the top right** now reads "Screen name · Theatre · 42 ms" (no dot, no viewer count; the Viewers
+  button at the bottom shows the count).
+- **Viewers are cards:** the name with a "host" or "co-host" badge, the ping underneath, "Change name" on your own card
+  (where the theatre allows it), and the device's icon on the right. The rest (roles, sync status, what you muted) is
+  in the card's tooltip.
+- **Any emoji as a reaction:** where the theatre allows it, More… beside the reactions opens a searchable picker of
+  every emoji, by category (or type one with Windows' emoji panel, Win + .). The quick reactions are now the eight
+  you use most, counted on this PC per profile, starting with the usual eight. Reactions from others always show
+  whatever emoji they sent.
+- **A click on the video no longer plays or pauses** (owner request): use the play button, Space, K or the media keys.
+  A double click still toggles fullscreen, and in fullscreen a click while the bars are hidden only brings them back.
+- **The window is named after what's playing,** e.g. "Spider-Man 2 (2004).mkv – Kino", in the taskbar and Alt+Tab
+  too; "Kino" when nothing plays.
+- **The fullscreen attention outline is around the screen now:** when a chat pop-up appears in fullscreen, the edge of
+  the whole video glows in the sender's colour (a 3 px line that pulses twice and fades); the pop-up itself no longer
+  has an outline. Muted people never pop up, so they never glow either.
+
 ## 0.4.2 — 2026-12-12
 
 - **Fixed for real: closing Kino froze the other apps on the PC.** The cause was a check Kino runs every 200 ms to keep

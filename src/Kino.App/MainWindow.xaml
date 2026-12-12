@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Kino"
+    xmlns:chat="using:Kino.Core.Chat"
     Title="Kino">
 
     <Grid x:Name="Root">
@@ -57,24 +58,25 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Grid>
-            <!-- The room pill (as in the original Kino): live dot, screen name, viewers, ping and theatre. -->
-            <Border x:Name="SessionInfo" Grid.Column="1" Visibility="Collapsed" CornerRadius="18" Height="36" Padding="14,0"
+            <!-- The room pill (owner redesign 2026-12-12): "Screen name · Theatre · 42 ms". The screen name carries the
+                 whole pill's accessible name (RoomPill.AccessibleName); the rest is read as part of it. -->
+            <Border x:Name="SessionInfo" Grid.Column="1" Visibility="Collapsed" CornerRadius="18" Height="36" Padding="16,0"
                     VerticalAlignment="Center" Background="{ThemeResource ControlFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
-                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Ellipse x:Name="PingDot" Width="8" Height="8" VerticalAlignment="Center" Fill="Gray" />
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <TextBlock x:Name="ScreenNameText" FontSize="13" FontWeight="SemiBold" MaxWidth="260" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                    <HyperlinkButton x:Name="ViewersCountButton" Padding="0" MinHeight="0" FontSize="12"
-                                     Click="OnViewersCountClick" ToolTipService.ToolTip="Show viewers" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" ToolTipService.ToolTip="Round trip to the theatre">
-                        <TextBlock x:Name="PingText" FontSize="12" VerticalAlignment="Center"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock x:Name="TheatreText" FontSize="12" VerticalAlignment="Center"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                    <!-- While the connection is down (C-19.3), as on the web; the bar is always dark, so the dark caution colour. -->
+                    <TextBlock Text="·" FontSize="12" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="TheatreText" FontSize="12" VerticalAlignment="Center" MaxWidth="160" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.AccessibilityView="Raw" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="·" FontSize="12" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="PingText" FontSize="12" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <!-- While the connection is down (C-19.3), in place of the ping; the bar is always dark, so the dark caution colour. -->
                     <TextBlock x:Name="ReconnectingText" Text="Reconnecting…" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                               AutomationProperties.AccessibilityView="Raw"
                                Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="Collapsed" />
                 </StackPanel>
             </Border>
@@ -122,7 +124,10 @@
             <WebView2 x:Name="YouTubeView" Grid.Column="0" Visibility="Collapsed" DefaultBackgroundColor="Black"
                       IsHitTestVisible="False" IsTabStop="False" />
 
-            <Grid x:Name="SidePanel" Grid.Column="1" Padding="12,4,12,8" RowSpacing="6"
+            <!-- Always its full width, left-aligned in its column: while the column opens or closes (MainWindow.Chrome.cs,
+                 OpenSidePanel) the panel slides with the video's edge and the window's edge clips it, so nothing inside is
+                 laid out again on each frame. -->
+            <Grid x:Name="SidePanel" Grid.Column="1" Width="290" HorizontalAlignment="Left" Visibility="Collapsed" Padding="12,4,12,8" RowSpacing="6"
                   Background="{ThemeResource LayerFillColorDefaultBrush}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -159,35 +164,63 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock x:Name="ViewersHeader" Grid.Row="0" Text="Viewers" Visibility="Collapsed" />
+                <!-- One card per viewer (owner redesign 2026-12-12; ViewerCard): name and host / co-host badge, the ping,
+                     "Change name" on your own card, the platform icon on the right. A click opens the viewer's menu. -->
                 <ListView x:Name="ViewersList" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True"
                           ItemClick="OnViewerClick">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0,0,0,4" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="local:ViewerRow">
-                            <Grid Padding="0,6" Opacity="{x:Bind RowOpacity}" ColumnSpacing="6">
+                            <Grid Padding="12,8" ColumnSpacing="8" CornerRadius="{StaticResource ControlCornerRadius}"
+                                  Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                  Opacity="{x:Bind RowOpacity}" ToolTipService.ToolTip="{x:Bind Details}"
+                                  AutomationProperties.Name="{x:Bind AccessibleName}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <Ellipse Width="8" Height="8" Fill="{x:Bind ColourBrush}" VerticalAlignment="Center" />
-                                        <!-- The device icon (C-10.3): 16 × 16 path markup drawn at 14 px. -->
-                                        <Viewbox Width="14" Height="14" VerticalAlignment="Center" Visibility="{x:Bind DeviceVisibility}"
-                                                 AutomationProperties.Name="{x:Bind DeviceName}" ToolTipService.ToolTip="{x:Bind DeviceName}">
-                                            <PathIcon Width="16" Height="16" Data="{x:Bind DeviceGeometry}" />
-                                        </Viewbox>
-                                        <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <FontIcon Glyph="&#xE74F;" FontSize="12" Visibility="{x:Bind MutedVisibility}"
-                                                  ToolTipService.ToolTip="Chat-muted" />
-                                    </StackPanel>
-                                    <TextBlock Text="{x:Bind Badges}" FontSize="12" Opacity="0.85" TextWrapping="Wrap"
-                                               Visibility="{x:Bind BadgesVisibility}" />
-                                    <TextBlock Text="{x:Bind Detail}" FontSize="12" Opacity="0.6" />
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <Grid ColumnSpacing="6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Ellipse Width="8" Height="8" Fill="{x:Bind ColourBrush}" VerticalAlignment="Center"
+                                                 AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                   MaxWidth="150" VerticalAlignment="Center" />
+                                        <Border Grid.Column="2" Visibility="{x:Bind BadgeVisibility}" CornerRadius="4" Padding="6,1"
+                                                VerticalAlignment="Center" BorderThickness="1"
+                                                BorderBrush="{ThemeResource AccentTextFillColorPrimaryBrush}">
+                                            <TextBlock Text="{x:Bind Badge}" FontSize="11" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                        </Border>
+                                        <FontIcon Grid.Column="3" Glyph="&#xE74F;" FontSize="12" Visibility="{x:Bind MutedVisibility}"
+                                                  VerticalAlignment="Center" ToolTipService.ToolTip="Chat-muted" />
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind Ping}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <!-- Your own card, on theatres with name.set (C-3.2). -->
+                                    <HyperlinkButton Content="Change name" FontSize="12" Padding="0,2" MinHeight="0" Margin="0,2,0,0"
+                                                     Click="OnChangeNameClick" Visibility="{x:Bind RenameVisibility}"
+                                                     ToolTipService.ToolTip="Change your name in this screen" />
                                 </StackPanel>
-                                <!-- Your own row, on theatres with name.set (C-3.2). -->
-                                <HyperlinkButton Grid.Column="1" Content="Change name…" FontSize="12" Padding="4,2" VerticalAlignment="Center"
-                                                 Click="OnChangeNameClick" Visibility="{x:Bind RenameVisibility}"
-                                                 ToolTipService.ToolTip="Change your name" />
+                                <!-- The platform icon (C-10.3): 16 × 16 path markup, centred across the card. A device Kino has
+                                     no icon for is named in text instead. -->
+                                <Viewbox Grid.Column="1" Width="16" Height="16" VerticalAlignment="Center" Visibility="{x:Bind DeviceVisibility}"
+                                         AutomationProperties.Name="{x:Bind DeviceName}" ToolTipService.ToolTip="{x:Bind DeviceName}">
+                                    <PathIcon Width="16" Height="16" Data="{x:Bind DeviceGeometry}"
+                                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Viewbox>
+                                <TextBlock Grid.Column="1" Text="{x:Bind DeviceName}" FontSize="11" VerticalAlignment="Center"
+                                           Visibility="{x:Bind DeviceTextVisibility}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
@@ -240,7 +273,62 @@
                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                             <HyperlinkButton Content="Show them" Padding="2,0" FontSize="12" Click="OnShowHiddenClick" />
                         </StackPanel>
-                        <StackPanel x:Name="ReactionBar" Orientation="Horizontal" Spacing="2" />
+                        <!-- Reactions: the eight this profile uses most (Reactions.Quick), and More… with every emoji where the
+                             theatre has react.emoji (MainWindow.Reactions.cs). -->
+                        <StackPanel x:Name="ReactionRow" Orientation="Horizontal" Spacing="2">
+                            <StackPanel x:Name="ReactionBar" Orientation="Horizontal" Spacing="2" />
+                            <Button x:Name="MoreReactionsButton" Width="27" Height="32" Padding="0" MinWidth="0" Visibility="Collapsed"
+                                    AutomationProperties.Name="More reactions" ToolTipService.ToolTip="More reactions: any emoji">
+                                <FontIcon Glyph="&#xE710;" FontSize="12" />
+                                <Button.Flyout>
+                                    <Flyout x:Name="EmojiFlyout" ShouldConstrainToRootBounds="False" Placement="TopEdgeAlignedRight"
+                                            Opening="OnEmojiFlyoutOpening">
+                                        <Grid Width="324" RowSpacing="8">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBox x:Name="EmojiSearchBox" PlaceholderText="Search emoji" TextChanged="OnEmojiSearchChanged"
+                                                     AutomationProperties.Name="Search emoji" />
+                                            <!-- Categories; the buttons are made from the emoji list's groups. -->
+                                            <StackPanel x:Name="EmojiGroupBar" Grid.Row="1" Orientation="Horizontal" Spacing="2" />
+                                            <GridView x:Name="EmojiGrid" Grid.Row="2" Height="232" SelectionMode="None" IsItemClickEnabled="True"
+                                                      ItemClick="OnEmojiClick" AutomationProperties.Name="Emoji">
+                                                <GridView.ItemContainerStyle>
+                                                    <Style TargetType="GridViewItem">
+                                                        <Setter Property="Margin" Value="0" />
+                                                        <Setter Property="Padding" Value="0" />
+                                                        <Setter Property="MinWidth" Value="0" />
+                                                        <Setter Property="MinHeight" Value="0" />
+                                                    </Style>
+                                                </GridView.ItemContainerStyle>
+                                                <GridView.ItemTemplate>
+                                                    <DataTemplate x:DataType="chat:EmojiEntry">
+                                                        <Grid Width="36" Height="36" ToolTipService.ToolTip="{x:Bind Name}"
+                                                              AutomationProperties.Name="{x:Bind Name}">
+                                                            <TextBlock Text="{x:Bind Emoji}" FontSize="22" HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center" FontFamily="Segoe UI Emoji" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </GridView.ItemTemplate>
+                                            </GridView>
+                                            <!-- Windows' own emoji panel (Win + .) works here too; the picker above works without it. -->
+                                            <Grid Grid.Row="3" ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox x:Name="EmojiTypeBox" PlaceholderText="Or type one (Win + .)" MaxLength="32"
+                                                         KeyDown="OnEmojiTypeKeyDown" AutomationProperties.Name="Type an emoji" />
+                                                <Button Grid.Column="1" Content="Send" Click="OnEmojiTypeSend" />
+                                            </Grid>
+                                        </Grid>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
                     </StackPanel>
 
                     <Grid x:Name="GifPicker" Grid.Row="2" RowSpacing="6" Visibility="Collapsed">
@@ -320,269 +408,480 @@
 
         </Grid>
 
-        <!-- Lobby. While it is shown, the native video window is hidden so XAML can draw here. -->
-        <Grid x:Name="LobbyPanel" Grid.Row="1" Padding="16,8,16,16" ColumnSpacing="16"
-              Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="320" />
-            </Grid.ColumnDefinitions>
+        <!-- Home: the lobby, outside a screen (owner relayout 2026-12-12, after the web's lobby). It covers the whole window:
+             the player bars are hidden with it (MainWindow.Lobby.cs, ShowPage) and so is the native video window (XAML can't
+             draw over it). Fluent's 4/8/12/16/24 spacing; the cards reflow below 900 DIPs (MainWindow.Home.cs). -->
+        <Grid x:Name="LobbyPanel" Grid.Row="0" Grid.RowSpan="3" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+            <Grid.Resources>
+                <Style x:Key="HomeCard" TargetType="Border">
+                    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+                    <Setter Property="Padding" Value="16" />
+                </Style>
+                <Style x:Key="HomeCardTitle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+                    <Setter Property="FontSize" Value="18" />
+                </Style>
+                <Style x:Key="HomeHint" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Setter Property="TextWrapping" Value="Wrap" />
+                </Style>
+            </Grid.Resources>
+            <ScrollViewer x:Name="HomeScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="HomeContent" MaxWidth="1040" Padding="24,16,24,32" Spacing="24">
 
-            <!-- Screens from every theatre -->
-            <Grid Grid.Column="0" RowSpacing="8">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <Grid Grid.Row="0" ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="SearchBox" Grid.Column="0" PlaceholderText="Search screens"
-                             ToolTipService.ToolTip="Search by screen name, host name or exact code"
-                             TextChanged="OnLobbyQueryChanged" />
-                    <ComboBox x:Name="VisibilityFilterBox" Grid.Column="1" SelectedIndex="0" MinWidth="110"
-                              SelectionChanged="OnLobbyQueryChanged">
-                        <x:String>All screens</x:String>
-                        <x:String>Public</x:String>
-                        <x:String>Private</x:String>
-                    </ComboBox>
-                    <ComboBox x:Name="TheatreFilterBox" Grid.Column="2" MinWidth="130" SelectionChanged="OnLobbyQueryChanged" />
-                    <ComboBox x:Name="SortBox" Grid.Column="3" SelectedIndex="0" MinWidth="130"
-                              SelectionChanged="OnLobbyQueryChanged">
-                        <x:String>Most viewers</x:String>
-                        <x:String>Lowest ping</x:String>
-                        <x:String>Name</x:String>
-                    </ComboBox>
-                    <Button x:Name="RefreshButton" Grid.Column="4" Content="Refresh" Click="OnRefreshClick" />
-                </Grid>
-
-                <StackPanel x:Name="TheatreStrip" Grid.Row="1" Orientation="Horizontal" Spacing="6" />
-                <TextBlock x:Name="LobbyStatusText" Grid.Row="2" Opacity="0.7" Text="Loading theatres…" />
-
-                <ListView x:Name="LobbyList" Grid.Row="3" SelectionMode="None" IsItemClickEnabled="True"
-                          ItemClick="OnLobbyItemClick">
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="local:LobbyRow">
-                            <Grid Padding="4,8" ColumnSpacing="12" Opacity="{x:Bind RowOpacity}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="20" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="56" />
-                                    <ColumnDefinition Width="56" />
-                                </Grid.ColumnDefinitions>
-                                <FontIcon Grid.Column="0" Glyph="&#xE72E;" FontSize="14" Visibility="{x:Bind LockVisibility}" />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{x:Bind Subtitle}" Opacity="0.7" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                    <!-- C-4.8: one line, cut with an ellipsis; the whole title in the tooltip. -->
-                                    <TextBlock Text="{x:Bind NowPlaying}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                               Visibility="{x:Bind NowPlayingVisibility}" ToolTipService.ToolTip="{x:Bind NowPlayingTitle}" />
+                    <!-- Header: logo, name, and your name in screens. -->
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Image x:Name="HomeLogo" Width="40" Height="40" VerticalAlignment="Center"
+                               AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Kino" FontSize="28" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
+                            <TextBlock Text="Watch together, in sync. Everyone plays their own copy; nothing is uploaded."
+                                       Style="{StaticResource HomeHint}" />
+                        </StackPanel>
+                        <Button x:Name="NameChip" Grid.Column="2" VerticalAlignment="Center" CornerRadius="16" Padding="12,6"
+                                ToolTipService.ToolTip="Your name in screens. Click to change it.">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE77B;" FontSize="16" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="NameChipText" MaxWidth="200" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="ProfileText" FontSize="11" Visibility="Collapsed"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
-                                <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="4" Padding="8,2"
-                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                    <TextBlock Text="{x:Bind Theatre}" FontSize="12" />
-                                </Border>
-                                <TextBlock Grid.Column="3" Text="{x:Bind Viewers}" VerticalAlignment="Center" HorizontalAlignment="Right" />
-                                <TextBlock Grid.Column="4" Text="{x:Bind Ping}" VerticalAlignment="Center" HorizontalAlignment="Right"
-                                           Opacity="0.7" FontSize="12" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-            </Grid>
+                            </StackPanel>
+                            <Button.Flyout>
+                                <Flyout x:Name="NameFlyout" Placement="BottomEdgeAlignedRight" Opened="OnNameFlyoutOpened">
+                                    <StackPanel Width="280" Spacing="8">
+                                        <TextBlock Text="Your name" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="Shown to others in a screen. Up to 32 characters." Style="{StaticResource HomeHint}" />
+                                        <TextBox x:Name="NameBox" PlaceholderText="Your name" MaxLength="32" KeyDown="OnNameBoxKeyDown"
+                                                 AutomationProperties.Name="Your name" />
+                                        <Button Content="Save" Click="OnNameSaveClick" HorizontalAlignment="Right"
+                                                Style="{ThemeResource AccentButtonStyle}" />
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
 
-            <!-- Join and create -->
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="16">
-                    <InfoBar x:Name="UpdateBar" Severity="Informational" IsClosable="True" IsOpen="False"
-                             Title="Update available">
+                    <!-- Kino updated, an update, or an update that couldn't finish (MainWindow.Updates.cs). -->
+                    <InfoBar x:Name="UpdateBar" Severity="Informational" IsClosable="True" IsOpen="False" Title="Update available">
                         <InfoBar.ActionButton>
                             <Button x:Name="UpdateBarButton" Content="Update" Click="OnUpdateBarClick" />
                         </InfoBar.ActionButton>
                     </InfoBar>
-                    <TextBox x:Name="NameBox" Header="Your name" PlaceholderText="Shown to others in a screen" MaxLength="32" />
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Join a screen" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                        <TextBlock x:Name="JoinTargetText" Opacity="0.8" TextWrapping="Wrap" Visibility="Collapsed" />
-                        <TextBox x:Name="CodeBox" PlaceholderText="Screen code or invite link, e.g. 7K3QXM" MaxLength="300"
-                                 TextChanged="OnCodeChanged" KeyUp="OnCodeKeyUp" />
-                        <PasswordBox x:Name="JoinPasswordBox" PlaceholderText="Password" Visibility="Collapsed"
-                                     KeyUp="OnJoinPasswordKeyUp" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="JoinButton" Content="Join" Click="OnJoinClick" Style="{ThemeResource AccentButtonStyle}" />
-                            <Button x:Name="CancelJoinButton" Content="Cancel" Click="OnCancelJoinClick" Visibility="Collapsed" />
-                        </StackPanel>
-                        <TextBlock x:Name="JoinMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                   TextWrapping="Wrap" Visibility="Collapsed" />
-                    </StackPanel>
 
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Create a screen" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                        <TextBox x:Name="ScreenNameBox" Header="Screen name" PlaceholderText="Movie night" MaxLength="64"
-                                 TextChanged="OnCreateFormChanged" />
-                        <ComboBox x:Name="TheatrePicker" Header="Theatre" HorizontalAlignment="Stretch"
-                                  PlaceholderText="Loading theatres…" IsEnabled="False" />
-                        <Grid ColumnSpacing="12">
+                    <!-- The primary actions: create, join, watch alone. -->
+                    <Grid x:Name="ActionsGrid" ColumnSpacing="16" RowSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Border x:Name="CreateCard" Style="{StaticResource HomeCard}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Create a screen" Style="{StaticResource HomeCardTitle}" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock Text="Name it, then invite people with a code or a link." Style="{StaticResource HomeHint}" />
+                                <TextBox x:Name="ScreenNameBox" PlaceholderText="Screen name, e.g. Movie night" MaxLength="64"
+                                         AutomationProperties.Name="Screen name" TextChanged="OnCreateFormChanged" KeyDown="OnScreenNameKeyDown" />
+                                <Expander x:Name="CreateOptions" Header="Options: theatre, privacy, size" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch">
+                                    <StackPanel Spacing="12">
+                                        <ComboBox x:Name="TheatrePicker" Header="Theatre" HorizontalAlignment="Stretch"
+                                                  PlaceholderText="Loading theatres…" IsEnabled="False" />
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ToggleSwitch x:Name="PrivateSwitch" Header="Visibility" OffContent="Public" OnContent="Private"
+                                                          Toggled="OnCreateFormChanged" MinWidth="0" />
+                                            <NumberBox x:Name="MaxViewersBox" Grid.Column="1" Header="Max viewers" Value="10" Minimum="2"
+                                                       Maximum="25" SpinButtonPlacementMode="Compact" SmallChange="1" />
+                                        </Grid>
+                                        <PasswordBox x:Name="CreatePasswordBox" PlaceholderText="Password (required)" Visibility="Collapsed"
+                                                     AutomationProperties.Name="Password" PasswordChanged="OnCreateFormChanged" />
+                                        <CheckBox x:Name="HideFromLobbyBox" Content="Hide from the lobby (join by code only)" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </Expander>
+                                <Button x:Name="CreateButton" Click="OnCreateClick" IsEnabled="False" HorizontalAlignment="Stretch"
+                                        Style="{ThemeResource AccentButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE710;" FontSize="14" />
+                                        <TextBlock Text="Create a screen" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock x:Name="CreateMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                           TextWrapping="Wrap" Visibility="Collapsed" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="JoinCard" Grid.Column="1" Style="{StaticResource HomeCard}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Join with a code" Style="{StaticResource HomeCardTitle}" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock Text="Type the 6-letter code, or paste an invite link." Style="{StaticResource HomeHint}" />
+                                <TextBlock x:Name="JoinTargetText" TextWrapping="Wrap" Visibility="Collapsed" />
+                                <TextBox x:Name="CodeBox" PlaceholderText="Code or invite link, e.g. 7K3QXM" MaxLength="300"
+                                         AutomationProperties.Name="Screen code or invite link"
+                                         TextChanged="OnCodeChanged" KeyUp="OnCodeKeyUp" />
+                                <PasswordBox x:Name="JoinPasswordBox" PlaceholderText="Password" Visibility="Collapsed"
+                                             AutomationProperties.Name="Screen password" KeyUp="OnJoinPasswordKeyUp" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="JoinButton" Content="Join" Click="OnJoinClick" HorizontalAlignment="Stretch"
+                                            Style="{ThemeResource AccentButtonStyle}" />
+                                    <Button x:Name="CancelJoinButton" Grid.Column="1" Content="Cancel" Click="OnCancelJoinClick"
+                                            Visibility="Collapsed" />
+                                </Grid>
+                                <TextBlock x:Name="JoinMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                           TextWrapping="Wrap" Visibility="Collapsed" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="AloneCard" Grid.Column="2" Style="{StaticResource HomeCard}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Watch alone" Style="{StaticResource HomeCardTitle}" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="AloneHint" Style="{StaticResource HomeHint}"
+                                           Text="Play a file on this PC, without a screen. A screen you create next starts with it." />
+                                <!-- While something plays alone (C-13.22). -->
+                                <StackPanel x:Name="AloneNow" Spacing="8" Visibility="Collapsed">
+                                    <TextBlock x:Name="AloneNowText" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap"
+                                               FontWeight="SemiBold" />
+                                    <Button x:Name="BackToVideoButton" Content="Back to video" Click="OnBackToVideoClick"
+                                            HorizontalAlignment="Stretch" Style="{ThemeResource AccentButtonStyle}" />
+                                </StackPanel>
+                                <Button x:Name="HomeOpenButton" Click="OnOpenClick" HorizontalAlignment="Stretch">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <PathIcon local:IconPath.Icon="OpenFile" />
+                                        <TextBlock Text="Open a file…" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Screens from every theatre, with search, filters and each theatre's state. -->
+                    <StackPanel Spacing="12">
+                        <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <ToggleSwitch x:Name="PrivateSwitch" Header="Visibility" OffContent="Public" OnContent="Private"
-                                          Toggled="OnCreateFormChanged" />
-                            <NumberBox x:Name="MaxViewersBox" Grid.Column="1" Header="Max viewers" Value="10" Minimum="2"
-                                       Maximum="25" SpinButtonPlacementMode="Compact" SmallChange="1" />
-                        </Grid>
-                        <PasswordBox x:Name="CreatePasswordBox" PlaceholderText="Password (required)" Visibility="Collapsed"
-                                     PasswordChanged="OnCreateFormChanged" />
-                        <CheckBox x:Name="HideFromLobbyBox" Content="Hide from lobby (join by code only)" Visibility="Collapsed" />
-                        <Button x:Name="CreateButton" Content="Create screen" Click="OnCreateClick" IsEnabled="False"
-                                Style="{ThemeResource AccentButtonStyle}" />
-                        <TextBlock x:Name="CreateMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                   TextWrapping="Wrap" Visibility="Collapsed" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
-                        <TextBlock x:Name="VersionText" FontSize="12" Opacity="0.55" VerticalAlignment="Center" />
-                        <HyperlinkButton x:Name="CheckUpdatesButton" Content="Check for updates" FontSize="12" Padding="4,2"
-                                         Click="OnCheckUpdatesClick" />
-                        <HyperlinkButton Content="About" FontSize="12" Padding="4,2" Click="OnAboutClick"
-                                         ToolTipService.ToolTip="Version, licence, privacy and credits" />
-                    </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
-        </Grid>
-
-        <!-- Roles and per-viewer permissions. Like the lobby, it hides the video window while shown. -->
-        <Grid x:Name="RolesPanel" Grid.Row="1" Padding="16,8,16,16" ColumnSpacing="24" Visibility="Collapsed"
-              Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="260" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <Grid Grid.Column="0" RowSpacing="8">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <TextBlock Text="Roles" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                <ListView x:Name="RolesList" Grid.Row="1" SelectionMode="Single" SelectionChanged="OnRoleSelected">
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="local:RoleRow">
-                            <StackPanel Orientation="Horizontal" Spacing="8" Padding="0,6">
-                                <Ellipse Width="10" Height="10" Fill="{x:Bind ColourBrush}" VerticalAlignment="Center" />
-                                <StackPanel>
-                                    <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" />
-                                    <TextBlock Text="{x:Bind Detail}" FontSize="12" Opacity="0.65" />
+                            <TextBlock Text="Screens" Style="{StaticResource HomeCardTitle}" VerticalAlignment="Center"
+                                       AutomationProperties.HeadingLevel="Level2" />
+                            <Button x:Name="RefreshButton" Grid.Column="1" Click="OnRefreshClick" AutomationProperties.Name="Refresh"
+                                    ToolTipService.ToolTip="Refresh the screens and ping the theatres">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                                    <TextBlock Text="Refresh" />
                                 </StackPanel>
+                            </Button>
+                        </Grid>
+                        <Grid x:Name="LobbyFilters" ColumnSpacing="8" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Search screens, hosts or codes" QueryIcon="Find"
+                                            AutomationProperties.Name="Search screens"
+                                            ToolTipService.ToolTip="Search by screen name, host name or exact code"
+                                            TextChanged="OnLobbySearchChanged" />
+                            <ComboBox x:Name="VisibilityFilterBox" Grid.Column="1" SelectedIndex="0" MinWidth="120"
+                                      AutomationProperties.Name="Which screens" SelectionChanged="OnLobbyQueryChanged">
+                                <x:String>All screens</x:String>
+                                <x:String>Public</x:String>
+                                <x:String>Private</x:String>
+                            </ComboBox>
+                            <ComboBox x:Name="TheatreFilterBox" Grid.Column="2" MinWidth="130" AutomationProperties.Name="Theatre"
+                                      SelectionChanged="OnLobbyQueryChanged" />
+                            <ComboBox x:Name="SortBox" Grid.Column="3" SelectedIndex="0" MinWidth="130" AutomationProperties.Name="Sort by"
+                                      SelectionChanged="OnLobbyQueryChanged">
+                                <x:String>Most viewers</x:String>
+                                <x:String>Lowest ping</x:String>
+                                <x:String>Name</x:String>
+                            </ComboBox>
+                        </Grid>
+                        <!-- Each theatre: a dot (reachable or not), its name and ping, or why it can't be used (C-4.4). -->
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled"
+                                      VerticalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="TheatreStrip" Orientation="Horizontal" Spacing="16" AutomationProperties.Name="Theatres" />
+                        </ScrollViewer>
+                        <TextBlock x:Name="LobbyStatusText" Style="{StaticResource HomeHint}" Text="Loading theatres…" />
+                        <ListView x:Name="LobbyList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnLobbyItemClick"
+                                  AutomationProperties.Name="Screens" ScrollViewer.VerticalScrollMode="Disabled">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,0,8" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="local:LobbyRow">
+                                    <Grid Padding="16,12" ColumnSpacing="16" Opacity="{x:Bind RowOpacity}"
+                                          CornerRadius="{StaticResource OverlayCornerRadius}"
+                                          Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                          BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                          AutomationProperties.Name="{x:Bind AccessibleName}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="2">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE72E;" FontSize="14" Visibility="{x:Bind LockVisibility}"
+                                                          ToolTipService.ToolTip="Private screen (needs a password)" />
+                                                <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <TextBlock Text="{x:Bind Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <!-- C-4.8: one line, cut with an ellipsis; the whole title in the tooltip. -->
+                                            <TextBlock Text="{x:Bind NowPlaying}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                       Visibility="{x:Bind NowPlayingVisibility}" ToolTipService.ToolTip="{x:Bind NowPlayingTitle}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <PathIcon local:IconPath.Icon="Viewers" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{x:Bind Viewers}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </StackPanel>
+
+                    <!-- About and updates: version, a check for updates, licence, the source and credits. -->
+                    <Border x:Name="AboutCard" Style="{StaticResource HomeCard}">
+                        <Grid x:Name="AboutGrid" ColumnSpacing="24" RowSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="About Kino" Style="{StaticResource HomeCardTitle}" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="VersionText" IsTextSelectionEnabled="True" />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="OnCheckUpdatesClick" />
+                                    <ProgressRing x:Name="UpdateCheckRing" Width="20" Height="20" IsActive="False" Visibility="Collapsed"
+                                                  AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
+                                <!-- "Checking…", "You're up to date (x.y.z)", the offer, or why the check failed, in plain words. -->
+                                <TextBlock x:Name="UpdateStatusText" TextWrapping="Wrap" Visibility="Collapsed"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock TextWrapping="Wrap" Style="{StaticResource HomeHint}">
+                                    <Run Text="Free software under the" />
+                                    <Hyperlink NavigateUri="https://github.com/Sriharan-S/kino-enhanced-windows/blob/main/LICENSE">GNU GPL, version 3 or later</Hyperlink><Run Text="." />
+                                    <Hyperlink NavigateUri="https://github.com/Sriharan-S/kino-enhanced-windows/blob/main/CHANGELOG.md">What's new</Hyperlink>
+                                </TextBlock>
+                                <HyperlinkButton Content="Privacy and more about Kino…" Padding="0" Click="OnAboutClick"
+                                                 ToolTipService.ToolTip="What stays on this PC and what is shared" />
                             </StackPanel>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-                <StackPanel Grid.Row="2" Spacing="6">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="NewRoleButton" Content="New role" Click="OnNewRoleClick" />
-                        <Button Content="Done" Click="OnRolesDoneClick" />
-                    </StackPanel>
-                    <TextBlock x:Name="RolesLimitText" FontSize="12" Opacity="0.7" Visibility="Collapsed"
-                               Text="At most 20 roles." />
-                </StackPanel>
-            </Grid>
-
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="10" MaxWidth="560" HorizontalAlignment="Left">
-                    <TextBlock x:Name="EditorTitle" Text="Select a role" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="EditorHint" Opacity="0.7" TextWrapping="Wrap" />
-                    <Grid x:Name="RoleFields" ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="120" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="RoleNameBox" Header="Name" MaxLength="32" />
-                        <ComboBox x:Name="RoleColourBox" Grid.Column="1" Header="Colour" HorizontalAlignment="Stretch" />
-                        <NumberBox x:Name="RoleRankBox" Grid.Column="2" Header="Rank" Minimum="1" Maximum="899"
-                                   SpinButtonPlacementMode="Compact"
-                                   ToolTipService.ToolTip="Higher ranks can manage lower ones (1–899)" />
-                    </Grid>
-                    <StackPanel x:Name="PermissionChecks" Spacing="2" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="SaveRoleButton" Content="Save" Click="OnSaveRoleClick" Style="{ThemeResource AccentButtonStyle}" />
-                        <Button x:Name="DeleteRoleButton" Content="Delete role" Click="OnDeleteRoleClick" />
-                    </StackPanel>
-                    <TextBlock x:Name="RolesMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                               TextWrapping="Wrap" Visibility="Collapsed" />
+                            <StackPanel x:Name="AboutLinks" Grid.Column="1" Spacing="8">
+                                <TextBlock Text="Source and downloads" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run Text="Kino for Windows:" />
+                                    <Hyperlink NavigateUri="https://github.com/Sriharan-S/kino-enhanced-windows">github.com/Sriharan-S/kino-enhanced-windows</Hyperlink>
+                                </TextBlock>
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run Text="Kino (theatres, web app, docs):" />
+                                    <Hyperlink NavigateUri="https://github.com/Sriharan-S/kino-enhanced">github.com/Sriharan-S/kino-enhanced</Hyperlink>
+                                </TextBlock>
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run Text="Get Kino for Windows and Android:" />
+                                    <Hyperlink NavigateUri="https://kino.sriharan.me/download">kino.sriharan.me</Hyperlink>
+                                </TextBlock>
+                                <TextBlock Text="Credits" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />
+                                <TextBlock x:Name="HomeCredits" Style="{StaticResource HomeHint}" IsTextSelectionEnabled="True" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
 
-        <!-- Invite and screen settings. Hides the video window while shown, like the lobby. -->
-        <Grid x:Name="ScreenPanel" Grid.Row="1" Padding="24,12,24,16" Visibility="Collapsed"
-              Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="10" MaxWidth="560" HorizontalAlignment="Left">
-                    <!-- Only for screen.invite holders (C-6.11): the code, the links, copy and New code. -->
-                    <StackPanel x:Name="InvitePart" Spacing="10" Margin="0,0,0,16">
-                        <TextBlock Text="Invite" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                        <TextBlock x:Name="InviteCodeText" FontSize="34" FontFamily="Consolas" IsTextSelectionEnabled="True" />
-                        <TextBlock x:Name="InviteLinkText" Opacity="0.7" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="CopyInviteButton" Content="Copy invite link" Click="OnCopyInviteClick"
-                                    Style="{ThemeResource AccentButtonStyle}" />
-                            <Button Content="Copy code" Click="OnCopyCodeClick" />
-                            <Button x:Name="RegenerateCodeButton" Content="New code" Click="OnRegenerateCodeClick" />
+        <!-- Dialogs over everything, the video too (owner request 2026-12-12; MainWindow.Dialogs.cs): a windowed popup the
+             size of the window (windowed popups are the only XAML drawn over the native video window), with a flat scrim and
+             a centred card. Esc and the close button close it; Tab stays inside it. Invite and screen settings, roles, and
+             confirmations. -->
+        <Popup x:Name="DialogPopup" ShouldConstrainToRootBounds="False">
+            <Grid x:Name="DialogLayer" Background="#99000000" KeyDown="OnDialogKeyDown">
+                <Border x:Name="DialogCard" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
+                        Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                        BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1"
+                        CornerRadius="{StaticResource OverlayCornerRadius}" TabFocusNavigation="Cycle" RenderTransformOrigin="0.5,0.5">
+                    <Border.RenderTransform>
+                        <ScaleTransform x:Name="DialogScale" />
+                    </Border.RenderTransform>
+                    <Grid Padding="24,16,16,24" RowSpacing="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="DialogTitle" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level1" />
+                            <Button x:Name="DialogCloseButton" Grid.Column="1" Click="OnDialogCloseClick" Width="32" Height="32"
+                                    Padding="0" Background="Transparent" BorderThickness="0"
+                                    AutomationProperties.Name="Close" ToolTipService.ToolTip="Close (Esc)">
+                                <FontIcon Glyph="&#xE711;" FontSize="14" />
+                            </Button>
+                        </Grid>
+
+                        <!-- Invite and screen settings: the invite part only with screen.invite (C-6.11); the settings read-only
+                             without screen.settings; errors under the form (SettingsMessage). -->
+                        <ScrollViewer x:Name="ScreenBody" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0"
+                                      Visibility="Collapsed">
+                            <StackPanel Spacing="10">
+                                <!-- Only for screen.invite holders (C-6.11): the code, the links, copy and New code. -->
+                                <StackPanel x:Name="InvitePart" Spacing="10" Margin="0,0,0,16">
+                                    <TextBlock Text="Invite" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                                    <TextBlock x:Name="InviteCodeText" FontSize="34" FontFamily="Consolas" IsTextSelectionEnabled="True" />
+                                    <TextBlock x:Name="InviteLinkText" Opacity="0.7" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="CopyInviteButton" Content="Copy invite link" Click="OnCopyInviteClick"
+                                                Style="{ThemeResource AccentButtonStyle}" />
+                                        <Button Content="Copy code" Click="OnCopyCodeClick" />
+                                        <Button x:Name="RegenerateCodeButton" Content="New code" Click="OnRegenerateCodeClick" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="InviteHint" Opacity="0.7" TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <TextBlock Text="Settings" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                                <TextBlock x:Name="SettingsHint" Opacity="0.7" TextWrapping="Wrap" />
+                                <TextBox x:Name="SettingsNameBox" Header="Screen name" MaxLength="64" />
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <ToggleSwitch x:Name="SettingsPrivateSwitch" Header="Visibility" OffContent="Public" OnContent="Private"
+                                                  Toggled="OnSettingsPrivateToggled" />
+                                    <NumberBox x:Name="SettingsMaxViewersBox" Grid.Column="1" Header="Max viewers" Minimum="2" Maximum="25"
+                                               SpinButtonPlacementMode="Compact" SmallChange="1" />
+                                </Grid>
+                                <PasswordBox x:Name="SettingsPasswordBox" Header="Password" />
+                                <CheckBox x:Name="SettingsHiddenBox" Content="Hide from lobby (join by code only)" />
+                                <ToggleSwitch x:Name="SettingsDevicesSwitch" Header="Viewers' devices" OnContent="Shown to everyone"
+                                              OffContent="Hidden" />
+                                <ToggleSwitch x:Name="SettingsAutoAdvanceSwitch" Header="When an item ends" OnContent="Play the next one"
+                                              OffContent="Stop" />
+                                <!-- Only where the theatre has lobby.nowPlaying (ScreenInfo.showNowPlaying present), C-4.8. -->
+                                <CheckBox x:Name="SettingsNowPlayingBox" Content="Show what's playing in the lobby (public screens only)"
+                                          Visibility="Collapsed" />
+                                <ToggleSwitch x:Name="SettingsBufferingSwitch" Header="When someone is buffering" OnContent="Wait for everyone"
+                                              OffContent="Keep playing" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="SaveSettingsButton" Content="Save settings" Click="OnSaveSettingsClick"
+                                            Style="{ThemeResource AccentButtonStyle}" />
+                                </StackPanel>
+                                <TextBlock Text="Diagnostics" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,16,0,0" />
+                                <TextBlock Opacity="0.7" TextWrapping="Wrap"
+                                           Text="A text log of what this PC received, sent and did in this screen (no chat, no file names). It stays on this PC until you save it." />
+                                <Button x:Name="SaveDiagnosticsButton" Content="Save diagnostics…" Click="OnSaveDiagnosticsClick" />
+                                <TextBlock x:Name="SettingsMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                           TextWrapping="Wrap" Visibility="Collapsed" />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Roles and per-viewer permissions. -->
+                        <Grid x:Name="RolesBody" Grid.Row="1" ColumnSpacing="24" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="240" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.Column="0" RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="All roles" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <ListView x:Name="RolesList" Grid.Row="1" SelectionMode="Single" SelectionChanged="OnRoleSelected">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="local:RoleRow">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" Padding="0,6">
+                                                <Ellipse Width="10" Height="10" Fill="{x:Bind ColourBrush}" VerticalAlignment="Center" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{x:Bind Detail}" FontSize="12" Opacity="0.65" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                                <StackPanel Grid.Row="2" Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="NewRoleButton" Content="New role" Click="OnNewRoleClick" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="RolesLimitText" FontSize="12" Opacity="0.7" Visibility="Collapsed"
+                                               Text="At most 20 roles." />
+                                </StackPanel>
+                            </Grid>
+
+                            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Spacing="10" MaxWidth="560" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="EditorTitle" Text="Select a role" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                                    <TextBlock x:Name="EditorHint" Opacity="0.7" TextWrapping="Wrap" />
+                                    <Grid x:Name="RoleFields" ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="120" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="RoleNameBox" Header="Name" MaxLength="32" />
+                                        <ComboBox x:Name="RoleColourBox" Grid.Column="1" Header="Colour" HorizontalAlignment="Stretch" />
+                                        <NumberBox x:Name="RoleRankBox" Grid.Column="2" Header="Rank" Minimum="1" Maximum="899"
+                                                   SpinButtonPlacementMode="Compact"
+                                                   ToolTipService.ToolTip="Higher ranks can manage lower ones (1–899)" />
+                                    </Grid>
+                                    <StackPanel x:Name="PermissionChecks" Spacing="2" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="SaveRoleButton" Content="Save" Click="OnSaveRoleClick" Style="{ThemeResource AccentButtonStyle}" />
+                                        <Button x:Name="DeleteRoleButton" Content="Delete role" Click="OnDeleteRoleClick" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="RolesMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                               TextWrapping="Wrap" Visibility="Collapsed" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+
+                        <!-- A question before something that can't be undone, e.g. leaving a screen to join another. -->
+                        <StackPanel x:Name="ConfirmBody" Grid.Row="1" Spacing="24" Padding="0,0,8,0" Visibility="Collapsed">
+                            <TextBlock x:Name="ConfirmText" TextWrapping="Wrap" MaxWidth="420" HorizontalAlignment="Left" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                <Button x:Name="ConfirmYesButton" Click="OnConfirmYesClick" Style="{ThemeResource AccentButtonStyle}" />
+                                <Button x:Name="ConfirmNoButton" Content="Cancel" Click="OnDialogCloseClick" />
+                            </StackPanel>
                         </StackPanel>
-                        <TextBlock x:Name="InviteHint" Opacity="0.7" TextWrapping="Wrap" />
-                    </StackPanel>
-
-                    <TextBlock Text="Settings" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="SettingsHint" Opacity="0.7" TextWrapping="Wrap" />
-                    <TextBox x:Name="SettingsNameBox" Header="Screen name" MaxLength="64" />
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="120" />
-                        </Grid.ColumnDefinitions>
-                        <ToggleSwitch x:Name="SettingsPrivateSwitch" Header="Visibility" OffContent="Public" OnContent="Private"
-                                      Toggled="OnSettingsPrivateToggled" />
-                        <NumberBox x:Name="SettingsMaxViewersBox" Grid.Column="1" Header="Max viewers" Minimum="2" Maximum="25"
-                                   SpinButtonPlacementMode="Compact" SmallChange="1" />
                     </Grid>
-                    <PasswordBox x:Name="SettingsPasswordBox" Header="Password" />
-                    <CheckBox x:Name="SettingsHiddenBox" Content="Hide from lobby (join by code only)" />
-                    <ToggleSwitch x:Name="SettingsDevicesSwitch" Header="Viewers' devices" OnContent="Shown to everyone"
-                                  OffContent="Hidden" />
-                    <ToggleSwitch x:Name="SettingsAutoAdvanceSwitch" Header="When an item ends" OnContent="Play the next one"
-                                  OffContent="Stop" />
-                    <!-- Only where the theatre has lobby.nowPlaying (ScreenInfo.showNowPlaying present), C-4.8. -->
-                    <CheckBox x:Name="SettingsNowPlayingBox" Content="Show what's playing in the lobby (public screens only)"
-                              Visibility="Collapsed" />
-                    <ToggleSwitch x:Name="SettingsBufferingSwitch" Header="When someone is buffering" OnContent="Wait for everyone"
-                                  OffContent="Keep playing" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="SaveSettingsButton" Content="Save settings" Click="OnSaveSettingsClick"
-                                Style="{ThemeResource AccentButtonStyle}" />
-                        <Button Content="Done" Click="OnScreenDoneClick" />
-                    </StackPanel>
-                    <TextBlock Text="Diagnostics" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,16,0,0" />
-                    <TextBlock Opacity="0.7" TextWrapping="Wrap"
-                               Text="A text log of what this PC received, sent and did in this screen (no chat, no file names). It stays on this PC until you save it." />
-                    <Button x:Name="SaveDiagnosticsButton" Content="Save diagnostics…" Click="OnSaveDiagnosticsClick" />
-                    <TextBlock x:Name="SettingsMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                               TextWrapping="Wrap" Visibility="Collapsed" />
-                </StackPanel>
-            </ScrollViewer>
-        </Grid>
+                </Border>
+            </Grid>
+        </Popup>
 
         <!-- Notices over the video: "waiting for…" (with resume anyway) and ready checks. Windowed popup. -->
         <Popup x:Name="NoticePopup" ShouldConstrainToRootBounds="False">
@@ -769,6 +1068,9 @@
                                                 ToolTipService.ToolTip="Removes it for everyone; anyone showing it goes back to Off" />
                                         <TextBlock x:Name="SubStatus" FontSize="12" Opacity="0.8" TextWrapping="Wrap" Visibility="Collapsed" />
                                         <TextBlock Text="Only on this PC" FontSize="12" Opacity="0.7" Margin="0,8,0,0" />
+                                        <!-- A picture subtitle track (PGS, VobSub) has no text to restyle. -->
+                                        <TextBlock x:Name="SubPictureHint" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"
+                                                   Text="This subtitle track is made of pictures, so its font and colours can't be changed." />
                                         <NumberBox x:Name="SubOffsetBox" Header="Timing offset (ms, + = later)" Minimum="-10000" Maximum="10000"
                                                    SmallChange="100" LargeChange="500" SpinButtonPlacementMode="Inline"
                                                    ValueChanged="OnSubOffsetChanged" />

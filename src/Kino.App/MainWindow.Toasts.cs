@@ -103,7 +103,7 @@ public sealed partial class MainWindow
 
     private void UpdateToasts()
     {
-        ToastPopup.IsOpen = ToastStack.Children.Count > 0 && _page == Page.Video;
+        ToastPopup.IsOpen = ToastStack.Children.Count > 0 && OverlaysAllowed;
         if (ToastPopup.IsOpen) LayoutOverlays();
     }
 

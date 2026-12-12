@@ -120,6 +120,10 @@ public sealed partial class MainWindow
         ShareSubBox.Visibility = canShare ? Visibility.Visible : Visibility.Collapsed;
         UpdateUnshareButton();
 
+        // A picture track (PGS, VobSub) ignores the look below: say so instead of letting the controls seem broken.
+        bool picture = !_ytActive && SubtitleStyle.IsPictureCodec(_player.GetString("current-tracks/sub/codec"));
+        SubPictureHint.Visibility = picture ? Visibility.Visible : Visibility.Collapsed;
+
         var st = _prefs.Subtitles.Clamped();
         SubOffsetBox.Value = CurrentSubOffset;
         SubOffsetBox.IsEnabled = _viewKey is not null;

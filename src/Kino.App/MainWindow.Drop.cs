@@ -92,7 +92,7 @@ public sealed partial class MainWindow
     private void ShowDropHint(DropPlan plan)
     {
         _dropHintHide?.Stop();
-        if (_page != Page.Video || VideoArea.XamlRoot is null) return;
+        if (!OverlaysAllowed || VideoArea.XamlRoot is null) return;
         DropHintText.Text = plan.Caption;
         DropHint.Opacity = plan.Action == DropAction.None ? 0.7 : 1;
         DropPopup.IsOpen = true;

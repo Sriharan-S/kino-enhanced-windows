@@ -24,6 +24,7 @@ public sealed partial class MainWindow
             .ThenBy(v => v.CoHost ?? int.MaxValue)
             .ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase);
         bool rename = s.Supports(ProtocolInfo.Features.NameSet);
+        // Rebuilt in place of the old cards; an open "Change name" flyout is anchored to the list, not a card.
         ViewersList.ItemsSource = ordered.Select(v => new ViewerRow(v, roles, v.Id == s.Self?.Id, _prefs.QuietOf(s.ScreenId, v.Id), rename)).ToList();
         ViewersHeader.Text = $"Viewers ({s.Viewers.Count})";
         UpdateSideTitle();
@@ -43,12 +44,12 @@ public sealed partial class MainWindow
     /// <summary>Shows a rejected action's reason where the user is looking.</summary>
     private void ShowActionError(string message)
     {
-        if (_page == Page.Roles)
+        if (_dialog == DialogKind.Roles)
         {
             RolesMessage.Text = message;
             RolesMessage.Visibility = Visibility.Visible;
         }
-        else if (_page == Page.Screen)
+        else if (_dialog == DialogKind.Screen)
         {
             SettingsMessage.Text = message; // next to the form (C-19.6)
             SettingsMessage.Visibility = Visibility.Visible;
