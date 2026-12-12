@@ -3,7 +3,7 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
-## Unreleased
+## 0.5.0 — 2026-12-12
 
 - **A proper home page:** outside a screen Kino opens on a home page laid out like the web's lobby: the logo and your
   name at the top (click your name to change it), three cards to create a screen, join one with a code or a link, or
