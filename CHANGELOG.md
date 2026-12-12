@@ -3,6 +3,15 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## 0.4.2 — 2026-12-12
+
+- **Fixed for real: closing Kino froze the other apps on the PC.** The cause was a check Kino runs every 200 ms to keep
+  the video player's own windows from taking the mouse. Once Kino's video area was gone during closing, that check
+  looked at every window on the desktop instead and switched off the windows of every app that was open, so clicks gave
+  the error sound and those apps stayed frozen until restarted. It now only ever touches the video player's own windows
+  inside Kino, and nothing once that area is gone. If your apps froze after closing an older Kino, restarting the PC (or
+  those apps) brings them back; it won't happen again with this version.
+
 ## 0.4.1 — 2026-12-12
 
 - **Closing Kino no longer leaves the PC stuck:** after closing, clicks everywhere could give the error sound and the

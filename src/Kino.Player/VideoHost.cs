@@ -102,14 +102,36 @@ public sealed partial class VideoHost : IDisposable
     {
         if (_closing) return 0;
         int n = 0;
-        for (IntPtr child = FindWindowExW(Hwnd, IntPtr.Zero, null, null); child != IntPtr.Zero;
-             child = FindWindowExW(Hwnd, child, null, null))
+        foreach (IntPtr child in OwnChildWindows())
         {
             if (!IsWindowEnabled(child)) continue;
             EnableWindow(child, false);
             n++;
         }
         return n;
+    }
+
+    /// <summary>
+    /// The windows directly inside the host that belong to this process (libmpv's), and nothing else. With no host window,
+    /// <c>FindWindowEx(NULL, …)</c> lists every top-level window on the desktop: 0.4.0 and earlier then disabled every
+    /// other app's windows once the host was destroyed while the 200 ms tick still ran (clicks beeped, apps open at the
+    /// time stayed frozen until restarted). Hence: a live host only, and each window's parent and process checked.
+    /// </summary>
+    private List<IntPtr> OwnChildWindows()
+    {
+        var found = new List<IntPtr>();
+        IntPtr host = Hwnd;
+        if (host == IntPtr.Zero || !IsWindow(host)) return found;
+        uint self = (uint)Environment.ProcessId;
+        for (IntPtr child = FindWindowExW(host, IntPtr.Zero, null, null); child != IntPtr.Zero;
+             child = FindWindowExW(host, child, null, null))
+        {
+            if (GetAncestor(child, GA_PARENT) != host) continue;
+            GetWindowThreadProcessId(child, out uint pid);
+            if (pid != self) continue;
+            found.Add(child);
+        }
+        return found;
     }
 
     private bool _closing;
@@ -124,8 +146,7 @@ public sealed partial class VideoHost : IDisposable
     {
         _closing = true;
         if (Hwnd == IntPtr.Zero) return;
-        for (IntPtr child = FindWindowExW(Hwnd, IntPtr.Zero, null, null); child != IntPtr.Zero;
-             child = FindWindowExW(Hwnd, child, null, null))
+        foreach (IntPtr child in OwnChildWindows())
             if (!IsWindowEnabled(child)) EnableWindow(child, true);
         Visible = false;
     }
@@ -245,6 +266,18 @@ public sealed partial class VideoHost : IDisposable
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsWindowEnabled(IntPtr hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsWindow(IntPtr hwnd);
+
+    private const uint GA_PARENT = 1;
+
+    [LibraryImport("user32.dll")]
+    private static partial IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
