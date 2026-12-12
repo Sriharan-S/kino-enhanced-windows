@@ -46,15 +46,19 @@ public sealed partial class MainWindow
         MoreReactionsButton.Visibility = AnyEmoji ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Sends a reaction, counts it for the quick bar (this profile), and refreshes the bar.</summary>
-    private async Task SendReactionAsync(string emoji)
+    /// <summary>
+    /// Sends a reaction and counts it for the quick bar (this profile). The bar is worked out again only after a pick from
+    /// the picker (<paramref name="fromPicker"/>), never after a quick-bar click, so a button never moves under the pointer
+    /// (the shared rule, [[Reference-Chat-and-Notices]] §6).
+    /// </summary>
+    private async Task SendReactionAsync(string emoji, bool fromPicker = false)
     {
         if (_session is not { } s || !s.Can(Permissions.ChatReact)) return;
         if (!AnyEmoji && !Reactions.Legacy.Contains(emoji)) return; // an older theatre takes only the eight
         Reactions.Record(_prefs.ReactionUses, emoji, DateTimeOffset.UtcNow);
         _prefs.Save(_prefsFile);
         await s.ReactAsync(emoji);
-        BuildReactionBar();
+        if (fromPicker) BuildReactionBar();
     }
 
     // ---- The emoji picker ----------------------------------------------------------------------------
@@ -119,7 +123,7 @@ public sealed partial class MainWindow
     {
         if (e.ClickedItem is not EmojiEntry entry) return;
         EmojiFlyout.Hide();
-        await SendReactionAsync(entry.Emoji);
+        await SendReactionAsync(entry.Emoji, fromPicker: true);
     }
 
     private async void OnEmojiTypeKeyDown(object sender, KeyRoutedEventArgs e)
@@ -142,6 +146,6 @@ public sealed partial class MainWindow
             return;
         }
         EmojiFlyout.Hide();
-        await SendReactionAsync(text);
+        await SendReactionAsync(text, fromPicker: true);
     }
 }
