@@ -1,0 +1,1514 @@
+{
+ "id": "TESTVIDEO01",
+ "title": "Kino test video",
+ "duration": 635,
+ "live_status": "not_live",
+ "is_live": false,
+ "language": "en",
+ "_type": "video",
+ "formats": [
+  {
+   "format_id": "sb3",
+   "format_note": "storyboard",
+   "ext": "mhtml",
+   "protocol": "mhtml",
+   "acodec": "none",
+   "vcodec": "none",
+   "width": 48,
+   "height": 27,
+   "fps": 0.15748031496062992,
+   "tbr": null,
+   "url": "https://i.ytimg.com/sb/TESTVIDEO01/storyboard3_L0/default.jpg?sqp=TEST&sigh=SECRET",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   },
+   "fragments": [
+    {
+     "url": "https://i.ytimg.com/sb/x.jpg",
+     "duration": 10
+    }
+   ]
+  },
+  {
+   "format_id": "sb2",
+   "format_note": "storyboard",
+   "ext": "mhtml",
+   "protocol": "mhtml",
+   "acodec": "none",
+   "vcodec": "none",
+   "width": 80,
+   "height": 45,
+   "fps": 0.2015748031496063,
+   "tbr": null,
+   "url": "https://i.ytimg.com/sb/TESTVIDEO01/storyboard3_L0/default.jpg?sqp=TEST&sigh=SECRET",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   },
+   "fragments": [
+    {
+     "url": "https://i.ytimg.com/sb/x.jpg",
+     "duration": 10
+    }
+   ]
+  },
+  {
+   "format_id": "sb1",
+   "format_note": "storyboard",
+   "ext": "mhtml",
+   "protocol": "mhtml",
+   "acodec": "none",
+   "vcodec": "none",
+   "width": 160,
+   "height": 90,
+   "fps": 0.2015748031496063,
+   "tbr": null,
+   "url": "https://i.ytimg.com/sb/TESTVIDEO01/storyboard3_L0/default.jpg?sqp=TEST&sigh=SECRET",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   },
+   "fragments": [
+    {
+     "url": "https://i.ytimg.com/sb/x.jpg",
+     "duration": 10
+    }
+   ]
+  },
+  {
+   "format_id": "sb0",
+   "format_note": "storyboard",
+   "ext": "mhtml",
+   "protocol": "mhtml",
+   "acodec": "none",
+   "vcodec": "none",
+   "width": 320,
+   "height": 180,
+   "fps": 0.2015748031496063,
+   "tbr": null,
+   "url": "https://i.ytimg.com/sb/TESTVIDEO01/storyboard3_L0/default.jpg?sqp=TEST&sigh=SECRET",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   },
+   "fragments": [
+    {
+     "url": "https://i.ytimg.com/sb/x.jpg",
+     "duration": 10
+    }
+   ]
+  },
+  {
+   "format_id": "233",
+   "format_note": "Default, low",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "none",
+   "language": "en",
+   "has_drm": false,
+   "tbr": null,
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/233/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "234",
+   "format_note": "Default, high",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "none",
+   "language": "en",
+   "has_drm": false,
+   "tbr": null,
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/234/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "139-drc",
+   "format_note": "low, DRC",
+   "ext": "m4a",
+   "protocol": "https",
+   "acodec": "mp4a.40.5",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 48.792,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=139-drc&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "249-drc",
+   "format_note": "low, DRC",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "opus",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 49.865,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=249-drc&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "250-drc",
+   "format_note": "low, DRC",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "opus",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 65.809,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=250-drc&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "139",
+   "format_note": "low",
+   "ext": "m4a",
+   "protocol": "https",
+   "acodec": "mp4a.40.5",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 48.792,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=139&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "249",
+   "format_note": "low",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "opus",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 49.587,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=249&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "250",
+   "format_note": "low",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "opus",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 65.41,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=250&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "256",
+   "format_note": "low",
+   "ext": "m4a",
+   "protocol": "https",
+   "acodec": "mp4a.40.5",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 6,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 195.103,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=256&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "140-drc",
+   "format_note": "medium, DRC",
+   "ext": "m4a",
+   "protocol": "https",
+   "acodec": "mp4a.40.2",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 129.481,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=140-drc&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "251-drc",
+   "format_note": "medium, DRC",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "opus",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 129.433,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=251-drc&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "140",
+   "format_note": "medium",
+   "ext": "m4a",
+   "protocol": "https",
+   "acodec": "mp4a.40.2",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 129.481,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=140&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "251",
+   "format_note": "medium",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "opus",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 128.668,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=251&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "380",
+   "format_note": "high",
+   "ext": "m4a",
+   "protocol": "https",
+   "acodec": "ac-3",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 6,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 384.105,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=380&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "328",
+   "format_note": "high",
+   "ext": "m4a",
+   "protocol": "https",
+   "acodec": "ec-3",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 6,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 384.105,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=328&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "258",
+   "format_note": "high",
+   "ext": "m4a",
+   "protocol": "https",
+   "acodec": "mp4a.40.2",
+   "vcodec": "none",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 6,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 387.853,
+   "dynamic_range": null,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=258&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "602",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "vp09.00.10.08",
+   "width": 256,
+   "height": 144,
+   "fps": 15,
+   "has_drm": false,
+   "tbr": 94.808,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/602/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "269",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "avc1.4D400C",
+   "width": 256,
+   "height": 144,
+   "fps": 30,
+   "has_drm": false,
+   "tbr": 169.864,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/269/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "160",
+   "format_note": "144p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "avc1.4D400C",
+   "width": 256,
+   "height": 144,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 57.253,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=160&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "603",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "vp09.00.11.08",
+   "width": 256,
+   "height": 144,
+   "fps": 30,
+   "has_drm": false,
+   "tbr": 163.977,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/603/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "278",
+   "format_note": "144p",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "vp9",
+   "width": 256,
+   "height": 144,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 69.025,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=278&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "394",
+   "format_note": "144p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "av01.0.00M.08",
+   "width": 256,
+   "height": 144,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 56.479,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=394&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "773",
+   "format_note": "medium",
+   "ext": "m4a",
+   "protocol": "https",
+   "width": null,
+   "height": null,
+   "fps": null,
+   "audio_channels": 6,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 336.671,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=773&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "229",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "avc1.4D4015",
+   "width": 426,
+   "height": 240,
+   "fps": 30,
+   "has_drm": false,
+   "tbr": 310.508,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/229/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "133",
+   "format_note": "240p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "avc1.4D4015",
+   "width": 426,
+   "height": 240,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 123.877,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=133&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "604",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "vp09.00.20.08",
+   "width": 426,
+   "height": 240,
+   "fps": 30,
+   "has_drm": false,
+   "tbr": 268.175,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/604/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "242",
+   "format_note": "240p",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "vp9",
+   "width": 426,
+   "height": 240,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 132.749,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=242&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "395",
+   "format_note": "240p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "av01.0.00M.08",
+   "width": 426,
+   "height": 240,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 94.584,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=395&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "230",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "avc1.4D401E",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "has_drm": false,
+   "tbr": 818.057,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/230/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "134",
+   "format_note": "360p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "avc1.4D401E",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 250.177,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=134&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "18",
+   "format_note": "360p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "mp4a.40.2",
+   "vcodec": "avc1.42001E",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "audio_channels": 2,
+   "language": "en",
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 379.141,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=18&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "605",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "vp09.00.21.08",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "has_drm": false,
+   "tbr": 669.122,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/605/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "243",
+   "format_note": "360p",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "vp9",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 322.074,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=243&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "396",
+   "format_note": "360p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "av01.0.01M.08",
+   "width": 640,
+   "height": 360,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 193.894,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=396&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "231",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "avc1.4D401F",
+   "width": 854,
+   "height": 480,
+   "fps": 30,
+   "has_drm": false,
+   "tbr": 1323.351,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/231/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "135",
+   "format_note": "480p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "avc1.4D401F",
+   "width": 854,
+   "height": 480,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 405.673,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=135&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "606",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "vp09.00.30.08",
+   "width": 854,
+   "height": 480,
+   "fps": 30,
+   "has_drm": false,
+   "tbr": 1057.842,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/606/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "244",
+   "format_note": "480p",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "vp9",
+   "width": 854,
+   "height": 480,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 517.31,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=244&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "397",
+   "format_note": "480p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "av01.0.04M.08",
+   "width": 854,
+   "height": 480,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 333.1,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=397&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "136",
+   "format_note": "720p",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "avc1.4D401F",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 1195.432,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=136&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "247",
+   "format_note": "720p",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "vp9",
+   "width": 1280,
+   "height": 720,
+   "fps": 30,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 1034.332,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=247&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "311",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "avc1.4D4020",
+   "width": 1280,
+   "height": 720,
+   "fps": 60,
+   "has_drm": false,
+   "tbr": 3801.024,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/311/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "298",
+   "format_note": "720p60",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "avc1.4D4020",
+   "width": 1280,
+   "height": 720,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 2016.896,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=298&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "612",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "vp09.00.40.08",
+   "width": 1280,
+   "height": 720,
+   "fps": 60,
+   "has_drm": false,
+   "tbr": 3124.781,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/612/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "302",
+   "format_note": "720p60",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "vp9",
+   "width": 1280,
+   "height": 720,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 1618.258,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=302&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "398",
+   "format_note": "720p60",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "av01.0.08M.08",
+   "width": 1280,
+   "height": 720,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 877.894,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=398&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "312",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "avc1.64002A",
+   "width": 1920,
+   "height": 1080,
+   "fps": 60,
+   "has_drm": false,
+   "tbr": 7206.106,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/312/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "299",
+   "format_note": "1080p60",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "avc1.64002A",
+   "width": 1920,
+   "height": 1080,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 3557.822,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=299&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "617",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "vp09.00.41.08",
+   "width": 1920,
+   "height": 1080,
+   "fps": 60,
+   "has_drm": false,
+   "tbr": 5511.18,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/617/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "303",
+   "format_note": "1080p60",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "vp9",
+   "width": 1920,
+   "height": 1080,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 3289.564,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=303&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "399",
+   "format_note": "1080p60",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "av01.0.09M.08",
+   "width": 1920,
+   "height": 1080,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 1713.382,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=399&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "623",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "vp09.00.50.08",
+   "width": 2560,
+   "height": 1440,
+   "fps": 60,
+   "has_drm": false,
+   "tbr": 13985.942,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/623/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "308",
+   "format_note": "1440p60",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "vp9",
+   "width": 2560,
+   "height": 1440,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 6579.372,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=308&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "400",
+   "format_note": "1440p60",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "av01.0.12M.08",
+   "width": 2560,
+   "height": 1440,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 4110.766,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=400&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "628",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "acodec": "none",
+   "vcodec": "vp09.00.51.08",
+   "width": 3840,
+   "height": 2160,
+   "fps": 60,
+   "has_drm": false,
+   "tbr": 27993.679,
+   "dynamic_range": "SDR",
+   "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1/id/test/itag/628/playlist/index.m3u8",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "315",
+   "format_note": "2160p60",
+   "ext": "webm",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "vp9",
+   "width": 3840,
+   "height": 2160,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 18517.889,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=315&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "401",
+   "format_note": "2160p60",
+   "ext": "mp4",
+   "protocol": "https",
+   "acodec": "none",
+   "vcodec": "av01.0.13M.08",
+   "width": 3840,
+   "height": 2160,
+   "fps": 60,
+   "audio_channels": null,
+   "language": null,
+   "language_preference": -1,
+   "has_drm": false,
+   "tbr": 8844.395,
+   "dynamic_range": "SDR",
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=1&ei=TEST&ip=203.0.113.5&id=o-TEST&itag=401&source=youtube&sig=SECRETSIG&lsig=SECRETLSIG&n=TESTN",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  }
+ ],
+ "subtitles": {},
+ "automatic_captions": {
+  "en-orig": [
+   {
+    "ext": "json3",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=json3&signature=SECRET",
+    "name": "English (Original)"
+   },
+   {
+    "ext": "srv1",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=srv1&signature=SECRET",
+    "name": "English (Original)"
+   },
+   {
+    "ext": "vtt",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=vtt&signature=SECRET",
+    "name": "English (Original)"
+   },
+   {
+    "ext": "ttml",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=ttml&signature=SECRET",
+    "name": "English (Original)"
+   },
+   {
+    "ext": "srt",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=srt&signature=SECRET",
+    "name": "English (Original)"
+   }
+  ],
+  "en": [
+   {
+    "ext": "json3",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=json3&signature=SECRET",
+    "name": "English"
+   },
+   {
+    "ext": "srv1",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=srv1&signature=SECRET",
+    "name": "English"
+   },
+   {
+    "ext": "vtt",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=vtt&signature=SECRET",
+    "name": "English"
+   },
+   {
+    "ext": "ttml",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=ttml&signature=SECRET",
+    "name": "English"
+   },
+   {
+    "ext": "srt",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=en&fmt=srt&signature=SECRET",
+    "name": "English"
+   }
+  ],
+  "fr": [
+   {
+    "ext": "json3",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=fr&fmt=json3&signature=SECRET",
+    "name": "French"
+   },
+   {
+    "ext": "srv1",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=fr&fmt=srv1&signature=SECRET",
+    "name": "French"
+   },
+   {
+    "ext": "vtt",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=fr&fmt=vtt&signature=SECRET",
+    "name": "French"
+   },
+   {
+    "ext": "ttml",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=fr&fmt=ttml&signature=SECRET",
+    "name": "French"
+   },
+   {
+    "ext": "srt",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=fr&fmt=srt&signature=SECRET",
+    "name": "French"
+   }
+  ],
+  "de": [
+   {
+    "ext": "json3",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=de&fmt=json3&signature=SECRET",
+    "name": "German"
+   },
+   {
+    "ext": "srv1",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=de&fmt=srv1&signature=SECRET",
+    "name": "German"
+   },
+   {
+    "ext": "vtt",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=de&fmt=vtt&signature=SECRET",
+    "name": "German"
+   },
+   {
+    "ext": "ttml",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=de&fmt=ttml&signature=SECRET",
+    "name": "German"
+   },
+   {
+    "ext": "srt",
+    "url": "https://www.youtube.com/api/timedtext?v=TESTVIDEO01&ei=TEST&caps=asr&lang=de&fmt=srt&signature=SECRET",
+    "name": "German"
+   }
+  ]
+ }
+}

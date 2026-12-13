@@ -79,7 +79,6 @@ public class ProtocolTests
     {
         ["buffering"] = "the older form of status; Windows sends status: buffering",
         ["reanchor"] = "the theatre ignores it since one timeline (C-11.15); nobody re-anchors",
-        ["item.tracks"] = "tracks for everyone (feature tracks.control, 2026-12-13) isn't in Kino for Windows yet",
     };
 
     /// <summary>

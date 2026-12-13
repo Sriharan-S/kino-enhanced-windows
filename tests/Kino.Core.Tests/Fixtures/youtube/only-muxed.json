@@ -1,0 +1,73 @@
+{
+ "id": "TESTVIDEO03",
+ "title": "Only muxed",
+ "duration": 30,
+ "live_status": "not_live",
+ "formats": [
+  {
+   "format_id": "sb0",
+   "ext": "mhtml",
+   "protocol": "mhtml",
+   "vcodec": "none",
+   "acodec": "none",
+   "width": 48,
+   "height": 27,
+   "url": "https://i.ytimg.com/sb/a.jpg",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "17",
+   "ext": "3gp",
+   "protocol": "https",
+   "vcodec": "mp4v.20.3",
+   "acodec": "mp4a.40.2",
+   "width": 176,
+   "height": 144,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?itag=17&sig=S",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "18",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "avc1.42001E",
+   "acodec": "mp4a.40.2",
+   "width": 640,
+   "height": 360,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?itag=18&sig=S",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  },
+  {
+   "format_id": "22drm",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "avc1.64001F",
+   "acodec": "mp4a.40.2",
+   "width": 1280,
+   "height": 720,
+   "has_drm": true,
+   "url": "https://rr1---sn-test.googlevideo.com/videoplayback?itag=22&sig=S",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  }
+ ]
+}

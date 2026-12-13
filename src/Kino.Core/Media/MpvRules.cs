@@ -5,7 +5,8 @@ using System.Text.Json;
 namespace Kino.Core.Media;
 
 /// <summary>One track of the loaded file, from libmpv's <c>track-list</c>.</summary>
-public sealed record MediaTrack(int Id, string Type, string? Title, string? Lang, string? Codec, int? Channels, bool Selected, bool External, bool Default)
+public sealed record MediaTrack(int Id, string Type, string? Title, string? Lang, string? Codec, int? Channels, bool Selected, bool External, bool Default,
+    bool? Forced = null, string? ExternalFile = null)
 {
     /// <summary>"Commentary · ENG · ac3 · 6 ch", or "Track 2".</summary>
     public string Label
@@ -46,7 +47,9 @@ public static class MpvRules
                 string? Str(string name) => t.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
                 bool Flag(string name) => t.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
                 int? channels = t.TryGetProperty("demux-channel-count", out var ch) && ch.ValueKind == JsonValueKind.Number && ch.TryGetInt32(out int n) ? n : null;
-                list.Add(new MediaTrack(id, Str("type") ?? "", Str("title"), Str("lang"), Str("codec"), channels, Flag("selected"), Flag("external"), Flag("default")));
+                bool? forced = t.TryGetProperty("forced", out var fo) && fo.ValueKind is JsonValueKind.True or JsonValueKind.False ? fo.GetBoolean() : null;
+                list.Add(new MediaTrack(id, Str("type") ?? "", Str("title"), Str("lang"), Str("codec"), channels, Flag("selected"), Flag("external"), Flag("default"),
+                    forced, Str("external-filename")));
             }
         }
         catch (JsonException) { /* an unreadable list is an empty one */ }

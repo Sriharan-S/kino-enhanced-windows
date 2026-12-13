@@ -49,6 +49,13 @@ public sealed class LocalPrefs
     /// <summary>Reactions this profile has sent, for the quick bar of the most used (<see cref="Chat.Reactions.Quick"/>).</summary>
     public Dictionary<string, Chat.ReactionUse> ReactionUses { get; set; } = [];
 
+    /// <summary>
+    /// This viewer's own YouTube quality (C-14.17, Reference §3.5): "screen" (the screen's setting), "auto" (this display
+    /// decides) or a height. Kept for every screen and video until "Screen default" is chosen again.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyName("youtubeQuality")]
+    public string YouTubeQuality { get; set; } = Media.YouTubeQuality.ScreenPref;
+
     public sealed record ResumeEntry(double Position, double? Duration, DateTimeOffset UpdatedAt);
 
     /// <summary>Paths compare case-insensitively on Windows; links as-is.</summary>

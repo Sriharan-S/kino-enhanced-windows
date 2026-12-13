@@ -11,6 +11,7 @@ public static class Permissions
     public const string PlaylistRemove = "playlist.remove";
     public const string PlaylistReorder = "playlist.reorder";
     public const string SubtitlesShare = "subtitles.share";
+    public const string TracksControl = "tracks.control";
     public const string ReadyCheck = "screen.ready_check";
     public const string ScreenSettings = "screen.settings";
     public const string ScreenInvite = "screen.invite";
@@ -37,6 +38,7 @@ public static class Permissions
         ("Playlist", PlaylistRemove, "Remove items"),
         ("Playlist", PlaylistReorder, "Reorder items"),
         ("Screen", SubtitlesShare, "Share subtitles"),
+        ("Screen", TracksControl, "Choose tracks for everyone"),
         ("Screen", ReadyCheck, "Start a ready check"),
         ("Screen", ScreenSettings, "Edit screen settings"),
         ("Screen", ScreenInvite, "See and regenerate the invite code"),
@@ -49,6 +51,17 @@ public static class Permissions
         ("Roles", RolesAssign, "Assign roles"),
         ("Roles", RolesManage, "Create and edit roles, set overrides"),
     ];
+
+    /// <summary>
+    /// What a role editor or the overrides editor saves: the permissions ticked among those this client knows, plus every
+    /// permission it doesn't know that the role or viewer already has, sent back unchanged (the theatre stores the list as
+    /// sent and would drop them; People-and-Roles "A permission a client doesn't know").
+    /// </summary>
+    public static string[] KeepUnknown(IEnumerable<string> ticked, IEnumerable<string> existing)
+    {
+        var known = Catalogue.Select(c => c.Key).ToHashSet();
+        return [.. ticked.Concat(existing.Where(p => !known.Contains(p))).Distinct()];
+    }
 
     public const int HostRank = 1000, CoHostRank = 900;
 

@@ -447,7 +447,8 @@ public sealed class ScreenSession : IAsyncDisposable
 
     /// <summary>Changes screen settings (<c>screen.settings</c>). Only the given fields change; a password is needed to go private.</summary>
     public Task UpdateSettingsAsync(string? name = null, bool? isPrivate = null, string? password = null, bool? hidden = null,
-                                    int? maxViewers = null, bool? showDevices = null, bool? showNowPlaying = null) =>
+                                    int? maxViewers = null, bool? showDevices = null, bool? showNowPlaying = null,
+                                    YouTubeQualityValue? youtubeQuality = null) =>
         _conn.SendAsync("settings.update", new
         {
             name,
@@ -457,7 +458,44 @@ public sealed class ScreenSession : IAsyncDisposable
             maxViewers,
             showDevices,
             showNowPlaying, // only where the theatre has lobby.nowPlaying (ScreenInfo.ShowNowPlaying not null), C-4.8
+            youtubeQuality, // only where the theatre has youtube.quality (ScreenInfo.YoutubeQuality not null), C-16.10
         });
+
+    // ---- Tracks for everyone (feature tracks.control, docs §13.8) ------------------------------------
+
+    /// <summary>A part of <c>item.tracks</c>: left out (unchanged), cleared (<see cref="Clear"/>), or set.</summary>
+    public sealed record TracksPartUpdate(TrackOption? Default, IReadOnlyList<TrackOption>? Allowed)
+    {
+        public static readonly TracksPartUpdate Clear = new(null, null);
+        public bool IsClear => Default is null && Allowed is null;
+    }
+
+    /// <summary>
+    /// Sets or clears the audio and/or subtitle part of an item's tracks for everyone (<c>tracks.control</c>). A part
+    /// that is null is left out (unchanged); <see cref="TracksPartUpdate.Clear"/> sends <c>null</c>.
+    /// </summary>
+    public Task SetItemTracksAsync(string itemId, TracksPartUpdate? audio, TracksPartUpdate? subtitle) =>
+        _conn.SendAsync("item.tracks", ItemTracksData(itemId, audio, subtitle));
+
+    /// <summary>The <c>item.tracks</c> data: omitted parts stay out, a clear is an explicit <c>null</c>.</summary>
+    public static System.Text.Json.Nodes.JsonObject ItemTracksData(string itemId, TracksPartUpdate? audio, TracksPartUpdate? subtitle)
+    {
+        var data = new System.Text.Json.Nodes.JsonObject { ["id"] = itemId };
+        void Part(string name, TracksPartUpdate? p)
+        {
+            if (p is null) return;
+            if (p.IsClear) { data[name] = null; return; }
+            var o = new System.Text.Json.Nodes.JsonObject
+            {
+                ["default"] = p.Default is null ? null : System.Text.Json.JsonSerializer.SerializeToNode(p.Default, ProtocolInfo.Json),
+                ["allowed"] = p.Allowed is null ? null : new System.Text.Json.Nodes.JsonArray([.. p.Allowed.Select(a => System.Text.Json.JsonSerializer.SerializeToNode(a, ProtocolInfo.Json))]),
+            };
+            data[name] = o;
+        }
+        Part("audio", audio);
+        Part("subtitle", subtitle);
+        return data;
+    }
 
     /// <summary>New screen code (<c>screen.invite</c>); the old code and links stop working.</summary>
     public Task RegenerateCodeAsync() => _conn.SendAsync("code.regenerate");

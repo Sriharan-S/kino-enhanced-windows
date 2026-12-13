@@ -172,9 +172,25 @@ public static partial class LogText
     [GeneratedRegex(@"(?i)\b[A-Z]:\\(?:[^\\/:*?""<>|\r\n]+\\)+")]
     private static partial Regex WindowsFolders();
 
+    /// <summary>
+    /// YouTube's stream and caption links (googlevideo.com, youtube.com/api/timedtext): signed, and they name the viewer's
+    /// IP address, so their whole query goes (native YouTube, 0.7.0).
+    /// </summary>
+    [GeneratedRegex(@"(?i)(https?://[^\s/""'?]*(?:googlevideo\.com|youtube\.com/api/timedtext|youtube\.com/api/manifest)[^\s?""']*)\?[^\s""';,]*")]
+    private static partial Regex YouTubeStream();
+
+    /// <summary>Just a link's scheme, host and path (no query at all): "https://rr1---sn-x.googlevideo.com/videoplayback".</summary>
+    public static string HostAndPath(string? url)
+    {
+        if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out var u)) return "a link";
+        return $"{u.Scheme}://{u.Host}{u.AbsolutePath}";
+    }
+
     /// <summary>Removes what must never be in the log from a line (secrets in links, invite codes, tokens).</summary>
     public static string Scrub(string text)
     {
+        if (text.Contains('?') && (text.Contains("googlevideo", StringComparison.OrdinalIgnoreCase) || text.Contains("youtube.com/api/", StringComparison.OrdinalIgnoreCase)))
+            text = YouTubeStream().Replace(text, "$1?…");
         if (text.Contains('=')) text = SecretQuery().Replace(text, "$1***");
         if (text.Contains('/')) text = CodeInPath().Replace(text, "$1***");
         if (text.Contains('"')) text = SecretJson().Replace(text, "$1***$2");

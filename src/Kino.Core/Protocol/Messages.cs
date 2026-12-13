@@ -22,6 +22,12 @@ public static class ProtocolInfo
 
         /// <summary><c>react</c> takes any single emoji, not just the legacy eight (2026-12-12): the emoji picker shows.</summary>
         public const string ReactEmoji = "react.emoji";
+
+        /// <summary>Tracks for everyone (2026-12-13): <c>item.tracks</c>, <c>Item.tracks</c> and the permission <c>tracks.control</c>.</summary>
+        public const string TracksControl = "tracks.control";
+
+        /// <summary>The screen's YouTube quality (2026-12-13): <c>ScreenInfo.youtubeQuality</c> and its <c>settings.update</c> field.</summary>
+        public const string YouTubeQuality = "youtube.quality";
     }
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -43,6 +49,80 @@ public sealed record Item(string Id, string Kind, string Name, double? Duration,
 {
     public bool IsLocal => Kind == "local";
     public bool IsYouTube => Kind == "youtube";
+
+    /// <summary>The tracks chosen for everyone and any lock (feature <c>tracks.control</c>); null while nothing is set.</summary>
+    public ItemTracks? Tracks { get; init; }
+}
+
+/// <summary>
+/// A track as the setter's player described it (protocol §9.2, docs §13.8): <c>index</c> is 1-based within its kind in
+/// the setter's copy; <c>channels</c> only for audio, <c>forced</c> only for subtitles. Matched on each device by
+/// <see cref="Media.TrackMatch"/>.
+/// </summary>
+public sealed record TrackRef(int Index, string? Lang = null, string? Title = null, string? Codec = null, int? Channels = null, bool? Forced = null);
+
+/// <summary>A track, or Off (subtitles only): the JSON is a track object or the string <c>"off"</c>.</summary>
+[JsonConverter(typeof(TrackOptionConverter))]
+public sealed record TrackOption(TrackRef? Track)
+{
+    public static readonly TrackOption Off = new((TrackRef?)null);
+    public bool IsOff => Track is null;
+    public static TrackOption Of(TrackRef track) => new(track);
+}
+
+/// <summary>One part (audio or subtitles) of an item's tracks for everyone: a default, a lock, its revision and setter.</summary>
+public sealed record TrackPart(TrackOption? Default, TrackOption[]? Allowed, long Rev, string By);
+
+public sealed record ItemTracks(TrackPart? Audio, TrackPart? Subtitle);
+
+/// <summary>Reads and writes a <see cref="TrackOption"/>: <c>"off"</c> or a track object.</summary>
+public sealed class TrackOptionConverter : JsonConverter<TrackOption>
+{
+    public override TrackOption? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            string? s = reader.GetString();
+            if (s == "off") return TrackOption.Off;
+            throw new JsonException($"a track must be an object or \"off\", not \"{s}\"");
+        }
+        var track = JsonSerializer.Deserialize<TrackRef>(ref reader, options) ?? throw new JsonException("a track can't be null here");
+        return TrackOption.Of(track);
+    }
+
+    public override void Write(Utf8JsonWriter writer, TrackOption value, JsonSerializerOptions options)
+    {
+        if (value.Track is null) writer.WriteStringValue("off");
+        else JsonSerializer.Serialize(writer, value.Track, options);
+    }
+}
+
+/// <summary>
+/// The screen's YouTube quality (feature <c>youtube.quality</c>): the highest picture height for YouTube items on clients
+/// that play YouTube themselves, or Auto (<see cref="Height"/> 0). JSON: a number or <c>"auto"</c>.
+/// </summary>
+[JsonConverter(typeof(YouTubeQualityConverter))]
+public readonly record struct YouTubeQualityValue(int Height)
+{
+    public static readonly YouTubeQualityValue Auto = new(0);
+    public bool IsAuto => Height <= 0;
+    public override string ToString() => IsAuto ? "auto" : Height.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+
+public sealed class YouTubeQualityConverter : JsonConverter<YouTubeQualityValue>
+{
+    public override YouTubeQualityValue Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch
+    {
+        JsonTokenType.Number when reader.TryGetInt32(out int h) && h > 0 => new YouTubeQualityValue(h),
+        JsonTokenType.String when reader.GetString() == "auto" => YouTubeQualityValue.Auto,
+        _ => new YouTubeQualityValue(1080), // anything else (a newer value): the default
+    };
+
+    public override void Write(Utf8JsonWriter writer, YouTubeQualityValue value, JsonSerializerOptions options)
+    {
+        if (value.IsAuto) writer.WriteStringValue("auto");
+        else writer.WriteNumberValue(value.Height);
+    }
 }
 
 public sealed record ViewerInfo(string Id, string Name, string? Device, bool IsHost, double? Rtt, bool Buffering)
@@ -90,6 +170,10 @@ public sealed record ScreenInfo(string Code, string Name, string Visibility, int
     /// <summary>The lobby shows the current item's title (public screens; C-4.8). Null on theatres without
     /// <c>lobby.nowPlaying</c>: the setting isn't offered there.</summary>
     public bool? ShowNowPlaying { get; init; }
+
+    /// <summary>The screen's YouTube quality (feature <c>youtube.quality</c>); null on older theatres (1080 is used, and
+    /// the setting isn't offered).</summary>
+    public YouTubeQualityValue? YoutubeQuality { get; init; }
 
     public bool IsPrivate => Visibility == "private";
 }
