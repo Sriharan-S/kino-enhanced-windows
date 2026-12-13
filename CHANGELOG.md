@@ -3,6 +3,31 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## 0.6.2 — 2026-12-13
+
+- **Fewer crashes with the chat open:** reactions no longer each open a small window of their own over the video (a
+  burst of them opened and closed windows in the middle of their animation, which is what the two crashes in your logs
+  followed); they now float in one layer that stays open. At most six show at once, the oldest going first. Closing the
+  side panel now closes the GIF and emoji pickers, menus and tooltips first, and GIFs only play while you can see them
+  (the chat in view, the GIF picker open). The window's layout no longer reacts to its own changes.
+- **Audio and Subtitles panels:** the track playing is ticked when you open them, and opening them no longer picks that
+  track again by itself (it could restart the sound or load your subtitle file again). Clicking the track already
+  playing does nothing; the tick follows the track while the panel is open.
+- **Smoother fullscreen, also in HDR:** the bars fade in and out without opening and closing windows over the video each
+  time, the video window is only moved when it really moves, the edge glow is only there while it glows, and the check
+  of whether your display is in HDR mode runs in the background and only when it can have changed (another display,
+  Windows' HDR switched), not every 5 seconds. The bars still show only from the top and bottom edges and fade 3 seconds
+  after you leave them.
+- **Better crash evidence:** the log writes the buttons you used and what opened and closed at once, so the last moments
+  before a crash are in the file; it notes chat messages and reactions arriving (only that one came, never what it says),
+  menu choices and flyouts, and list rows by their place and name ("Playlist row 3: …"; a chat message only by its
+  place). Some crashes inside WinUI itself end Kino before it can write anything: the README's "Crash dumps" shows
+  how to have Windows keep a dump of those.
+- Fixed: "Check for updates" could run two checks at once (it now shows the automatic check too); a false "JUMP" in the
+  log every time you pressed Play after a pause; the picture settings were sent twice after each side panel slide; the
+  log said "video reconfigured" twice per change and named the side panel's previous tab when it opened; Original aspect
+  used a value libmpv no longer recommends (it warned each time).
+
 ## 0.6.1 — 2026-12-13
 
 - **Kino now keeps a log file** at `%LOCALAPPDATA%\Kino\Logs` (the portable copy: `Data\Logs` next to Kino.exe) to help
