@@ -109,3 +109,16 @@ public readonly record struct SemVer(int Major, int Minor, int Patch, string[] P
         return x.Pre.Length.CompareTo(y.Pre.Length);
     }
 }
+
+/// <summary>
+/// When the automatic update pop-up may show (owner request 2026-12-13): only on the home page, outside a screen, with
+/// nothing playing alone, and nothing else open; found elsewhere, it waits until the home page shows again. Check for
+/// updates (and the home page's Update button) always show it, since the person asked.
+/// </summary>
+public static class UpdatePrompt
+{
+    public static bool CanPopUp(bool onHome, bool inScreen, bool playing, bool busy) => onHome && !inScreen && !playing && !busy;
+
+    /// <summary>The offer was open when the home page went away (a file opened from outside): close it, offer it again later.</summary>
+    public static bool Withdraw(bool offerOpen, bool manual, bool onHome, bool inScreen) => offerOpen && !manual && (!onHome || inScreen);
+}

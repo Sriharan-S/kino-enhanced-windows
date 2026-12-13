@@ -87,6 +87,24 @@ public static class TimeText
         long s = (long)Math.Floor(seconds);
         return $"{s / 3600:00}:{s / 60 % 60:00}:{s % 60:00}";
     }
+
+    /// <summary>
+    /// The time left, "−01:23:45" (a real minus sign), counted down from the length; the elapsed format's rounding the
+    /// other way, so it reaches −00:00:00 at the end. Unknown length: the elapsed time instead.
+    /// </summary>
+    public static string Remaining(double position, double duration)
+    {
+        if (!(duration > 0) || !double.IsFinite(duration)) return Format(position);
+        double left = Math.Max(0, duration - (double.IsFinite(position) ? Math.Max(0, position) : 0));
+        return "\u2212" + Format(Math.Ceiling(left - 0.0005));
+    }
+
+    /// <summary>The label left of the seek bar: elapsed, or (clicked, owner request 2026-12-13) remaining.</summary>
+    public static string Left(double position, double duration, bool remaining) =>
+        remaining ? Remaining(position, duration) : Format(position);
+
+    /// <summary>What a screen reader calls that label, and its tooltip.</summary>
+    public static string LeftName(bool remaining) => remaining ? "Time remaining" : "Time elapsed";
 }
 
 /** Seek bar geometry (C-12.4): the thumb's centre runs from half its width to the bar's width minus half of it. */

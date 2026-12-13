@@ -18,8 +18,16 @@ public enum LinkKind
     Unknown,
 }
 
-/// <summary>The probe's answer: what the link is, the refusal's status, and the file name the server gave, if any.</summary>
-public sealed record LinkAnswer(LinkKind Kind, int? Status = null, string? Reason = null, string? FileName = null);
+/// <summary>
+/// The probe's answer: what the link is, the refusal's status, and the file name the server gave, if any. For a web page
+/// (or a refusal with a body) asked for with <c>pageBytes</c>, <see cref="Page"/> is the start of the page's text; and
+/// <see cref="FinalUrl"/> is where the GET ended up after redirects (Google Drive sends private files to a sign-in page).
+/// </summary>
+public sealed record LinkAnswer(LinkKind Kind, int? Status = null, string? Reason = null, string? FileName = null)
+{
+    public string? Page { get; init; }
+    public string? FinalUrl { get; init; }
+}
 
 /// <summary>
 /// Asking a link's server about it (C-14.11, the web's <c>linkProblem</c> / <c>probeLink</c>), for two things: the file
@@ -69,7 +77,8 @@ public static class LinkProbe
     }
 
     /// <summary>Asks the server about <paramref name="url"/> (at most <paramref name="timeout"/>, 5 s by default). Never throws for the server's sake.</summary>
-    public static async Task<LinkAnswer> ProbeAsync(HttpClient http, string url, TimeSpan? timeout = null, CancellationToken ct = default)
+    /// <param name="pageBytes">For a web page or a refusal, read up to this much of its text into <see cref="LinkAnswer.Page"/> (0: none).</param>
+    public static async Task<LinkAnswer> ProbeAsync(HttpClient http, string url, TimeSpan? timeout = null, CancellationToken ct = default, int pageBytes = 0)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             return new LinkAnswer(LinkKind.Unknown);
@@ -105,10 +114,20 @@ public static class LinkProbe
             {
                 name = FileNameOf(get) ?? name;
                 int status = (int)get.StatusCode;
-                if (status >= 400) return new LinkAnswer(LinkKind.Refused, status, get.ReasonPhrase, name);
+                string? final = get.RequestMessage?.RequestUri?.AbsoluteUri;
+                if (status >= 400)
+                {
+                    string? body = pageBytes > 0 ? Text(await ReadStartAsync(get, cts.Token, pageBytes)) : null;
+                    return new LinkAnswer(LinkKind.Refused, status, get.ReasonPhrase, name) { Page = body, FinalUrl = final };
+                }
                 if (status >= 300) return new LinkAnswer(LinkKind.Unknown, FileName: name); // a redirect HttpClient didn't follow
-                bool html = IsHtmlType(get) || LooksLikeHtml(await ReadStartAsync(get, cts.Token));
-                return new LinkAnswer(html ? LinkKind.WebPage : LinkKind.Video, FileName: name);
+                byte[] start = await ReadStartAsync(get, cts.Token, Math.Max(SniffBytes, pageBytes));
+                bool html = IsHtmlType(get) || LooksLikeHtml(start.AsSpan(0, Math.Min(start.Length, SniffBytes)));
+                return new LinkAnswer(html ? LinkKind.WebPage : LinkKind.Video, FileName: name)
+                {
+                    Page = html && pageBytes > 0 ? Text(start) : null,
+                    FinalUrl = final,
+                };
             }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -140,11 +159,13 @@ public static class LinkProbe
             ? LinkName.FromContentDisposition(string.Join(", ", values))
             : null;
 
-    /// <summary>Up to <see cref="SniffBytes"/> of the body, then stops (the rest is never downloaded).</summary>
-    private static async Task<byte[]> ReadStartAsync(HttpResponseMessage res, CancellationToken ct)
+    private static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes);
+
+    /// <summary>Up to <paramref name="max"/> bytes of the body, then stops (the rest is never downloaded).</summary>
+    private static async Task<byte[]> ReadStartAsync(HttpResponseMessage res, CancellationToken ct, int max = SniffBytes)
     {
         await using var stream = await res.Content.ReadAsStreamAsync(ct);
-        var buffer = new byte[SniffBytes];
+        var buffer = new byte[max];
         int got = 0;
         while (got < buffer.Length)
         {
@@ -168,7 +189,7 @@ public static class LinkProbe
     {
         var req = new HttpRequestMessage(method, uri);
         req.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
-        if (ranged) req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, SniffBytes - 1);
+        if (ranged) req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, SniffBytes - 1); // a page ignores it
         return http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
     }
 }

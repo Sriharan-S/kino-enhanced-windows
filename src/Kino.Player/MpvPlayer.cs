@@ -13,7 +13,7 @@ namespace Kino.Player;
 /// </summary>
 public sealed class MpvPlayer : IDisposable, IPlayback
 {
-    private enum Prop : ulong { TimePos = 1, Duration, Pause, PausedForCache, Speed, EofReached, CoreIdle, Seeking }
+    private enum Prop : ulong { TimePos = 1, Duration, Pause, PausedForCache, Speed, EofReached, CoreIdle, Seeking, SubCodec, Gamma }
 
     private readonly IntPtr _ctx;
     private volatile bool _closed;
@@ -42,6 +42,12 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     public event Action<bool>? EofChanged;
     public event Action<string>? FileLoaded;
     public event Action<string>? Error;
+
+    /// <summary>The shown subtitle track's codec changed (another track, or none: null). Picture tracks are sized differently.</summary>
+    public event Action<string?>? SubtitleCodecChanged;
+
+    /// <summary>The picture's transfer (video-params/gamma) changed, e.g. "pq" for HDR10: read <see cref="DynamicRange"/> again.</summary>
+    public event Action? VideoParamsChanged;
 
     public MpvPlayer(IntPtr hostHwnd)
     {
@@ -75,6 +81,8 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         LibMpv.ObserveProperty(_ctx, (ulong)Prop.EofReached, "eof-reached", LibMpv.Format.Flag);
         LibMpv.ObserveProperty(_ctx, (ulong)Prop.CoreIdle, "core-idle", LibMpv.Format.Flag);
         LibMpv.ObserveProperty(_ctx, (ulong)Prop.Seeking, "seeking", LibMpv.Format.Flag);
+        LibMpv.ObserveProperty(_ctx, (ulong)Prop.SubCodec, "current-tracks/sub/codec", LibMpv.Format.String);
+        LibMpv.ObserveProperty(_ctx, (ulong)Prop.Gamma, "video-params/gamma", LibMpv.Format.String);
 
         _eventThread = new Thread(EventLoop) { IsBackground = true, Name = "mpv-events" };
         _eventThread.Start();
@@ -202,10 +210,10 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     /// <summary>Shows subtitle track <paramref name="id"/>, or none.</summary>
     public void SelectSubtitle(int? id) => SetString("sid", id?.ToString(CultureInfo.InvariantCulture) ?? "no");
 
-    /// <summary>Local look and timing (spec §17.4).</summary>
-    public void ApplySubtitleStyle(SubtitleStyle style, double offsetMs)
+    /// <summary>Local look and timing (spec §17.4). <paramref name="picture"/>: the shown track is made of pictures (sized by scale).</summary>
+    public void ApplySubtitleStyle(SubtitleStyle style, double offsetMs, bool picture = false)
     {
-        foreach (var (name, value) in style.MpvProperties(offsetMs))
+        foreach (var (name, value) in style.MpvProperties(offsetMs, picture))
         {
             int rc = Call(ctx => LibMpv.SetPropertyString(ctx, name, value), 0);
             if (rc < 0) Diag.Add("player", $"subtitle style: {name} refused ({LibMpv.Error(rc)})"); // never silently again
@@ -213,6 +221,36 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     }
 
     public void SelectAudio(int id) => SetString("aid", id.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>The shown subtitle track is made of pictures (PGS, VobSub), which only scale and move.</summary>
+    public bool PictureSubtitles => SubtitleStyle.IsPictureCodec(GetString("current-tracks/sub/codec"));
+
+    /// <summary>A subtitle track is shown.</summary>
+    public bool SubtitlesShown => GetString("current-tracks/sub/id") is { Length: > 0 };
+
+    // ---- HDR (owner request 2026-12-13) ------------------------------------------------------------
+
+    /// <summary>The loaded video's dynamic range, from video-params and the track's Dolby Vision profile (Unknown before a picture).</summary>
+    public DynamicRange DynamicRange =>
+        Hdr.Detect(GetString("video-params/gamma"), GetString("video-params/primaries"), GetString("current-tracks/video/dolby-vision-profile"));
+
+    /// <summary>
+    /// HDR passes through to an HDR display (<c>target-colorspace-hint=auto</c>, libmpv 0.42's default, which sets the
+    /// swap chain's colour space from the display on D3D11) or is tone-mapped to SDR (<c>no</c>). Logged, with what
+    /// libmpv reports, so a report can tell what happened.
+    /// </summary>
+    public void SetHdr(bool on)
+    {
+        string hint = Hdr.ColourspaceHint(on);
+        int rc = Call(ctx => LibMpv.SetPropertyString(ctx, "target-colorspace-hint", hint), 0);
+        Diag.Add("player", rc < 0 ? $"target-colorspace-hint={hint} refused ({LibMpv.Error(rc)})" : $"target-colorspace-hint={hint}");
+    }
+
+    /// <summary>What libmpv says about the picture and its output, for the log.</summary>
+    public string ColourReport() =>
+        $"gamma={GetString("video-params/gamma")} primaries={GetString("video-params/primaries")} " +
+        $"dv={GetString("current-tracks/video/dolby-vision-profile") ?? "none"} vo={GetString("current-vo")} " +
+        $"target=({GetString("video-target-params/gamma")}, {GetString("video-target-params/primaries")}) hint={GetString("target-colorspace-hint")}";
 
     public string? GetString(string name)
     {
@@ -290,6 +328,14 @@ public sealed class MpvPlayer : IDisposable, IPlayback
 
     private void OnPropertyChange(Prop id, LibMpv.EventProperty p)
     {
+        if (id is Prop.SubCodec or Prop.Gamma)
+        {
+            string? text = p.Format == LibMpv.Format.String && p.Data != IntPtr.Zero && Marshal.ReadIntPtr(p.Data) is var sp && sp != IntPtr.Zero
+                ? Marshal.PtrToStringUTF8(sp) : null;
+            if (id == Prop.SubCodec) SubtitleCodecChanged?.Invoke(text);
+            else VideoParamsChanged?.Invoke();
+            return;
+        }
         if (p.Format == LibMpv.Format.None || p.Data == IntPtr.Zero)
         {
             // Unavailable (no file loaded): a state flag mustn't stay stuck on from the last file.

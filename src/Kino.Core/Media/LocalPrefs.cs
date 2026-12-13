@@ -33,7 +33,11 @@ public sealed class LocalPrefs
 
     public bool SyncDetailsShown => ShowSyncDetails ?? ReleaseDefaults.ShowSyncDetails;
 
-    /// <summary>The one-time volume-boost disclaimer was accepted (spec §16).</summary>
+    /// <summary>
+    /// Kept only so older prefs files still read; no longer used. Boost above 100% is accepted once per session
+    /// (<see cref="VolumeRules"/>), not for ever: 0.5.0 and earlier asked once and never again, so people who had
+    /// accepted it once got no warning at all (owner report 2026-12-13).
+    /// </summary>
     public bool BoostAccepted { get; set; }
 
     public Dictionary<string, ResumeEntry> Resume { get; set; } = [];
@@ -155,6 +159,80 @@ public sealed class LocalPrefs
         if (!ChatQuiet.TryGetValue(screenId, out var m) || m is null) return;
         foreach (var id in m.Where(kv => kv.Value == "hide").Select(kv => kv.Key).ToList()) SetQuiet(screenId, id, null);
     }
+
+    // ---- Your own link for a screen's link item (owner request 2026-12-13) ---------------------------------------
+
+    /// <summary>At most this many screens keep own links (the least recently changed go first), and this many items each.</summary>
+    public const int MaxOwnLinkScreens = 200, MaxOwnLinksPerScreen = 500;
+
+    /// <summary>
+    /// Per screen id, per item id: the link this viewer plays instead of the shared one (only here; the item, its
+    /// position and sync are the screen's). Like a file mapping, it never leaves this PC.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, OwnLink>> OwnLinks { get; set; } = [];
+
+    /// <summary>When each screen's own links were last changed.</summary>
+    public Dictionary<string, DateTimeOffset> OwnLinksUsed { get; set; } = [];
+
+    /// <summary>A viewer's own link for an item: the URL and the name it was given (from its server, as Add link names it).</summary>
+    public sealed record OwnLink(string Url, string Name);
+
+    /// <summary>This viewer's own link for the item, or null (then the shared link plays).</summary>
+    public OwnLink? OwnLinkOf(string? screenId, string? itemId) =>
+        screenId is not null && itemId is not null && OwnLinks.TryGetValue(screenId, out var m) && m is not null
+        && m.TryGetValue(itemId, out var link) && link is { Url.Length: > 0 } ? link : null;
+
+    /// <summary>Sets (or with null, removes: "Use the shared link") this viewer's own link for an item.</summary>
+    public void SetOwnLink(string screenId, string itemId, OwnLink? link, DateTimeOffset? now = null)
+    {
+        if (!OwnLinks.TryGetValue(screenId, out var m) || m is null)
+        {
+            if (link is null) return;
+            OwnLinks[screenId] = m = [];
+        }
+        if (link is null) m.Remove(itemId);
+        else
+        {
+            m[itemId] = link;
+            while (m.Count > MaxOwnLinksPerScreen) m.Remove(m.Keys.First(k => k != itemId)); // never the one just set
+        }
+        OwnLinksUsed[screenId] = now ?? DateTimeOffset.UtcNow;
+        if (m.Count == 0)
+        {
+            OwnLinks.Remove(screenId);
+            OwnLinksUsed.Remove(screenId);
+        }
+        while (OwnLinks.Count > MaxOwnLinkScreens)
+        {
+            string oldest = OwnLinks.Keys.MinBy(k => OwnLinksUsed.GetValueOrDefault(k, DateTimeOffset.MinValue))!;
+            OwnLinks.Remove(oldest);
+            OwnLinksUsed.Remove(oldest);
+        }
+    }
+
+    /// <summary>Forgets own links for items no longer on the screen's playlist.</summary>
+    /// <returns>True if any were removed (then save).</returns>
+    public bool DropOwnLinksNotIn(string screenId, IEnumerable<string> itemIds)
+    {
+        if (!OwnLinks.TryGetValue(screenId, out var m) || m is null) return false;
+        var keep = itemIds.ToHashSet();
+        var gone = m.Keys.Where(id => !keep.Contains(id)).ToList();
+        foreach (var id in gone) m.Remove(id);
+        if (m.Count == 0)
+        {
+            OwnLinks.Remove(screenId);
+            OwnLinksUsed.Remove(screenId);
+        }
+        return gone.Count > 0;
+    }
+
+    // ---- Volume, time label, HDR (owner requests 2026-12-13) ------------------------------------------------------
+
+    /// <summary>The time left of the seek bar shows the time remaining ("−1:23:45") instead of the time elapsed.</summary>
+    public bool ShowRemaining { get; set; }
+
+    /// <summary>HDR video plays as HDR on an HDR display (the Picture panel's HDR switch); off: tone-mapped to SDR.</summary>
+    public bool Hdr { get; set; } = true;
 
     // ---- Storage --------------------------------------------------------------------------------
 

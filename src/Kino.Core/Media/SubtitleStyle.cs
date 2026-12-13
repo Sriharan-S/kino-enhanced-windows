@@ -8,7 +8,9 @@ public sealed record SubtitleStyle
     public string Font { get; init; } = "Segoe UI";
 
     /// <summary>libmpv's <c>sub-font-size</c> (scaled to a 720-line video). 20–90.</summary>
-    public double Size { get; init; } = 46;
+    public double Size { get; init; } = DefaultSize;
+
+    public const double DefaultSize = 46;
 
     /// <summary>"#RRGGBB".</summary>
     public string Colour { get; init; } = "#FFFFFF";
@@ -64,8 +66,14 @@ public sealed record SubtitleStyle
     /// deprecated aliases). Colours are <c>#RRGGBB</c>, or <c>#AARRGGBB</c> with alpha first. The box is
     /// <c>sub-border-style=background-box</c> in <c>sub-back-color</c>; the outline then takes the box's colour too, so
     /// the letters don't get a differently coloured rim inside it.
+    /// <para>
+    /// A picture track (<paramref name="picture"/>, PGS or VobSub) ignores the font size, so its size is
+    /// <c>sub-scale</c>: <see cref="Size"/> over the default size (46 is 1×, 20 to 90 is 0.43× to 1.96×), around the
+    /// picture's centre; <c>sub-pos</c> moves it as it moves text (both checked offscreen with libmpv 0.42 on a PGS track,
+    /// with <c>sub-ass-override=force</c>). For text the scale stays 1, since the font size already sets it.
+    /// </para>
     /// </summary>
-    public IReadOnlyList<(string Name, string Value)> MpvProperties(double offsetMs)
+    public IReadOnlyList<(string Name, string Value)> MpvProperties(double offsetMs, bool picture = false)
     {
         var s = Clamped();
         string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
@@ -82,6 +90,7 @@ public sealed record SubtitleStyle
             ("sub-back-color", s.Background ? box : "#00000000"),
             ("sub-border-style", s.Background ? "background-box" : "outline-and-shadow"),
             ("sub-pos", F(s.Position)),
+            ("sub-scale", picture ? F(s.Size / DefaultSize) : "1"),
         ];
     }
 
