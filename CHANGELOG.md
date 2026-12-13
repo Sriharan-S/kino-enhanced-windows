@@ -3,7 +3,7 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
-## Unreleased
+## 0.6.0 — 2026-12-13
 
 - **Google Drive share links play:** paste a Drive "view" link (…/file/d/…/view, …/preview, open?id=…, uc?id=…) and
   Kino turns it into Drive's direct download link, checks it and names the item after the file. That direct link is
