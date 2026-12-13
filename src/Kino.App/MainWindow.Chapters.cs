@@ -11,10 +11,22 @@ using Windows.UI.Text;
 namespace Kino;
 
 /// <summary>One row of the Chapters drop-up (x:Bind source): the chapter and, once taken, its picture.</summary>
-public sealed partial class ChapterItem(ChapterRow row, bool current) : INotifyPropertyChanged
+public sealed partial class ChapterItem(ChapterRow row, bool current, double thumbHeight) : INotifyPropertyChanged
 {
     public ChapterRow Row { get; } = row;
     public FontWeight Weight { get; } = current ? FontWeights.SemiBold : FontWeights.Normal;
+
+    /// <summary>The picture's height at <see cref="ChapterList.ThumbWidth"/> wide: its own shape, the video's until it's there (0.6.1).</summary>
+    public double ThumbHeight
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ThumbHeight)));
+        }
+    } = thumbHeight;
 
     public ImageSource? Thumb
     {
@@ -47,6 +59,7 @@ public sealed partial class MainWindow
     private IReadOnlyList<ChapterRow> _chapterRows = [];
     private List<ChapterItem>? _chapterItems;
     private readonly Dictionary<int, string> _thumbPaths = [];
+    private readonly Dictionary<int, double> _thumbAspects = []; // each picture's own shape (width / height), from its JPEG header
     private ChapterThumbs? _thumbs;
     private string? _thumbsFor; // the source whose pictures are being taken (or were)
     private int _chapterGeneration;
@@ -60,7 +73,10 @@ public sealed partial class MainWindow
         _thumbs?.Cancel();
         _thumbsFor = null;
         _thumbPaths.Clear();
+        _thumbAspects.Clear();
         _chapterItems = null;
+        _buttonChapter = -2;
+        UpdateChaptersButton();
         _chapterRows = _ytActive ? [] : ChapterList.From(_chapters);
         ChaptersButton.Visibility = _chapterRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ChaptersFlyout.Hide();
@@ -82,22 +98,37 @@ public sealed partial class MainWindow
         int generation = _chapterGeneration;
         var times = Enumerable.Range(0, _chapterRows.Count).Select(i => ChapterList.ThumbTime(_chapterRows, i, _duration)).ToList();
         Diag.Add("chapters", $"pictures for {times.Count} chapters ({(source.Contains("://", StringComparison.Ordinal) ? "link" : "file")})");
-        _ = Thumbs.RunAsync(source, LocalPrefs.KeyFor(source), times, (i, path) => _ui.TryEnqueue(() =>
+        _ = Thumbs.RunAsync(source, LocalPrefs.KeyFor(source), times, (i, path) =>
         {
-            if (generation != _chapterGeneration) return; // another item since
-            _thumbPaths[i] = path;
-            if (_chapterItems is { } items && i < items.Count) items[i].Thumb = Picture(path);
-        }));
+            var size = JpegSize.Read(path); // the picture's shape, read here (a background thread), not on the UI thread
+            _ui.TryEnqueue(() =>
+            {
+                if (generation != _chapterGeneration) return; // another item since
+                _thumbPaths[i] = path;
+                if (size is { } s) _thumbAspects[i] = (double)s.Width / s.Height;
+                if (_chapterItems is { } items && i < items.Count)
+                {
+                    items[i].Thumb = Picture(path);
+                    items[i].ThumbHeight = RowThumbHeight(i);
+                }
+            });
+        });
     }
 
-    private static BitmapImage Picture(string path) => new(new Uri(path)) { DecodePixelWidth = 128 };
+    private static BitmapImage Picture(string path) => new(new Uri(path)) { DecodePixelWidth = (int)ChapterList.ThumbWidth };
+
+    /// <summary>A row's picture height: its picture's shape once known, else the video's (16:9 before either).</summary>
+    private double RowThumbHeight(int index) =>
+        ChapterList.ThumbHeight(ChapterList.ThumbWidth, _thumbAspects.TryGetValue(index, out var a) ? a : _player.VideoAspect);
 
     private void OnChaptersOpening(object sender, object e)
     {
         double top = ChaptersButton.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
         ChaptersList.MaxHeight = Math.Clamp(top - 96, 160, 460);
         int current = ChapterList.Current(_chapterRows, _position);
-        _chapterItems = _chapterRows.Select(r => new ChapterItem(r, r.Index == current)
+        foreach (var (i, p) in _thumbPaths.Where(t => !_thumbAspects.ContainsKey(t.Key)).ToList())
+            if (JpegSize.Read(p) is { } size) _thumbAspects[i] = (double)size.Width / size.Height; // cached pictures from an earlier run
+        _chapterItems = _chapterRows.Select(r => new ChapterItem(r, r.Index == current, RowThumbHeight(r.Index))
         {
             Thumb = _thumbPaths.TryGetValue(r.Index, out var p) ? Picture(p) : null,
         }).ToList();
@@ -122,12 +153,28 @@ public sealed partial class MainWindow
         SeekTo(item.Row.Time); // as the seek bar: here alone, for everyone in a screen (playback.seek)
     }
 
-    /// <summary>While the drop-up is open, the chapter playing is the selected row.</summary>
+    /// <summary>The chapter playing: the button's label, and the selected row while the drop-up is open.</summary>
     private void UpdateCurrentChapter()
     {
+        UpdateChaptersButton();
         if (!ChaptersFlyout.IsOpen || _chapterItems is null) return;
         int current = ChapterList.Current(_chapterRows, _position);
         if (ChaptersList.SelectedIndex != current) ChaptersList.SelectedIndex = current;
+    }
+
+    private int _buttonChapter = -2;
+
+    /// <summary>The Chapters button says which chapter is playing (0.6.1): "Chapters" before the first, cut at 200 px.</summary>
+    private void UpdateChaptersButton()
+    {
+        int current = _chapterRows.Count == 0 ? -1 : ChapterList.Current(_chapterRows, _position);
+        if (current == _buttonChapter) return;
+        _buttonChapter = current;
+        string text = ChapterList.ButtonText(_chapterRows, current);
+        ChaptersButtonText.Text = text;
+        string name = current >= 0 ? $"Chapters, now: {text}" : "Chapters";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ChaptersButton, name);
+        ToolTipService.SetToolTip(ChaptersButton, current >= 0 ? $"Chapter {current + 1}: {text}" : "Chapters");
     }
 
     /// <summary>Leaving the item or closing Kino: the hidden player stops.</summary>

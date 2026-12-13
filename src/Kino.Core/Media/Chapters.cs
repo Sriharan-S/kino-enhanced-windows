@@ -41,6 +41,23 @@ public static class ChapterList
         return found;
     }
 
+    /// <summary>The drop-up's pictures are this wide; each row is as tall as its picture (0.6.1).</summary>
+    public const double ThumbWidth = 160;
+
+    /// <summary>
+    /// A row's picture height at <paramref name="width"/>: the picture's own shape (16:9 → 90, 2.35:1 → 68 at 160 wide), or
+    /// the video's while the picture isn't there yet; 16:9 when neither is known or the shape is unlikely.
+    /// </summary>
+    public static double ThumbHeight(double width, double? aspect)
+    {
+        double a = aspect is double x && double.IsFinite(x) && x >= 0.5 && x <= 4 ? x : 16.0 / 9;
+        return Math.Round(width / a);
+    }
+
+    /// <summary>The Chapters button's label (0.6.1): the chapter playing, or "Chapters" before the first one.</summary>
+    public static string ButtonText(IReadOnlyList<ChapterRow> rows, int current) =>
+        current >= 0 && current < rows.Count ? rows[current].Title : "Chapters";
+
     /// <summary>Where a chapter's picture is taken: <see cref="ThumbOffset"/> in, but at most halfway to the next chapter and before the end.</summary>
     public static double ThumbTime(IReadOnlyList<ChapterRow> rows, int index, double duration)
     {

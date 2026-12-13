@@ -238,6 +238,9 @@
                     <Button x:Name="ScreenButton" Content="Invite &amp; settings…" Click="OnScreenClick" HorizontalAlignment="Stretch" />
                     <Button x:Name="ReadyCheckButton" Content="Ready check" Click="OnReadyCheckClick" HorizontalAlignment="Stretch" />
                     <Button x:Name="RolesButton" Content="Roles…" Click="OnRolesClick" HorizontalAlignment="Stretch" />
+                    <!-- The host can leave without closing (0.6.1): a co-host takes over, or the screen closes later (HostLeave). -->
+                    <Button x:Name="LeaveScreenButton" Content="Leave the screen…" Click="OnLeaveClick" HorizontalAlignment="Stretch"
+                            ToolTipService.ToolTip="Leave without closing the screen" />
                     <Button x:Name="CloseScreenButton" Content="Close screen…" Click="OnCloseScreenClick" HorizontalAlignment="Stretch"
                             Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                 </StackPanel>
@@ -1203,13 +1206,18 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                     <!-- Chapters (owner request 2026-12-13): only for an item with chapters; a drop-up with each chapter's
                          picture, time and name; a click seeks there (as the seek bar). -->
+                    <!-- The chapter playing as its label (0.6.1), "Chapters" before the first; cut at 200 px. -->
                     <Button x:Name="ChaptersButton" Style="{StaticResource PlayerButton}" Visibility="Collapsed" Margin="4,0,0,0"
                             AutomationProperties.Name="Chapters" ToolTipService.ToolTip="Chapters">
-                        <PathIcon local:IconPath.Icon="Chapters" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon local:IconPath.Icon="Chapters" />
+                            <TextBlock x:Name="ChaptersButtonText" Text="Chapters" MaxWidth="200" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                        </StackPanel>
                         <Button.Flyout>
                             <Flyout x:Name="ChaptersFlyout" ShouldConstrainToRootBounds="False" Placement="TopEdgeAlignedLeft"
                                     Opening="OnChaptersOpening" Closed="OnChaptersClosed">
-                                <Grid RowSpacing="8" Width="340">
+                                <Grid RowSpacing="8" Width="380">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="*" />
@@ -1231,9 +1239,10 @@
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Border Width="128" Height="72" CornerRadius="4"
-                                                            Background="{ThemeResource ControlFillColorSecondaryBrush}">
-                                                        <Image Source="{x:Bind Thumb, Mode=OneWay}" Stretch="Uniform"
+                                                    <!-- 160 wide, as tall as the picture's shape (no letterbox); the placeholder takes the video's. -->
+                                                    <Border Width="160" Height="{x:Bind ThumbHeight, Mode=OneWay}" CornerRadius="4"
+                                                            Background="{ThemeResource ControlFillColorSecondaryBrush}" VerticalAlignment="Top">
+                                                        <Image Source="{x:Bind Thumb, Mode=OneWay}" Stretch="UniformToFill"
                                                                AutomationProperties.AccessibilityView="Raw" />
                                                     </Border>
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">

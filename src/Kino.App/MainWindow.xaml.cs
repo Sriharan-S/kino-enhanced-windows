@@ -302,8 +302,21 @@ public sealed partial class MainWindow : Window
         OverlayText.Text = "Open a file or join a screen";
     }
 
+    /// <summary>
+    /// Leave (the top bar, and for the host also beside Close screen). The host is asked first (0.6.1, <see cref="Kino.Core.Ui.HostLeave"/>):
+    /// who takes over, or when the screen closes if no co-host is there; the screen stays open either way.
+    /// </summary>
     private async void OnLeaveClick(object sender, RoutedEventArgs e)
     {
+        if (_session is { IsHost: true } s)
+        {
+            var takesOver = Kino.Core.Ui.HostLeave.TakesOver(s.CoHosts, s.Viewers, s.Self?.Id);
+            bool others = s.Viewers.Any(v => v.Id != s.Self?.Id);
+            Log.Info("use", $"host leave asked ({(takesOver is not null ? "a co-host takes over" : others ? "no co-host here" : "alone")})");
+            if (!await ConfirmAsync(Kino.Core.Ui.HostLeave.Title, Kino.Core.Ui.HostLeave.Text(takesOver?.Name, others), Kino.Core.Ui.HostLeave.Yes)) return;
+            if (_session != s) return; // the screen went meanwhile
+        }
+        Log.Info("use", "leave the screen");
         await LeaveSessionAsync();
         ShowLobby(true);
     }

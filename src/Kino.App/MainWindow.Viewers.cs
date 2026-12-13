@@ -37,7 +37,7 @@ public sealed partial class MainWindow
         // The page always has the settings (read-only without screen.settings); the invite part only for screen.invite (C-6.11).
         ScreenButton.Content = s.CanInvite ? "Invite & settings…" : "Screen settings…";
         RolesButton.Visibility = s.Can(Permissions.RolesManage) ? Visibility.Visible : Visibility.Collapsed;
-        CloseScreenButton.Visibility = s.IsHost ? Visibility.Visible : Visibility.Collapsed;
+        CloseScreenButton.Visibility = LeaveScreenButton.Visibility = s.IsHost ? Visibility.Visible : Visibility.Collapsed;
         ReadyCheckButton.Visibility = s.Can(Permissions.ReadyCheck) ? Visibility.Visible : Visibility.Collapsed;
     }
 
