@@ -21,6 +21,13 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
       updates** then shows "Checking…" and "You're up to date (<version>)"; with the network off it says it couldn't
       check, in plain words.
 - [ ] The window can't be made smaller than 720 × 480; resizing and moving between displays keep the video in place.
+- [ ] **Log file (0.6.1):** after a run, `%LOCALAPPDATA%\Kino\Logs` (portable: `Data\Logs`) has
+      `kino-<date>-<time>-<pid>.log` starting with the version, Windows, the graphics adapter and displays, and ending with
+      `exit: done`; it has the buttons used, `load https://…` with any `token=`/`sig=` values as `***`, `set …→ ok` lines,
+      the tracks and libmpv's messages, and no chat text, password, invite code or device key (search the file for them).
+      Eleven runs later only ten files are there. Save diagnostics' message names the log. End Kino from Task Manager while
+      playing: the next run's log starts with "the last run … didn't close normally" and its last lines. Kino shows no log
+      anywhere.
 
 ## 2. Screens
 
@@ -42,12 +49,23 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
       reaches only those who may invite.
 - [ ] "Show what's playing in the lobby" on a public screen: the lobby card says "Now playing: …".
 - [ ] Leave: back to the lobby; the other device sees you go.
+- [ ] **Join buttons (0.6.1):** a screen row isn't clickable; its **Join** shows a spinner and "Joining…" while the other
+      rows' Join buttons are disabled, then joins. A screen that closed meanwhile says so under its row and the button is
+      back; a full one reads "Full". Create shows "Creating…", the Join card "Joining…", Check for updates "Checking…",
+      Add link / Open now "Checking…" and Match my files "Matching…", each with a spinner in the button.
+- [ ] **Host leaves (0.6.1):** as host with a co-host present, Leave (top bar, and "Leave the screen…" under Viewers) asks
+      "Leave the screen?" with "<co-host> will take over while you're away."; Leave: the other device sees "<co-host> is
+      standing in for the host" and keeps playing. Without a co-host: "It closes in 15 minutes if you don't come back."
+      (alone: "… 5 minutes if no one comes back."); Cancel keeps you in. A viewer's Leave asks nothing.
 
 ## 3. Playback and sync
 
 - [ ] Add a file (button, and dragged from Explorer onto the video: the hint says what will happen); it plays on both.
 - [ ] Add a Google Drive download link (`drive.usercontent.google.com/download?…`): the item is named after the file,
       not "download", and it plays on both (or a link that doesn't play says why, never "a web page" for a video).
+- [ ] **Google Drive (0.6.1):** a Drive share link (`…/file/d/…/view`) added from the web app plays on this PC (it plays the
+      direct link); a large public Drive video (over 100 MB) plays; a private one's notice says it isn't public. The log
+      shows the conversion, the HEAD and GET lines and "Drive answered: File".
 - [ ] **Google Drive view links:** paste `drive.google.com/file/d/…/view?usp=sharing` of a public test video: the item
       is named after the file, the link the other device gets is `drive.usercontent.google.com/download?id=…`, and it
       plays on both. A private file says "This Google Drive file isn't public…"; a Drive folder link says it's a folder.
@@ -74,9 +92,23 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
       details when they show, in fullscreen too.
 - [ ] **Time remaining:** a click on the time left of the seek bar shows "−01:23:45"; again shows the elapsed time; it
       stays after a restart.
+- [ ] **Chapters (0.6.1):** the Chapters button reads the chapter playing (e.g. "Opening titles", cut with "…" when long;
+      "Chapters" before the first) and changes as it plays and after a seek; in the list a 2.35:1 film's pictures are wide
+      and short (no black bars above and below), a 16:9 one's 160 × 90; the placeholders have the video's shape.
 - [ ] **Chapters:** an MKV with chapters shows the Chapters button by the volume; the drop-up lists each chapter with a
       picture (placeholders first for a link), its time and name; a click seeks there (both devices in a screen). Changing
       the item mid-way stops the pictures; nothing stutters while they're made. A file without chapters has no button.
+- [ ] **Buffering spinner (0.6.1):** a link (or Wi-Fi throttled): a small spinner on a dark circle in the middle of the
+      video while it opens or waits, after a moment "Buffering…" ("Loading…" while it opens) under it; a quick seek in a
+      local file shows nothing; it's gone as soon as it plays; in fullscreen too; not over the home page or a dialog.
+- [ ] **Tracks on a link (0.6.1):** an MKV link with two audio tracks and subtitles, playing: switch the audio track and the
+      subtitles several times quickly: the window never freezes, the panel says "Switching the audio track…" until it's done,
+      the sound follows. Then play another file with one audio track: it has sound (0.6.0 played it silent after picking
+      track 2). Pick track 2, play another item and come back: track 2 again. The log has "track change" lines with
+      libmpv's verbose lines for a few seconds after each.
+- [ ] **Chat open and close (0.6.1):** with a video playing (a link too), open and close the chat panel 20 times, quickly
+      and slowly, windowed and in fullscreen, with GIFs in the chat: Kino never freezes or closes; the log has no "hang" or
+      "crash" line.
 - [ ] **Picture and Audio:** Picture has zoom, pan, aspect, fit, format line, per-file and reset; Audio (wave icon) has the
       audio tracks, the personal sync offset and the boost text; on a YouTube item Audio has "YouTube's own controls".
 - [ ] **HDR** (an HDR display): Windows' "Use HDR" on, an HDR10 test video: Picture says "Format: HDR10" and shows the HDR

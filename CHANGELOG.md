@@ -3,6 +3,38 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## Unreleased
+
+- **Kino now keeps a log file** at `%LOCALAPPDATA%\Kino\Logs` (the portable copy: `Data\Logs` next to Kino.exe) to help
+  find problems: one file per run, `kino-<date>-<time>-<number>.log`, the last ten runs kept. It isn't shown anywhere in
+  Kino. If Kino crashes or stops responding, a small `.dmp` file is written next to it. Send us the newest files from that
+  folder when something goes wrong. The log holds what Kino did (buttons used, links' addresses without their secret parts,
+  what the player said); never chat messages, passwords, invite codes or keys. Save diagnostics now names the log file.
+- **No more freezes when switching tracks on a link:** changing the audio or subtitle track, the picture settings, the
+  volume and the rest no longer make Kino wait for the player, which could freeze the whole window while a link was
+  reading or the sound was starting. It also waited for the player at the end of the side panel's slide, the likely
+  reason opening and closing the chat could freeze or close Kino.
+- **Sound that went missing:** an audio track picked in one video stayed picked for the next one, which then played with
+  no sound when it didn't have that track. Each video now starts with its own tracks, and the track you picked for an
+  item comes back when that item plays again. If Windows' sound output won't start, Kino tries again two ways and then
+  tells you instead of staying silent.
+- **Google Drive links:** a Drive share link added from another app now plays too, Google's servers are asked as a browser
+  would ask them, and a Drive link that doesn't play says Drive's reason (not public, download limit, virus scan, deleted).
+- **Join buttons on the home page:** each screen in the list has its own **Join** button instead of the whole row being
+  clickable. While it joins it shows a small spinner and "Joining…" (the other Join buttons wait), and if it fails the
+  reason shows under that screen. Create, Join with a code, Check for updates, Add link and Match my files show a spinner
+  in the button the same way.
+- **Buffering:** a small spinner shows in the middle of the video while it waits for data, a seek or a link to open (after
+  a moment, so quick seeks don't flash it), with "Buffering…" under it after 2 seconds; it goes as soon as the video plays
+  on. Switching an audio track or loading a subtitle file says so in its panel until it's done.
+- **Chapters:** the Chapters button shows the name of the chapter playing. In the list, each picture keeps its own shape
+  (a wide film's pictures are wide and short), with no black bars.
+- **The host can leave without closing the screen:** Leave (and "Leave the screen…" next to Close screen) asks first and
+  says what happens: "Cleo will take over while you're away", or that the screen closes in 15 minutes if you don't come
+  back (5 if nobody else is there).
+- Fixed: a few things that could close Kino at once (a problem inside the video window's or the player's own threads,
+  the side panel's slide, an unusual chat time, a GIF search result without a picture) are now caught and logged.
+
 ## 0.6.0 — 2026-12-13
 
 - **Google Drive share links play:** paste a Drive "view" link (…/file/d/…/view, …/preview, open?id=…, uc?id=…) and

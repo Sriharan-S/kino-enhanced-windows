@@ -99,7 +99,9 @@ The **Playlist** tab in the side panel holds the screen's items: local files and
   play/pause still need the matching permission.
 - **Resume:** each file's position is saved locally every few seconds. Opening it again outside a screen resumes it.
 - If a file can't be played, Kino says why, and names the codec if a decoder is missing.
-- Crashes are written to `%LOCALAPPDATA%\Kino\crash.log`.
+- **Log file:** each run keeps a log in `%LOCALAPPDATA%\Kino\Logs` (portable: `Data\Logs`), the last ten runs, never shown
+  in Kino; a crash or a frozen window also leaves a small `.dmp` file there. Send the newest files when reporting a
+  problem. (Crashes are also written to `%LOCALAPPDATA%\Kino\crash.log`.)
 
 ## Subtitles
 

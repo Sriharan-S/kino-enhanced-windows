@@ -227,7 +227,13 @@ public sealed partial class MainWindow
     {
         if (await PickFolderMediaAsync() is { Count: > 0 } paths)
         {
-            await OfferFilesAsync(paths, addToPlaylist: false);
+            SetButtonBusy(MatchFilesButton, "Matching…"); // a ring in the button while the files are read (0.6.1)
+            try { await OfferFilesAsync(paths, addToPlaylist: false); }
+            finally
+            {
+                SetButtonBusy(MatchFilesButton, null);
+                MatchFilesButton.IsEnabled = true;
+            }
             int matched = _session?.Playlist.Count(i => i.IsLocal && _mapping.ContainsKey(i.Id)) ?? 0;
             int local = _session?.Playlist.Count(i => i.IsLocal) ?? 0;
             ShowPlaylistStatus($"Matched {matched} of {local} items.");
