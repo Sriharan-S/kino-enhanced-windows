@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Kino.Core.Ui;
 
 namespace Kino.Player;
 
@@ -89,16 +90,26 @@ public sealed partial class VideoHost : IDisposable
         }
     }
 
+    private (int X, int Y, int Width, int Height)? _bounds;
+
     /// <summary>
-    /// Position in physical pixels relative to the parent window's client area. Keeps the host on top. <paramref name="live"/>:
-    /// one step of a resize animation (the side panel sliding, once per frame): the old pixels aren't copied to the new
-    /// place (SWP_NOCOPYBITS), since libmpv redraws the picture for the new size anyway, and a copied frame would smear.
+    /// Position in physical pixels relative to the parent window's client area, above XAML's own window. Since 0.6.2 (the
+    /// owner's fullscreen hitches on HDR) Windows is asked only when something changed: nothing when the place and size
+    /// are the same and no sibling window is above it; the z-order only when one is (otherwise SWP_NOZORDER); never the old
+    /// pixels copied to the new place (SWP_NOCOPYBITS: libmpv redraws the picture for the new size anyway, and a copied
+    /// frame would smear). Returns true if it called Windows.
     /// </summary>
-    public void SetBounds(int x, int y, int width, int height, bool live = false)
+    public bool SetBounds(int x, int y, int width, int height)
     {
-        if (Hwnd == IntPtr.Zero || _closing) return;
-        SetWindowPos(Hwnd, HWND_TOP, x, y, Math.Max(1, width), Math.Max(1, height),
-                     SWP_NOACTIVATE | (_visible ? SWP_SHOWWINDOW : 0) | (live ? SWP_NOCOPYBITS : 0));
+        if (Hwnd == IntPtr.Zero || _closing) return false;
+        var bounds = (x, y, Math.Max(1, width), Math.Max(1, height));
+        bool onTop = GetWindow(Hwnd, GW_HWNDPREV) == IntPtr.Zero; // no sibling above it
+        bool show = _visible && !IsWindowVisible(Hwnd);
+        if (!VideoPlacement.NeedsMove(_bounds, bounds, onTop, show)) return false;
+        _bounds = bounds;
+        SetWindowPos(Hwnd, HWND_TOP, bounds.Item1, bounds.Item2, bounds.Item3, bounds.Item4,
+                     VideoPlacement.Flags(onTop, show));
+        return true;
     }
 
     /// <summary>
@@ -237,7 +248,7 @@ public sealed partial class VideoHost : IDisposable
     private const uint CS_DBLCLKS = 0x0008;
     private const int BLACK_BRUSH = 4;
     private const uint WM_SETCURSOR = 0x0020, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203, WM_MOUSEWHEEL = 0x020A;
-    private const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040, SWP_NOCOPYBITS = 0x0100;
+    private const uint GW_HWNDPREV = 3;
     private static readonly IntPtr HWND_TOP = IntPtr.Zero;
     private static readonly IntPtr IDC_ARROW = 32512;
     private const int SW_HIDE = 0, SW_SHOWNA = 8;
@@ -318,6 +329,13 @@ public sealed partial class VideoHost : IDisposable
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [LibraryImport("user32.dll")]
+    private static partial IntPtr GetWindow(IntPtr hwnd, uint cmd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsWindowVisible(IntPtr hwnd);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

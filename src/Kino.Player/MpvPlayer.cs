@@ -129,8 +129,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     // ---- Commands -------------------------------------------------------------------------
 
     private long _lastCommandAt; // Stopwatch timestamp of Kino's last seek or load
-    private double _lastPos = double.NaN;
-    private long _lastPosAt;
+    private readonly JumpWatch _jumps = new();
     private double _loggedSpeed = 1;
     private volatile string? _source; // what was loaded last (its text is replaced in libmpv's log lines)
 
@@ -141,6 +140,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         Duration = double.NaN; // unknown until the new file reports it
         _tracks = [];
         _chapterList = [];
+        _videoLogged = null; // the next file's picture is logged even if it is the same
         _audioFallback.Reset();
         _source = pathOrUrl;
         _opening = _awaitingStart = true;
@@ -154,6 +154,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     {
         if (paused != _paused) Diag.Add("player", $"{(paused ? "pause" : "play")} at {LastPosition:0.000}");
         _paused = paused; // optimistic; the observed property confirms it shortly after
+        _jumps.SetPaused(paused, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
         SetAsync("pause", paused ? "yes" : "no");
     }
 
@@ -532,7 +533,12 @@ public sealed class MpvPlayer : IDisposable, IPlayback
                 Log.Debug("player", "audio reconfigured");
                 break;
             case LibMpv.EventId.VideoReconfig:
-                InBackground(() => Log.Info("player", $"video reconfigured: {GetString("video-params/w")}x{GetString("video-params/h")} {GetString("video-params/pixelformat")} hwdec={GetString("hwdec-current")}"));
+                InBackground(() =>
+                {
+                    // libmpv often reports one change twice: a line only when what it says is new (0.6.2).
+                    string text = $"video reconfigured: {GetString("video-params/w")}x{GetString("video-params/h")} {GetString("video-params/pixelformat")} hwdec={GetString("hwdec-current")}";
+                    if (Interlocked.Exchange(ref _videoLogged, text) != text) Log.Info("player", text);
+                });
                 break;
             case LibMpv.EventId.QueueOverflow:
                 Log.Warn("mpv", "libmpv's event queue overflowed (events were lost)");
@@ -551,6 +557,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     });
 
     private string _tracksLogged = "";
+    private string? _videoLogged;
 
     private void OnPropertyChange(Prop id, LibMpv.EventProperty p)
     {
@@ -615,7 +622,10 @@ public sealed class MpvPlayer : IDisposable, IPlayback
                 break;
             case Prop.Duration: Duration = ReadDouble(p.Data); DurationChanged?.Invoke(Duration); break;
             case Prop.Speed: SpeedChanged?.Invoke(ReadDouble(p.Data)); break;
-            case Prop.Pause: _paused = Marshal.ReadInt32(p.Data) != 0; PausedChanged?.Invoke(_paused); BusyChanged?.Invoke(); break;
+            case Prop.Pause:
+                _paused = Marshal.ReadInt32(p.Data) != 0;
+                _jumps.SetPaused(_paused, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
+                PausedChanged?.Invoke(_paused); BusyChanged?.Invoke(); break;
             case Prop.PausedForCache:
                 bool cache = Marshal.ReadInt32(p.Data) != 0;
                 if (cache != _pausedForCache) Log.Info("player", cache ? $"waiting for data (cache) at {LastPosition:0.0}" : "data arrived: playing on");
@@ -637,15 +647,9 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     private void CheckJump(double pos)
     {
         long now = Stopwatch.GetTimestamp();
-        double since = Stopwatch.GetElapsedTime(_lastPosAt, now).TotalSeconds;
-        if (double.IsFinite(_lastPos))
-        {
-            double expected = _lastPos + (_paused ? 0 : since);
-            bool commanded = Stopwatch.GetElapsedTime(_lastCommandAt, now).TotalSeconds < 2;
-            if (Math.Abs(pos - expected) > 1.5 && !commanded) Diag.Add("JUMP", $"player position {_lastPos:0.000} → {pos:0.000} by itself (paused={_paused})");
-        }
-        _lastPos = pos;
-        _lastPosAt = now;
+        bool commanded = Stopwatch.GetElapsedTime(_lastCommandAt, now).TotalSeconds < 2;
+        if (_jumps.Sample(pos, now / (double)Stopwatch.Frequency, commanded) is double from)
+            Diag.Add("JUMP", $"player position {from:0.000} → {pos:0.000} by itself (paused={_jumps.Paused})");
     }
 
     /// <summary>Turns libmpv decoder warnings into a message that names the codec (spec §15.5), or null.</summary>
