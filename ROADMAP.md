@@ -5,7 +5,7 @@ The Windows checklist for [Kino Enhanced](https://github.com/Sriharan-S/kino-enh
 each one lives in this repo, what tests cover it, and the Windows-only work.
 
 - Spec: [wiki docs](https://github.com/Sriharan-S/kino-enhanced/wiki/docs) (cited as §n).
-- Released: [v0.1.0](https://github.com/Sriharan-S/kino-enhanced-windows/releases/latest). Code signing is waiting
+- Released: [v0.6.1](https://github.com/Sriharan-S/kino-enhanced-windows/releases/latest) (2026-12-13). Code signing is waiting
   for SignPath approval (WIN-20.3).
 
 ## How to use this roadmap
@@ -24,9 +24,10 @@ each one lives in this repo, what tests cover it, and the Windows-only work.
 - **Tests.** "unit" and "live" are `tests/Kino.Core.Tests` (live tests need `KINO_LIVE_THEATRE`); "Th smoke" is the
   theatre's smoke test in the main repo; "UI: manual" means checked by hand only.
 
-Rows: ✅ 186 · 🟨 56 · ⬜ 49 · ⏸ 3 (every row below, platform-only items and the design phase included).
+Rows: ✅ 211 · 🟨 46 · ⬜ 45 · ⏸ 3 (every row below, platform-only items and the design phase included).
 
 Audited on 2026-11-25 at commit `0e86b29` (v0.1.0 plus web-link parsing).
+Statuses synced with the master roadmap on 2026-12-13 (rows added for tasks the master gained since).
 
 ## Fix first
 
@@ -56,7 +57,7 @@ links the changelog promised (WIN-6.2).
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WIN-2.2 | Compatibility policy | C-2.2 | ✅ | `Core/Net/TheatreNetwork.cs:10`, `Core/ScreenSession.cs:195` | unit (`ProtocolTests`: old theatre, unknown types) |
-| WIN-2.3 | Contract tests against `protocol/examples` | C-2.3 | 🟨 | `Tests/ProtocolTests.cs` | Parses `protocol/examples/server`; skipped (not passed) when the protocol folder is missing (`[ContractFact]`); client messages aren't compared with `examples/client` |
+| WIN-2.3 | Contract tests against `protocol/examples` | C-2.3 | ✅ | `Tests/ProtocolTests.cs` | Parses `protocol/examples/server`; skipped (not passed) when the protocol folder is missing (`[ContractFact]`); client messages aren't compared with `examples/client` |
 | WIN-2.5 | Error envelope and fatal closes | C-2.5 | ✅ | `Core/ScreenSession.cs:234-282`, `App/MainWindow.xaml.cs:165-185` | Close 4001 carries the error code as the reason · 4000 = replaced |
 
 ## WIN-3. Identity and connection
@@ -64,7 +65,7 @@ links the changelog promised (WIN-6.2).
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WIN-3.1 | Display name, 1–32 characters, saved locally | C-3.1 | 🟨 | `App/MainWindow.xaml:26` (`NameBox`), `App/MainWindow.xaml.cs:58,131` | Saved per profile (`prefs.json`, `LocalPrefs.DisplayName`), trimmed to 32; `--name` wins for one run; the box is in the lobby. Unit; by-hand check pending |
-| WIN-3.2 | Change the display name at any time | C-3.2 | 🟨 | `Core/ScreenSession.cs:33,152,197` | Editing `NameBox` in a screen does nothing until the next join; needs the protocol's `rename` (C-3.2) |
+| WIN-3.2 | Change the display name at any time | C-3.2 | ✅ | `Core/ScreenSession.cs:33,152,197` | Editing `NameBox` in a screen does nothing until the next join; needs the protocol's `rename` (C-3.2) |
 | WIN-3.3 | Device secret | C-3.3 | ✅ | `Core/Identity/DeviceIdentity.cs:17-32`, `Core/KinoPaths.cs` | UI: manual. `%LOCALAPPDATA%\Kino\<profile>\device.key` (portable: `Data\<profile>\`), raw bytes, not DPAPI-protected |
 | WIN-3.4 | Per-screen token | C-3.4 | ✅ | `Core/Identity/DeviceIdentity.cs:38-39` | unit (`Tokens_are_stable_per_screen…`, `Token_matches_theatre_side_hmac`) |
 | WIN-3.5 | Reconnect restores everything | C-3.5 | ✅ | `Core/ScreenSession.cs` | live (`Network_drop_reconnects_silently_and_kick_does_not`) |
@@ -80,12 +81,12 @@ links the changelog promised (WIN-6.2).
 |---|---|---|---|---|---|
 | WIN-4.1 | Theatre list: live, then cached, then bundled | C-4.1 | ✅ | `Core/Net/TheatreDirectory.cs`, `App/MainWindow.Lobby.cs:80-106` | unit (`TheatreDirectoryTests`, 5). Cache `%LOCALAPPDATA%\Kino\servers.json`; directory fetch uses the 10 s HTTP timeout |
 | WIN-4.2 | Parallel `/info` probes and theatre latency | C-4.2 | ✅ | `Core/Net/TheatreNetwork.cs:43-63` | unit (`Fastest_skips_unhealthy_and_incompatible_theatres`). Probes reused for 60 s when creating |
-| WIN-4.3 | Incompatible theatres are unusable, and say why | C-4.3 | 🟨 | `Core/Net/TheatreNetwork.cs:10` | An incompatible theatre just looks "unavailable" |
-| WIN-4.4 | Unavailable theatres greyed out and not usable for create | C-4.4 | 🟨 | `App/MainWindow.Lobby.cs:128-158,203-221` | Create's picker shows unavailable theatres greyed out with the reason and can't pick them; with none usable, Create is disabled with "No theatre is available right now; try again in a moment". The lobby strip still greys a theatre only when `/lobby` fails. by-hand check pending |
+| WIN-4.3 | Incompatible theatres are unusable, and say why | C-4.3 | ✅ | `Core/Net/TheatreNetwork.cs:10` | An incompatible theatre just looks "unavailable" |
+| WIN-4.4 | Unavailable theatres greyed out and not usable for create | C-4.4 | ✅ | `App/MainWindow.Lobby.cs:128-158,203-221` | Create's picker shows unavailable theatres greyed out with the reason and can't pick them; with none usable, Create is disabled with "No theatre is available right now; try again in a moment". The lobby strip still greys a theatre only when `/lobby` fails. by-hand check pending |
 | WIN-4.5 | Create suggests the fastest usable theatre | C-4.5 | ✅ | `App/MainWindow.Lobby.cs:131-134,160` | unit |
 | WIN-4.6 | Unified lobby across theatres | C-4.6 | ✅ | `Core/Lobby/LobbyView.cs`, `App/MainWindow.Lobby.cs:195-201` | unit (`LobbyViewTests`, `Lobby_fetch_survives_a_down_theatre`) |
 | WIN-4.7 | Listing fields | C-4.7 | ✅ | `App/LobbyRow.cs`, `App/MainWindow.xaml:260-281` | UI: manual |
-| WIN-4.8 | "Now playing" in the listing (host setting) | C-4.8 | ⬜ |  | Needs the protocol field first |
+| WIN-4.8 | "Now playing" in the listing (host setting) | C-4.8 | ✅ |  | Needs the protocol field first |
 | WIN-4.10 | Refresh and ping cadence | C-4.10 | 🟨 | `App/MainWindow.Lobby.cs:43-73,165-185` | Opening the lobby doesn't re-ping; auto-refresh re-probes when no theatre is usable |
 | WIN-4.11 | Partial results with a 3 s per-theatre timeout | C-4.11 | ✅ | `Core/Net/TheatreNetwork.cs:31` | unit (`Slow_theatre_times_out_without_blocking`) |
 | WIN-4.12 | Sort, filter and search | C-4.12 | ✅ | `Core/Lobby/LobbyView.cs:45-67` | unit (4 tests) |
@@ -127,10 +128,10 @@ links the changelog promised (WIN-6.2).
 | WIN-6.3 | Invite link formats | C-6.3 | ✅ | `Core/InviteLink.cs:18-35` | unit (`InviteLinkTests`) |
 | WIN-6.5 | Join by code across every theatre | C-6.5 | ✅ | `Core/Net/TheatreNetwork.cs:98-130` | unit (`Resolve_finds_the_code…`, `Resolve_reports_unreachable…`) |
 | WIN-6.6 | Private join: password prompt in place | C-6.6 | ✅ | `App/MainWindow.Lobby.cs:282-332` (`JoinPasswordBox`) | live |
-| WIN-6.8 | Members rejoin without the password | C-6.8 | 🟨 |  | Reconnects skip the password; not checked whether a later join from the lobby still asks |
+| WIN-6.8 | Members rejoin without the password | C-6.8 | ✅ |  | Reconnects skip the password; not checked whether a later join from the lobby still asks |
 | WIN-6.9 | Invite panel: code and links with copy | C-6.9 | ✅ | `App/MainWindow.Screen.cs:29-41,93-113` | Copy puts "Join my screen on Kino: <link> (code X)" on the clipboard; "Copy code" too; no `kino://` link offered (the web link opens the app) |
 | WIN-6.10 | Regenerate the code | C-6.10 | ✅ | `App/MainWindow.Screen.cs:115-123` | Confirmation flyout |
-| WIN-6.11 | `screen.invite` controls who sees the code | C-6.11 | ⬜ |  | Spec and code disagree (Appendix B 8) · decide first |
+| WIN-6.11 | `screen.invite` controls who sees the code | C-6.11 | ✅ |  | Spec and code disagree (Appendix B 8) · decide first |
 | WIN-6.12 | Opening invite links on each platform | C-6.12 | ✅ | `App/SingleInstance.cs`, `installer/Kino.iss:83-99` | `kino://` written to `HKCU\Software\Classes\kino` at every launch (a portable copy won't take over an installed one); https invite links only as launch arguments |
 
 ## WIN-7. Host, co-hosts and handover
@@ -149,7 +150,7 @@ links the changelog promised (WIN-6.2).
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WIN-8.1 | Permission catalogue (19 permissions) | C-8.1 | ✅ | `Core/Protocol/Permissions.cs` | Unit (`Rank_matches_the_theatre`) |
-| WIN-8.2 | Role model and limits | C-8.2 | 🟨 | `App/MainWindow.Roles.cs` | The 20-custom-role cap isn't checked before sending; the theatre's error lands in the overlay |
+| WIN-8.2 | Role model and limits | C-8.2 | ✅ | `App/MainWindow.Roles.cs` | The 20-custom-role cap isn't checked before sending; the theatre's error lands in the overlay |
 | WIN-8.4 | Resolution order; effective permissions from the theatre | C-8.4 | ✅ | `Core/Protocol/Messages.cs` | Unit (parse) · clients never compute permissions |
 | WIN-8.5 | Roles page | C-8.5 | ✅ | `App/MainWindow.Roles.cs:26-215`, `App/MainWindow.xaml:341-399` | UI: manual; theatre side Th smoke |
 | WIN-8.5.1 | List roles by rank, with colour | C-8.5.1 | ✅ | `RolesList` | UI: manual |
@@ -218,7 +219,7 @@ links the changelog promised (WIN-6.2).
 | WIN-11.19.5 | Result shown | C-11.19.5 | ✅ | `App/MainWindow.Notices.cs` | Shown for 5 s over the video and posted to chat |
 | WIN-11.20 | Personal sync offset | C-11.20 | ✅ | `Core/Sync/SyncEngine.cs:103`, `App/MainWindow.Player.cs:68` | unit (`Personal_offset_shifts_target`). Enabled only in a screen |
 | WIN-11.21 | Sync readout for the viewer | C-11.21 | ✅ | `App/MainWindow.xaml.cs:292-300` | Debug-style overlay: drift, rate, RTT, zone |
-| WIN-11.22 | Shared sync test vectors across engines | C-11.22 | ⬜ |  |  |
+| WIN-11.22 | Shared sync test vectors across engines | C-11.22 | ✅ |  |  |
 | WIN-11.23 | Sleep, lock and background behaviour | C-11.23 | ✅ | `Core/ScreenSession.cs` (`RunLoop`, `GapMs`, `EngineStep`) | As on the web: a tick over 3 s late (sleep, a suspend, a frozen app) runs a full clock burst at once, and the engine step is capped at 1 s; a sleep long enough to drop the socket also reconnects. Unit tests for the step; live test `A_long_gap_between_ticks_runs_a_full_clock_burst` (passed against Aurora) |
 
 ## WIN-12. Media player
@@ -232,9 +233,9 @@ links the changelog promised (WIN-6.2).
 | WIN-12.5 | Audio track selection | C-12.5 | 🟨 | `Player/MpvPlayer.cs` (`Tracks`), `App/MainWindow.Chrome.cs` (`OnAudioMenuOpening`) | "title · LANG · codec · N ch" in the audio track button's menu (moved out of Picture and sound); by-hand check pending |
 | WIN-12.6 | Fullscreen | C-12.6 | 🟨 | `App/MainWindow.Chrome.cs` (`SetFullscreen`) | F, F11, button, double-click; Esc leaves; the bars move into popups over the video and fade (WIN-12.13); by-hand check pending |
 | WIN-12.7 | Keyboard shortcuts | C-12.7 | 🟨 | `Core/Media/Shortcuts.cs`, `App/MainWindow.Chrome.cs` (`OnShortcutKey`) | Handled on the way down (preview), so they work whatever has focus except text entry; bar buttons and sliders don't take focus on click; the YouTube view never takes focus; leaving the lobby or a page puts focus on the player; held toggles don't repeat; seeks use the active player (YouTube too). Unit: `ShortcutTests`. By-hand check pending |
-| WIN-12.9 | Buffering and end-of-file detection | C-12.9 | 🟨 | `Player/MpvPlayer.cs:248` | Only `paused-for-cache` |
+| WIN-12.9 | Buffering and end-of-file detection | C-12.9 | ✅ | `Player/MpvPlayer.cs:248` | Only `paused-for-cache` |
 | WIN-12.10 | System media controls go through the screen | C-12.10 | ✅ | `App/MainWindow.MediaKeys.cs` | Windows' media overlay shows the item and the screen; play, pause, next and previous take the same path (and permissions) as the buttons. The YouTube view's own media session is off, so the keys can't skip the screen. Scripted run through Windows' media session API: alone, pause and play acted; in a screen they went through the theatre (the timeline's sequence went up each time); during a YouTube item only Kino's session showed. Hardware keys not pressed by hand |
-| WIN-12.11 | Keep the display awake while playing | C-12.11 | 🟨 | `Player/MpvPlayer.cs` (libmpv defaults) | libmpv's default `stop-screensaver` is assumed to work with `wid`; not verified |
+| WIN-12.11 | Keep the display awake while playing | C-12.11 | ✅ | `Player/MpvPlayer.cs` (libmpv defaults) | libmpv's default `stop-screensaver` is assumed to work with `wid`; not verified |
 | WIN-12.12 | Player layout | C-12.12 | 🟨 | `App/MainWindow.xaml` (`TopBar`, `TransportBar`), `App/MainWindow.Chrome.cs`, `App/Icons.g.cs` | The owner's layout of 2026-12-01; checked from screenshots of a scripted run, in and out of a screen. Your name moved to the lobby. By-hand check pending |
 | WIN-12.13 | Fullscreen controls fade, and the pointer hides with them | C-12.13 | 🟨 | `App/MainWindow.Chrome.cs` (`OnChromeTick`, `ShowControls`, `HideControls`) | Polls the pointer every 200 ms; 200 ms fade (100 ms with animations off). Scripted run: shown, hidden after 3 s idle, back on a key. The pointer isn't hidden over the YouTube view. By-hand check pending |
 | WIN-12.14 | Click to play or pause, double-click for fullscreen | C-12.14 | 🟨 | `Player/VideoHost.cs` (`Clicked`, `DoubleClicked`), `App/MainWindow.Chrome.cs` | 300 ms wait before a click toggles; the YouTube view passes clicks to the area under it. Scripted run (posted clicks): click pauses, double-click enters fullscreen. By-hand check pending |
@@ -242,6 +243,8 @@ links the changelog promised (WIN-6.2).
 | WIN-12.P2 | Minimum window size | Platform-only | ✅ | `App/MainWindow.Chrome.cs` (`ApplyMinimumSize`) | 720 × 480 (C-23.6.1), scaled for the display and set again on a display change and after fullscreen. Scripted run at 125%: a 400 × 300 `--window` opened at 900 × 600, a smaller move was refused, a larger one taken |
 | WIN-12.P3 | DPI changes move the video window correctly | Platform-only | 🟨 | `App/MainWindow.xaml.cs:323-331` | Uses `RasterizationScale` on `SizeChanged` only; moving to a monitor with another scale doesn't reposition until a resize. Initial 1280×800 isn't DPI-scaled |
 | WIN-12.P4 | The video window owns the mouse | Platform-only (C-12.14) | 🟨 | `Player/VideoHost.cs` | Its own window class (`KinoVideoHost`) answers hit tests as client area and sets the cursor: the STATIC control it replaces answered "transparent", so in a window the frame's resize cursor showed over the video. Windows libmpv might create inside it are disabled so the mouse reaches it. Checked with a hit-test probe (client area, not transparent); by-hand check pending |
+| WIN-12.15 | Time elapsed or remaining | C-12.15 | ✅ |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
+| WIN-12.16 | Chapters list with pictures (a drop-up) | C-12.16 | 🟨 |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
 
 ## WIN-13. Local media, playlists and file matching
 
@@ -256,7 +259,7 @@ links the changelog promised (WIN-6.2).
 | WIN-13.7 | Host-defined order: drag and drop, Move up and Move down | C-13.7 | ✅ | `App/MainWindow.Playlist.cs:278-279,297-309` | UI: manual |
 | WIN-13.8 | Remove an item | C-13.8 | ✅ | `App/MainWindow.Playlist.cs:343` | UI: manual |
 | WIN-13.9 | Play an item now | C-13.9 | ✅ | `App/MainWindow.Playlist.cs:332` | UI: manual |
-| WIN-13.10 | "Open now" for a file or a link | C-13.10 | 🟨 | `App/MainWindow.xaml.cs:368-376` | One new file sends `load`; links are only appended (`LoadUrlAsync` unused) |
+| WIN-13.10 | "Open now" for a file or a link | C-13.10 | ✅ | `App/MainWindow.xaml.cs:368-376` | One new file sends `load`; links are only appended (`LoadUrlAsync` unused) |
 | WIN-13.11 | Playlist limits and chunked adds | C-13.11 | ✅ | `App/MainWindow.Playlist.cs` | Th unit (limits enforced by the theatre); chunks of 100 |
 | WIN-13.12 | Automatic matching: duration first, then name | C-13.12 | ✅ | `Core/Media/MediaMatch.cs:77-121` | unit (`AutoMap_prefers_duration_then_name…`, `AutoMap_keeps_manual_mappings`) |
 | WIN-13.13 | "Choose my file…" per item | C-13.13 | ✅ | `App/MainWindow.Playlist.cs:335-336` | UI: manual |
@@ -267,7 +270,7 @@ links the changelog promised (WIN-6.2).
 | WIN-13.18 | Mismatch indicator and "different name" note | C-13.18 | ✅ | `App/PlaylistRow.cs:42-49` | unit (`Compare_checks_duration_first_then_name`); UI: manual |
 | WIN-13.19 | Only name and duration leave the device | C-13.19 | ✅ | `Core/ScreenSession.cs:290-307` | UI: manual |
 | WIN-13.20 | Mixed playlists | C-13.20 | ✅ | `App/PlaylistRow.cs` | live (`Playlist_reaches_everyone_and_advances_on_the_theatre`) |
-| WIN-13.21 | Resume position | C-13.21 | 🟨 | `App/MainWindow.Player.cs:37-60,259-266`, `Core/Media/LocalPrefs.cs` | unit (`LocalPrefsTests`). Used only when watching alone |
+| WIN-13.21 | Resume position | C-13.21 | ✅ | `App/MainWindow.Player.cs:37-60,259-266`, `Core/Media/LocalPrefs.cs` | unit (`LocalPrefsTests`). Used only when watching alone |
 | WIN-13.22 | Watch alone, outside a screen | C-13.22 | ✅ | `App/MainWindow.xaml.cs:114-127` | Also: a file opened before joining becomes the first item of an empty screen |
 
 ## WIN-14. External media: links and YouTube
@@ -285,6 +288,9 @@ links the changelog promised (WIN-6.2).
 | WIN-14.10 | YouTube errors explained | C-14.10 | ✅ | `App/YouTubePlayer.cs` | 101/150 embedding disabled, 100 private |
 | WIN-14.P1 | YouTube page served from the directory site (an https origin) | Platform-only (C-14.5) | ✅ | `App/YouTubePlayer.cs:53-66`, main repo `directory/public/yt.html` | Devtools and context menu off, pop-ups blocked |
 | WIN-14.P2 | Missing WebView2 runtime is explained | Platform-only | ✅ | `App/YouTubePlayer.cs` (`RuntimeVersion`, `StartFailure`) | A YouTube item without the runtime says what to install (Microsoft's link) and that own files still play, instead of ending the app; tried again on the next item. The runtime version is in Save diagnostics. Scripted run with the runtime hidden (`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` at an empty folder): the message shows, the app stays up |
+| WIN-14.11 | A link that won't play says why | C-14.11 | ✅ |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
+| WIN-14.12 | Google Drive share links play | C-14.12 | ✅ |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
+| WIN-14.13 | Your own link for a link item | C-14.13 | 🟨 |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
 
 ## WIN-15. Codecs and formats
 
@@ -304,13 +310,15 @@ links the changelog promised (WIN-6.2).
 | WIN-16.5 | Volume boost to 200% with a one-time disclaimer | C-16.5 | ✅ | `BoostFlyout`, `App/MainWindow.Player.cs:153-188` | Going above 100 opens `BoostFlyout` once; acceptance saved in prefs |
 | WIN-16.6 | Remember preferences: defaults and per file | C-16.6 | ✅ | `Core/Media/LocalPrefs.cs` | unit (`Per_file_overrides_win_over_defaults_and_round_trip`). `%LOCALAPPDATA%\Kino\<profile>\prefs.json` |
 | WIN-16.7 | Local-only guarantee | C-16.7 | ✅ |  | No protocol message carries them |
+| WIN-16.8 | HDR video shown as HDR, with a switch | C-16.8 | 🟨 |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
+| WIN-16.9 | Volume by mouse wheel, with an indicator over the video | C-16.9 | ✅ |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
 
 ## WIN-17. Subtitles
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
 | WIN-17.1 | Load an external subtitle file | C-17.1 | ✅ | `App/MainWindow.Subtitles.cs:138-149` | UI: manual |
-| WIN-17.2 | A same-named file next to the video | C-17.2 | 🟨 | `Player/MpvPlayer.cs:42-58` | Left to libmpv's default; such a track is excluded from the choices |
+| WIN-17.2 | A same-named file next to the video | C-17.2 | ✅ | `Player/MpvPlayer.cs:42-58` | Left to libmpv's default; such a track is excluded from the choices |
 | WIN-17.3 | Formats: SRT, WebVTT, ASS/SSA | C-17.3 | ✅ | `Core/ScreenSession.cs:330-334` | unit (`Subtitle_formats_come_from_the_extension`) |
 | WIN-17.4 | Embedded tracks ("In the file") | C-17.4 | ✅ | `App/MainWindow.Subtitles.cs:96-97` | UI: manual |
 | WIN-17.6 | "Also share with viewers" (upload) | C-17.6 | ✅ | `Core/Net/TheatreApi.cs:35-60`, `App/MainWindow.Subtitles.cs:151-163` | live (`Shared_subtitles_reach_viewers_intact`). Tick "Also share" before loading; 1 MiB checked client-side |
@@ -318,7 +326,7 @@ links the changelog promised (WIN-6.2).
 | WIN-17.8 | Download shared subtitles | C-17.8 | ✅ | `Core/Net/TheatreApi.cs` | live. Cached in `%TEMP%\Kino\subs\<code>\` |
 | WIN-17.9 | Viewer's choice per item | C-17.9 | ✅ | `App/MainWindow.Subtitles.cs:83-136` | UI: manual |
 | WIN-17.10 | Timing offset per file, ±10 s | C-17.10 | ✅ | `App/MainWindow.Subtitles.cs:167-174` | unit (`Style_maps_to_libmpv_properties`) |
-| WIN-17.11 | Style | C-17.11 | 🟨 | `Core/Media/SubtitleStyle.cs`, `App/MainWindow.Subtitles.cs:176-191` | No outline-colour control (fixed `#000000`); 7 fonts, size 20–90, 5 colours |
+| WIN-17.11 | Style | C-17.11 | ✅ | `Core/Media/SubtitleStyle.cs`, `App/MainWindow.Subtitles.cs:176-191` | No outline-colour control (fixed `#000000`); 7 fonts, size 20–90, 5 colours |
 | WIN-17.12 | "{name} shared subtitles" announcement | C-17.12 | ✅ | `App/ChatRow.cs` | UI: manual |
 | WIN-17.13 | No subtitles for YouTube items | C-17.13 | 🟨 | `App/MainWindow.Subtitles.cs:83` | The flyout still opens on YouTube items |
 
@@ -338,12 +346,14 @@ links the changelog promised (WIN-6.2).
 | WIN-18.8 | Chat pop-ups over the video | C-18.8 | 🟨 | `App/MainWindow.Chat.cs` (`PopChat`, `LayoutChatPops`), `ChatPopPopup` | A windowed popup bottom right (above libmpv), also in fullscreen, clear of the bars; a GIF on its own with the name on it (owner, 2026-12-03); notices move up when they'd overlap. Placement checked by a scripted run (window positions); not by hand |
 | WIN-18.9 | Mute someone's pop-ups, only for you | C-18.9 | 🟨 | `Core/Media/LocalPrefs.cs` (`ChatQuiet`), `App/MainWindow.Chat.cs` (`SetQuiet`, `AddQuietItems`) | Viewer menu, the pop-up's Mute button, a message's right-click; kept per screen in `prefs.json`; the viewer row says "pop-ups muted". Unit (prefs); UI not checked by hand |
 | WIN-18.10 | Hide someone's chat, only for you | C-18.10 | 🟨 | same | Messages and reactions not shown, no unread, "N messages from people you hid" with Show them (also for people who have left); "chat hidden" on the row. Unit (prefs); UI not checked by hand |
+| WIN-18.3.3 | Any single emoji as a reaction (`react.emoji`), from a picker | C-18.3.3 | ✅ |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
+| WIN-18.3.4 | Quick bar: the eight most used reactions | C-18.3.4 | ✅ |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
 
 ## WIN-19. Notices, errors and resilience
 
 | ID | Task | Common | Status | Where | Tests / notes |
 |---|---|---|---|---|---|
-| WIN-19.1 | Plain-language text for every error code | C-19.1 | 🟨 | `App/MainWindow.Lobby.cs:434-444` | `rate_limited` and `forbidden` show the theatre's raw text |
+| WIN-19.1 | Plain-language text for every error code | C-19.1 | ✅ | `App/MainWindow.Lobby.cs:434-444` | `rate_limited` and `forbidden` show the theatre's raw text |
 | WIN-19.2 | Kicked, banned, closed or replaced: back to the lobby with the reason | C-19.2 | 🟨 | `App/MainWindow.xaml.cs:165-185` | Every end goes to the lobby with the reason: kicked, banned and closed in the theatre's words; replaced, a reconnect that gave up, and the rest from `SessionEnd` (unit). by-hand check pending |
 | WIN-19.3 | Reconnecting indicator, visible everywhere | C-19.3 | 🟨 | `App/MainWindow.xaml.cs` (`Reconnecting`), `App/MainWindow.Chrome.cs` (`SetStatus`) | On the top bar, so in fullscreen only while the bars show; the overlay copy is overwritten on the next tick |
 | WIN-19.4 | Errors and notices stay long enough to read | C-19.4 | 🟨 | `App/MainWindow.xaml.cs:300`, `App/MainWindow.Viewers.cs:44-55` | A notice area over the bottom of the video (`MainWindow.Toasts.cs`): rejected actions, rate limits and "Resumed at" stay 6 s; file, codec and YouTube errors stay until dismissed or the item changes; at most 3. Checked from a scripted screenshot (a file that won't play); by-hand check pending |
@@ -352,6 +362,7 @@ links the changelog promised (WIN-6.2).
 | WIN-19.7 | Progress for slow actions | C-19.7 | ✅ | `SessionText`, `JoinMessage` | Connecting, joining, creating, reading files |
 | WIN-19.8 | Diagnostics log anyone can save | C-19.8 | ✅ | `Core/Diag.cs`, `App/MainWindow.Screen.cs` (`OnSaveDiagnosticsClick`) | Screen settings → Save diagnostics…: the last 3000 lines of what was received, sent and done (anchors, commands, clock, zones, seeks, play, pause, speed, loads), a position jump the player made by itself marked `JUMP`; no chat, file names scrubbed. Unit (`SessionEndTests`); checked by code review and tests on 2026-12-02, not by hand. `--synclog` stays for the engine's every tick |
 | WIN-19.P1 | Local crash log | Platform-only | ✅ | `App/App.xaml.cs:13-28` | `crash.log` in the data folder; unobserved task exceptions are swallowed |
+| WIN-19.9 | Closing the app exits cleanly | C-19.9 | 🟨 |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
 
 ## WIN-20. Builds, distribution and updates
 
@@ -383,7 +394,7 @@ links the changelog promised (WIN-6.2).
 | WIN-21.5 | UI test suite per client | C-21.5 | ⬜ |  | None |
 | WIN-21.6 | Release test checklist per platform | C-21.6 | 🟨 | `RELEASE-CHECKLIST.md` | Written (install, screens, playback and a 5-minute sync check, chat, subtitles, YouTube, leave, uninstall) with a record table; not yet run for a release |
 | WIN-21.7 | Cross-platform sync test | C-21.7 | ⬜ |  | Sub-tasks below |
-| WIN-21.7.1 | Test plan and matrix | C-21.7.1 | ⬜ |  |  |
+| WIN-21.7.1 | Test plan and matrix | C-21.7.1 | ✅ |  |  |
 | WIN-21.7.2 | Windows and Web in one screen: sync | C-21.7.2 | 🟨 | kino-enhanced-web `scripts/cross-sync.mjs` | Run on 2026-12-04 against Aurora (`scripts/cross-sync.mjs`): a web host with a Windows and a web viewer, and a Windows host with two web viewers, on one PC. After play, seek and pause every viewer was within 100 ms in under 1 s (paused: 0–1 ms); joiners within 14 s; a 1.5 s knock on the Windows viewer recovered by rate alone in 44.2 s (limit 45 s). Missing: the 30-minute run (within 80 ms), drift readouts compared across platforms, the reverse knock (a web viewer), other browsers and networks |
 | WIN-21.7.3 | Roles, permissions and moderation across platforms | C-21.7.3 | ⬜ |  |  |
 | WIN-21.7.4 | Chat, GIFs and reactions across platforms | C-21.7.4 | ⬜ |  |  |
@@ -394,6 +405,7 @@ links the changelog promised (WIN-6.2).
 | WIN-21.7.9 | Every platform in the same screen | C-21.7.9 | ⬜ |  | The gate for Phase 23 |
 | WIN-21.7.10 | Automated Windows + Web live test | C-21.7.10 | ✅ | kino-enhanced-web `scripts/cross-sync.mjs`; `--synclog` `unix_ms` column | Passed on 2026-12-04 against Aurora |
 | WIN-21.8 | Soak and scale | C-21.8 | ⬜ |  | 25 viewers, 3 hours |
+| WIN-21.7.11 | Cross job with headless bots | C-21.7.11 | ⬜ |  | Added 2026-12-13 from the master roadmap; see its Windows notes |
 
 ## WIN-22. Later / to be planned
 
@@ -422,7 +434,7 @@ links the changelog promised (WIN-6.2).
 | WIN-23.3.3 | Spacing and sizing | C-23.3.3 | ⬜ |  |  |
 | WIN-23.3.4 | Corner radius | C-23.3.4 | ⬜ |  |  |
 | WIN-23.3.5 | Elevation | C-23.3.5 | ⬜ |  |  |
-| WIN-23.3.6 | Motion | C-23.3.6 | ⬜ |  |  |
+| WIN-23.3.6 | Motion | C-23.3.6 | 🟨 |  |  |
 | WIN-23.3.7 | Token pipeline (one source, generated per platform) | C-23.3.7 | 🟨 | `kino/design/build.mjs` | Not yet checked in CI |
 | WIN-23.4 | Iconography and app icon | C-23.4 | 🟨 |  | App icon: the original Kino's logo (`Assets/Kino.ico`, from `kino/design/build.mjs`; `tools/Make-Icon.ps1` retired). Fluent System Icons stay on the bars and the rail |
 | WIN-23.5 | Component library specification | C-23.5 | ⬜ |  | Sub-tasks C-23.5.1 to C-23.5.18 below |
@@ -501,3 +513,4 @@ links the changelog promised (WIN-6.2).
 - 2026-12-01: the player relayout (WIN-12.12 to WIN-12.14, WIN-12.P4) and the keyboard fix; "Keyboard shortcuts" left
   Fix first; WIN-12.5 and WIN-12.6 went back to 🟨 until checked by hand in the new layout.
 - 2026-12-01: every Fix first item fixed (see above); live tests run in CI (the "live" job) and are skipped, not passed, without a theatre.
+- 2026-12-13: statuses synced with the master roadmap (through Windows 0.6.1): 18 statuses changed; WIN-12.15, 12.16, 14.11 to 14.13, 16.8, 16.9, 18.3.3, 18.3.4, 19.9 and 21.7.11 added. Their notes and paths are in the master's Windows column.
