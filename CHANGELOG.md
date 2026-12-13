@@ -3,7 +3,7 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
-## Unreleased
+## 0.6.1 — 2026-12-13
 
 - **Kino now keeps a log file** at `%LOCALAPPDATA%\Kino\Logs` (the portable copy: `Data\Logs` next to Kino.exe) to help
   find problems: one file per run, `kino-<date>-<time>-<number>.log`, the last ten runs kept. It isn't shown anywhere in
