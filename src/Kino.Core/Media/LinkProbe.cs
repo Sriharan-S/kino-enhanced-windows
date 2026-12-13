@@ -121,13 +121,13 @@ public static class LinkProbe
                     return new LinkAnswer(LinkKind.Refused, status, get.ReasonPhrase, name) { Page = body, FinalUrl = final };
                 }
                 if (status >= 300) return new LinkAnswer(LinkKind.Unknown, FileName: name); // a redirect HttpClient didn't follow
-                byte[] start = await ReadStartAsync(get, cts.Token, Math.Max(SniffBytes, pageBytes));
-                bool html = IsHtmlType(get) || LooksLikeHtml(start.AsSpan(0, Math.Min(start.Length, SniffBytes)));
-                return new LinkAnswer(html ? LinkKind.WebPage : LinkKind.Video, FileName: name)
-                {
-                    Page = html && pageBytes > 0 ? Text(start) : null,
-                    FinalUrl = final,
-                };
+                await using var content = await get.Content.ReadAsStreamAsync(cts.Token);
+                byte[] start = await ReadAsync(content, SniffBytes, cts.Token);
+                bool html = IsHtmlType(get) || LooksLikeHtml(start);
+                string? page = null;
+                if (html && pageBytes > 0) // the rest of a page, to tell why (a file is never read past the first KB)
+                    page = Text([.. start, .. start.Length < SniffBytes ? [] : await ReadAsync(content, pageBytes - start.Length, cts.Token)]);
+                return new LinkAnswer(html ? LinkKind.WebPage : LinkKind.Video, FileName: name) { Page = page, FinalUrl = final };
             }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -165,6 +165,13 @@ public static class LinkProbe
     private static async Task<byte[]> ReadStartAsync(HttpResponseMessage res, CancellationToken ct, int max = SniffBytes)
     {
         await using var stream = await res.Content.ReadAsStreamAsync(ct);
+        return await ReadAsync(stream, max, ct);
+    }
+
+    /// <summary>Up to <paramref name="max"/> bytes from the stream (fewer at its end).</summary>
+    private static async Task<byte[]> ReadAsync(Stream stream, int max, CancellationToken ct)
+    {
+        if (max <= 0) return [];
         var buffer = new byte[max];
         int got = 0;
         while (got < buffer.Length)

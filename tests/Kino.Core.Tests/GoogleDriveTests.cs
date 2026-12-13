@@ -122,6 +122,16 @@ public class GoogleDriveTests
         Assert.Equal(DriveOutcome.DownloadLimit, limited!.Outcome);
     }
 
+    [Fact]
+    public async Task The_page_is_read_past_its_first_kilobyte_but_a_file_never_is()
+    {
+        string padding = new(' ', 4000);
+        var r = await Resolve(_ => Page($"<!DOCTYPE html><html><head>{padding}<title>Google Drive - Quota exceeded</title>"));
+        Assert.Equal(DriveOutcome.DownloadLimit, r!.Outcome);
+        var file = await LinkProbe.ProbeAsync(Client(_ => File("x.mkv")), Direct, TimeSpan.FromSeconds(5), pageBytes: GoogleDrive.PageBytes);
+        Assert.Null(file.Page);
+    }
+
     private const string VirusPage = $"""
         <!DOCTYPE html><html><head><title>Google Drive - Virus scan warning</title></head><body>
         <p>Google Drive can't scan this file for viruses.</p>
