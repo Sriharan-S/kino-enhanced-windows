@@ -59,6 +59,6 @@ public static class ViewMath
         };
     }
 
-    /// <summary>"original" → "-1" (no override); otherwise the ratio as libmpv accepts it.</summary>
-    public static string MpvAspect(string aspect) => aspect == "original" ? "-1" : aspect;
+    /// <summary>"original" → "no" (no override; "-1" is deprecated in libmpv, 0.6.2); otherwise the ratio as libmpv accepts it.</summary>
+    public static string MpvAspect(string aspect) => aspect == "original" ? "no" : aspect;
 }

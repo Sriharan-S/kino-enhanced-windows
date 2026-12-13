@@ -33,7 +33,7 @@ public class ViewMathTests
         Assert.Equal(1.0, v.PanX);
         Assert.Equal("original", v.Aspect);
         Assert.Equal(-2000, v.SyncOffsetMs);
-        Assert.Equal("-1", ViewMath.MpvAspect("original"));
+        Assert.Equal("no", ViewMath.MpvAspect("original")); // 0.6.2: "-1" is deprecated in libmpv
         Assert.Equal("2.35:1", ViewMath.MpvAspect("2.35:1"));
     }
 }

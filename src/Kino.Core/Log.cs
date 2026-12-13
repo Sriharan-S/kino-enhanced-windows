@@ -15,8 +15,9 @@ public enum LogLevel { Debug, Info, Warn, Error, Fatal }
 /// <see cref="LogText.Scrub"/> (secret query values, invite codes in theatre paths, tokens) before it is written.
 /// <para>
 /// Writing never blocks the caller: lines go to a bounded queue (<see cref="QueueLimit"/>; when it is full the line is
-/// counted and dropped) and a background thread writes them, flushing at least every second and at once for warnings,
-/// errors and crashes. Safe from any thread (libmpv's callbacks included). <see cref="Flush"/> waits, bounded, for the
+/// counted and dropped) and a background thread writes them, flushing at least every second and at once for the
+/// person's actions and what the window showed (ui, use; <see cref="FlushesAtOnce"/>), warnings, errors and crashes.
+/// Safe from any thread (libmpv's callbacks included). <see cref="Flush"/> waits, bounded, for the
 /// queue to reach the disk (a crash handler calls it before the process dies).
 /// </para>
 /// </summary>
@@ -62,7 +63,15 @@ public static class Log
     public static void Exception(string area, Exception e, string? context = null, LogLevel level = LogLevel.Error) =>
         Write(level, area, (context is null ? "" : context + ": ") + LogText.Exception(e));
 
-    public static void Write(LogLevel level, string area, string text) => _writer?.Enqueue(LogText.Line(DateTimeOffset.Now, level, area, text), level);
+    public static void Write(LogLevel level, string area, string text) =>
+        _writer?.Enqueue(LogText.Line(DateTimeOffset.Now, level, area, text), level, FlushesAtOnce(level, area));
+
+    /// <summary>
+    /// Lines written to the disk at once rather than within the second (0.6.2): warnings and worse, and what the person did
+    /// and what the window showed (<c>ui</c>, <c>use</c>; a few lines a minute), so a crash that ends Kino without a
+    /// handler (XAML's fail-fast) still leaves the last of them in the file. Everything else waits for the next second.
+    /// </summary>
+    public static bool FlushesAtOnce(LogLevel level, string area) => level >= LogLevel.Warn || area is "ui" or "use";
 
     /// <summary>Waits (at most <paramref name="timeout"/>) until every queued line is on disk. True if it got there.</summary>
     public static bool Flush(TimeSpan timeout) => _writer?.Flush(timeout) ?? true;
@@ -175,6 +184,18 @@ public static partial class LogText
         return text;
     }
 
+    /// <summary>
+    /// A menu item's words for the log (0.6.2) with each of <paramref name="names"/> (a person's or a role's name in it,
+    /// "Yes, make Alex the host") replaced by "…", longest first; at most 60 characters.
+    /// </summary>
+    public static string Redact(string? text, IEnumerable<string?> names)
+    {
+        string s = text ?? "";
+        foreach (string name in names.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()).Distinct().OrderByDescending(n => n.Length))
+            s = s.Replace(name, "…", StringComparison.OrdinalIgnoreCase);
+        return s.Length > 60 ? s[..60] + "…" : s;
+    }
+
     /// <summary>"2026-12-13T10:15:42.123Z +05:30 WARN  player  text" (UTC with the local offset; one line, scrubbed).</summary>
     public static string Line(DateTimeOffset now, LogLevel level, string area, string text)
     {
@@ -256,7 +277,7 @@ internal sealed class LogWriter
         _thread.Start();
     }
 
-    public void Enqueue(string line, LogLevel level)
+    public void Enqueue(string line, LogLevel level, bool atOnce = false)
     {
         if (_closed) return;
         if (Interlocked.Increment(ref _queued) > _queueLimit && level < LogLevel.Warn)
@@ -268,7 +289,7 @@ internal sealed class LogWriter
         }
         _idle.Reset();
         _queue.Enqueue(line);
-        if (level >= LogLevel.Warn)
+        if (level >= LogLevel.Warn || atOnce)
         {
             _urgent = true;
             _wake.Set();

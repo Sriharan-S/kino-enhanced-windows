@@ -57,11 +57,29 @@ public class ProtocolTests
         }
     }
 
+    /// <summary>
+    /// Fields Windows doesn't use yet still parse (2026-12-13: an item's <c>tracks</c>, feature tracks.control, and the
+    /// screen's <c>youtubeQuality</c>, feature youtube.quality): the messages that carry them keep everything else.
+    /// </summary>
+    [ContractFact]
+    public void Newer_fields_are_ignored_and_the_rest_still_parses()
+    {
+        var dir = ExamplesDir("server");
+        Assert.NotNull(dir);
+        var playlist = Assert.IsType<ServerMessage.PlaylistMsg>(ServerMessage.Parse(File.ReadAllText(Path.Combine(dir!, "playlist.json"))));
+        Assert.NotEmpty(playlist.Data);
+        Assert.All(playlist.Data, i => Assert.False(string.IsNullOrEmpty(i.Id)));
+        var screen = Assert.IsType<ServerMessage.ScreenMsg>(ServerMessage.Parse(File.ReadAllText(Path.Combine(dir!, "screen.json"))));
+        Assert.False(string.IsNullOrEmpty(screen.Data.Name));
+        Assert.IsType<ServerMessage.WelcomeMsg>(ServerMessage.Parse(File.ReadAllText(Path.Combine(dir!, "welcome.json"))));
+    }
+
     /// <summary>Client messages Windows doesn't send, and why (as the web's contract test lists them).</summary>
     private static readonly Dictionary<string, string> NotSent = new()
     {
         ["buffering"] = "the older form of status; Windows sends status: buffering",
         ["reanchor"] = "the theatre ignores it since one timeline (C-11.15); nobody re-anchors",
+        ["item.tracks"] = "tracks for everyone (feature tracks.control, 2026-12-13) isn't in Kino for Windows yet",
     };
 
     /// <summary>
