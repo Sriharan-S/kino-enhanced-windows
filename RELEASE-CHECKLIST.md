@@ -109,6 +109,28 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
 - [ ] **Chat open and close (0.6.1):** with a video playing (a link too), open and close the chat panel 20 times, quickly
       and slowly, windowed and in fullscreen, with GIFs in the chat: Kino never freezes or closes; the log has no "hang" or
       "crash" line.
+- [ ] **Chat with GIFs and reactions (0.6.2):** with a video playing and the chat panel open, 20 times: open the GIF
+      picker, wait for the GIFs, then close the panel with the picker still open (the panel's ✕, and the Chat button);
+      and send bursts of 10 quick reactions from the other device (hearts, then mixed), the chat open and closed,
+      windowed and in fullscreen. Kino never closes or freezes; the picker closes before the panel slides; at most six
+      reactions float at once, the oldest going first; clicks on the video and the chat pop-ups still work while they
+      float. The log has "flyout opens/closes: GIF picker", "reaction layer opens" once (not per reaction), "reactions
+      received: N in the last second", "message received: GIF" (never the text), and no "crash" line.
+- [ ] **Audio and Subtitles ticks (0.6.2):** an MKV with two audio tracks and two subtitle tracks: open Audio: the track
+      playing is ticked; close and open it five times: the sound doesn't drop or restart, and the log has no "set aid"
+      line for those openings. Pick the other track: it plays and is ticked; click it again: nothing happens (no new
+      "set aid"). The same in Subtitles: the track showing (or Off) is ticked, opening doesn't reload it, "Your file"
+      isn't added again when reopened or clicked again. With the panel open, switch the track another way (the other
+      device's shared file removed, a new file loaded): the tick follows. The log names picks as "audio choice: audio
+      track 2 (eng)" and "subtitle choice: in the file, sub track 1 (eng)".
+- [ ] **Fullscreen bars on HDR (0.6.2):** an HDR display with Windows' HDR on and an HDR10 video, fullscreen: move the
+      pointer into the bottom edge and out, and the top edge, 20 times: the bars fade in and out smoothly, with no hitch,
+      flash or brightness jump in the picture; moving over the middle of the picture shows only the pointer; the bars
+      fade 3 s after the pointer leaves the edge (not at once). Paused: they stay. The same on an SDR display. Toggle
+      Windows' HDR while playing: the Picture panel's HDR switch follows within a few seconds (at most 30).
+- [ ] **Glow (0.6.2):** in fullscreen a chat message glows the edge (3 px, pulses twice, fades); afterwards nothing stays
+      over the video (no thin lines at the edges, no hitch on HDR); two messages in a row restart it; a click near the
+      edge reaches the video or the bars.
 - [ ] **Picture and Audio:** Picture has zoom, pan, aspect, fit, format line, per-file and reset; Audio (wave icon) has the
       audio tracks, the personal sync offset and the boost text; on a YouTube item Audio has "YouTube's own controls".
 - [ ] **HDR** (an HDR display): Windows' "Use HDR" on, an HDR10 test video: Picture says "Format: HDR10" and shows the HDR
@@ -139,8 +161,8 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
 - [ ] Messages and a GIF both ways; with the chat closed or in fullscreen they pop up at the bottom right of the
       video, newest at the bottom, with notices moving left of them; clicking one opens the chat. The pop-up has no
       outline. **In fullscreen** the edge of the whole video glows 3 px in the sender's colour, pulses twice and fades
-      (about 2 s); a second message during it restarts it in the new colour; the glow is under the bars and the
-      pop-ups and clicks go through it; a muted sender never glows. Animations off: shown 1.6 s, no pulse.
+      (about 2 s); a second message during it restarts it in the new colour; the glow is under the pop-ups (over the
+      bars' outer 3 px since 0.6.2) and clicks go through it; a muted sender never glows. Animations off: shown 1.6 s, no pulse.
 - [ ] A reaction floats up from the bottom on both devices.
 - [ ] **Viewers cards:** name and host / co-host badge, the ping underneath, "Change your name…" in yours' menu, the device icon on
       the right; a click opens the menu; a dropped viewer is dimmed and says "reconnecting…".

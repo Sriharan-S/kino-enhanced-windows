@@ -101,7 +101,23 @@ The **Playlist** tab in the side panel holds the screen's items: local files and
 - If a file can't be played, Kino says why, and names the codec if a decoder is missing.
 - **Log file:** each run keeps a log in `%LOCALAPPDATA%\Kino\Logs` (portable: `Data\Logs`), the last ten runs, never shown
   in Kino; a crash or a frozen window also leaves a small `.dmp` file there. Send the newest files when reporting a
-  problem. (Crashes are also written to `%LOCALAPPDATA%\Kino\crash.log`.)
+  problem. (Crashes are also written to `%LOCALAPPDATA%\Kino\crash.log`.) The log has the controls used (never what you
+  type; a list row as "Playlist row 3: <its name>", a chat message only by its place, a track as "audio track 2 (eng)"),
+  the menus, flyouts and side panel opening and closing, and chat messages and reactions arriving as a kind and a
+  count, never what they say. Those lines and every warning are on disk at once (the rest within a second), so the last
+  moments before a crash are in the file.
+- **Crash dumps for a crash Kino can't catch:** some of WinUI's own errors (a "fail-fast", code `0xc000027b` in
+  `Microsoft.UI.Xaml.dll`) end Kino at once, before any of its handlers runs, so neither the log's crash line nor Kino's
+  own `.dmp` is written. Windows can keep a dump of those itself. In a Command Prompt run as administrator:
+
+  ```
+  reg add "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Kino.exe" /v DumpType /t REG_DWORD /d 2 /f
+  reg add "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Kino.exe" /v DumpCount /t REG_DWORD /d 3 /f
+  ```
+
+  The next crashes of Kino.exe leave a full dump (the last three are kept, each can be hundreds of MB) in
+  `%LOCALAPPDATA%\CrashDumps` (Windows' default folder when no `DumpFolder` is set). Send the newest `Kino.exe.*.dmp`
+  with the log of that run. To stop: `reg delete "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Kino.exe" /f`.
 
 ## Subtitles
 
