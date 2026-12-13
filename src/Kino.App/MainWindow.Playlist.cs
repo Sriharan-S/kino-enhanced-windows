@@ -92,6 +92,12 @@ public sealed partial class MainWindow
 
         // A link item plays this viewer's own link if they set one (owner request 2026-12-13); sync is the item's either way.
         string? source = item.IsLocal ? (_mapping.TryGetValue(item.Id, out var f) ? f.Path : null) : OwnLinkFor(item)?.Url ?? item.Url;
+        // A Drive share link added by another app (or an older Kino) is its web page: play its direct download link (0.6.1).
+        if (source is not null && !item.IsLocal && GoogleDrive.DirectLink(source) is { } direct)
+        {
+            Kino.Core.Log.Info("drive", $"item {item.Id} is a Drive share link: playing {Kino.Core.LogText.Url(direct)}");
+            source = direct;
+        }
         if (source is null)
         {
             s.Engine.LoadedItemId = null;
@@ -279,7 +285,21 @@ public sealed partial class MainWindow
     /// <summary>"Open now" (C-13.10, as the web's link dialog): plays the link next, at once. Enter only ever adds.</summary>
     private async void OnOpenLinkNow(object sender, RoutedEventArgs e) => await AddLinkAsync(openNow: true);
 
+    /// <summary>Add link and Open now show a ring and "Checking…" in the button pressed while the link is checked (0.6.1).</summary>
     private async Task AddLinkAsync(bool openNow = false)
+    {
+        var button = openNow ? LinkOpenNowButton : LinkConfirmButton;
+        SetButtonBusy(button, "Checking…");
+        LinkOpenNowButton.IsEnabled = LinkConfirmButton.IsEnabled = false;
+        try { await AddLinkCoreAsync(openNow); }
+        finally
+        {
+            SetButtonBusy(button, null);
+            LinkOpenNowButton.IsEnabled = LinkConfirmButton.IsEnabled = true;
+        }
+    }
+
+    private async Task AddLinkCoreAsync(bool openNow)
     {
         if (_session is not { } s) return;
         string text = LinkBox.Text.Trim();

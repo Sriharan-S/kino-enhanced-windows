@@ -61,6 +61,70 @@ public static unsafe partial class DisplayHdr
         }
     }
 
+    /// <summary>
+    /// For the log file (0.6.1): each graphics adapter (its name, vendor id and video memory) and the displays on it
+    /// ("\\.\DISPLAY1 2560×1440 HDR on"). Empty if DXGI can't be asked.
+    /// </summary>
+    public static IReadOnlyList<string> Describe()
+    {
+        var lines = new List<string>();
+        IntPtr factory = IntPtr.Zero;
+        try
+        {
+            Guid iid = IidFactory1;
+            if (CreateDXGIFactory1(&iid, &factory) < 0 || factory == IntPtr.Zero) return lines;
+            for (uint a = 0; a < 16; a++)
+            {
+                IntPtr adapter;
+                if (((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)VTable(factory, 12))(factory, a, &adapter) < 0) break;
+                try
+                {
+                    AdapterDesc1 desc;
+                    // IDXGIAdapter1::GetDesc1 is slot 10 (IUnknown 3, IDXGIObject 4, IDXGIAdapter 3).
+                    string name = ((delegate* unmanaged[Stdcall]<IntPtr, AdapterDesc1*, int>)VTable(adapter, 10))(adapter, &desc) >= 0
+                        ? $"{new string(desc.Description).TrimEnd('\0')} (vendor {desc.VendorId:x4}, device {desc.DeviceId:x4}, {(long)desc.DedicatedVideoMemory / (1024 * 1024)} MB{((desc.Flags & 2) != 0 ? ", software" : "")})"
+                        : "an adapter that didn't describe itself";
+                    var outputs = new List<string>();
+                    for (uint o = 0; o < 16; o++)
+                    {
+                        IntPtr output;
+                        if (((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)VTable(adapter, 7))(adapter, o, &output) < 0) break;
+                        try
+                        {
+                            if (Describe(output) is { } d)
+                                outputs.Add($"{new string(d.DeviceName).TrimEnd('\0')} {d.Right - d.Left}x{d.Bottom - d.Top} " +
+                                            $"{(Kino.Core.Media.Hdr.IsHdrColourSpace(d.ColorSpace) ? "HDR on" : "SDR")} {d.BitsPerColor} bit");
+                        }
+                        finally { Release(output); }
+                    }
+                    lines.Add(outputs.Count == 0 ? name : $"{name}: {string.Join(", ", outputs)}");
+                }
+                finally { Release(adapter); }
+            }
+        }
+        catch (Exception e) when (e is SEHException or EntryPointNotFoundException or DllNotFoundException)
+        {
+            lines.Add($"adapters couldn't be listed: {e.Message}");
+        }
+        finally
+        {
+            if (factory != IntPtr.Zero) Release(factory);
+        }
+        return lines;
+    }
+
+    /// <summary>DXGI_ADAPTER_DESC1.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AdapterDesc1
+    {
+        public fixed char Description[128];
+        public uint VendorId, DeviceId, SubSysId, Revision;
+        public nuint DedicatedVideoMemory, DedicatedSystemMemory, SharedSystemMemory;
+        public uint LuidLow;
+        public int LuidHigh;
+        public uint Flags;
+    }
+
     /// <summary>The window's display has Windows' HDR on.</summary>
     public static bool IsOn(IntPtr hwnd) => ColourSpaceOf(MonitorOf(hwnd)) is int cs && Kino.Core.Media.Hdr.IsHdrColourSpace(cs);
 

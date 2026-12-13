@@ -27,6 +27,7 @@ public sealed partial class MainWindow
 
     private void OpenDialog(DialogKind kind, string title)
     {
+        Kino.Core.Log.Info("ui", $"dialog: {kind}");
         if (Root.XamlRoot is null) return;
         bool wasOpen = _dialog != DialogKind.None;
         if (_dialog == DialogKind.Confirm && kind != DialogKind.Confirm) _confirm?.TrySetResult(false);
@@ -135,6 +136,7 @@ public sealed partial class MainWindow
     {
         bool on = OverlaysAllowed;
         UpdateOverlayPopup();
+        UpdateBusy();
         if (!on) ClearReactions();
         ChatPopPopup.IsOpen = on && ChatPopStack.Children.Count > 0;
         if (!on)

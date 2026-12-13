@@ -47,7 +47,9 @@ public static class Motion
     public static double PanelWidth(double from, double to, TimeSpan elapsed, TimeSpan duration)
     {
         var curve = to > from ? Decelerate : Accelerate;
-        return Math.Round(Lerp(from, to, Progress(elapsed, duration, curve)));
+        double width = Math.Round(Lerp(from, to, Progress(elapsed, duration, curve)));
+        // Never outside the two ends (a column can't be negative; 0.6.1): whatever the curve or the clock does.
+        return double.IsFinite(width) ? Math.Clamp(width, Math.Min(from, to), Math.Max(from, to)) : to;
     }
 }
 

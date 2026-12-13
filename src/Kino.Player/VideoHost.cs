@@ -204,8 +204,22 @@ public sealed partial class VideoHost : IDisposable
         return DefWindowProcW(Hwnd, msg, wParam, lParam);
     }
 
-    private static IntPtr StaticWndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam) =>
-        Hosts.TryGetValue(hwnd, out var host) ? host.OnMessage(msg, wParam, lParam) : DefWindowProcW(hwnd, msg, wParam, lParam);
+    /// <summary>
+    /// Called by Windows. An exception must never leave it: one escaping a window procedure ends the process at once, with
+    /// none of .NET's handlers (0.6.1); it is logged and the message handled as Windows would.
+    /// </summary>
+    private static IntPtr StaticWndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            return Hosts.TryGetValue(hwnd, out var host) ? host.OnMessage(msg, wParam, lParam) : DefWindowProcW(hwnd, msg, wParam, lParam);
+        }
+        catch (Exception e)
+        {
+            Kino.Core.Log.Exception("video", e, $"handling window message 0x{msg:X4} failed");
+            return DefWindowProcW(hwnd, msg, wParam, lParam);
+        }
+    }
 
     public void Dispose()
     {

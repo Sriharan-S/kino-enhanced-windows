@@ -29,6 +29,34 @@ public static class Diag
             Lines.Enqueue(line);
             while (Lines.Count > Max) Lines.Dequeue();
         }
+        ToLog(kind, text);
+    }
+
+    private static long _zoneLoggedAt = long.MinValue / 2;
+    private static int _zoneQuiet;
+
+    /// <summary>
+    /// Every entry also goes to the log file (<see cref="Log"/>), already free of names. Zone changes are debounced there
+    /// (at most one line every 2 s, with how many changes it stands for), so a flapping zone doesn't fill the file.
+    /// </summary>
+    private static void ToLog(string kind, string text)
+    {
+        if (kind == "zone")
+        {
+            long now = Environment.TickCount64;
+            if (now - Interlocked.Read(ref _zoneLoggedAt) < 2000)
+            {
+                Interlocked.Increment(ref _zoneQuiet);
+                return;
+            }
+            Interlocked.Exchange(ref _zoneLoggedAt, now);
+            int quiet = Interlocked.Exchange(ref _zoneQuiet, 0);
+            if (quiet > 0) text += $" (and {quiet} quicker changes before it)";
+        }
+        var level = kind is "JUMP" ? LogLevel.Warn
+            : text.Contains("failed", StringComparison.OrdinalIgnoreCase) || text.Contains("refused", StringComparison.OrdinalIgnoreCase) ? LogLevel.Warn
+            : LogLevel.Info;
+        Log.Write(level, kind, text);
     }
 
     public static void Clear() { lock (Gate) Lines.Clear(); }

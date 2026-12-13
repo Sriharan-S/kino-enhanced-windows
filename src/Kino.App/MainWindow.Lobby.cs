@@ -46,6 +46,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void ShowPage(Page page)
     {
+        if (page != _page) Kino.Core.Log.Info("ui", $"page: {(page == Page.Lobby ? "home" : "video")}");
         if (page != Page.Video && _fullscreen) SetFullscreen(false); // the home page needs the window
         if (page != Page.Video) CloseDialog(immediate: true);
         _page = page;
@@ -233,7 +234,13 @@ public sealed partial class MainWindow
 
         var all = LobbyView.Merge(_lobbies, _pings);
         var shown = LobbyView.Apply(all, CurrentQuery());
-        LobbyList.ItemsSource = shown.Select(e => new LobbyRow(e)).ToList();
+        _lobbyRows = shown.Select(e => new LobbyRow(e)
+        {
+            Joining = _joiningRow == LobbyRow.KeyOf(e),
+            OthersJoining = _joinBusy && _joiningRow != LobbyRow.KeyOf(e),
+            Error = _rowErrors.TryGetValue(LobbyRow.KeyOf(e), out var err) ? err : "",
+        }).ToList();
+        LobbyList.ItemsSource = _lobbyRows;
 
         TheatreStrip.Children.Clear();
         // Each theatre follows its /info health as well as its lobby (C-4.4): down, not "ok", or a protocol this Kino doesn't
@@ -268,9 +275,44 @@ public sealed partial class MainWindow
             : $"{shown.Count} of {all.Count} screens · {updated}";
     }
 
-    private async void OnLobbyItemClick(object sender, ItemClickEventArgs e)
+    private List<LobbyRow> _lobbyRows = [];
+    private string? _joiningRow;               // the row whose Join is in progress
+    private bool _joinBusy;                    // a join or create is in progress (from anywhere)
+    private readonly Dictionary<string, string> _rowErrors = [];
+
+    /// <summary>Puts the rows' Join buttons in step with what's in progress (they survive the 15-s refresh through these fields).</summary>
+    private void UpdateLobbyRows()
     {
-        if (e.ClickedItem is not LobbyRow { Entry: var entry } || _network is null) return;
+        foreach (var row in _lobbyRows)
+        {
+            row.Joining = _joiningRow == row.Key;
+            row.OthersJoining = _joinBusy && _joiningRow != row.Key;
+            row.Error = _rowErrors.TryGetValue(row.Key, out var err) ? err : "";
+        }
+    }
+
+    /// <summary>A row's Join button (0.6.1): the row isn't a click target any more.</summary>
+    private async void OnLobbyJoinClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not LobbyRow row || _network is null || _joinBusy) return;
+        var entry = row.Entry;
+        Kino.Core.Log.Info("use", $"join from the lobby list ({entry.Theatre.Name})");
+        _rowErrors.Remove(row.Key);
+        _joiningRow = row.Key;
+        _joinBusy = true;
+        UpdateLobbyRows();
+        try { await JoinLobbyEntryAsync(entry, text => _rowErrors[LobbyRow.KeyOf(entry)] = text); }
+        finally
+        {
+            _joiningRow = null;
+            _joinBusy = false;
+            UpdateLobbyRows();
+        }
+    }
+
+    private async Task JoinLobbyEntryAsync(LobbyEntry entry, Action<string> rowError)
+    {
+        if (_network is null) return;
 
         if (_session is not null && _sessionTheatre?.Id == entry.Theatre.Id && _session.Code == entry.Screen.Code)
         {
@@ -279,7 +321,7 @@ public sealed partial class MainWindow
         }
         if (entry.IsFull)
         {
-            ShowJoinMessage($"“{entry.Screen.Name}” is full.");
+            rowError($"“{entry.Screen.Name}” is full.");
             return;
         }
 
@@ -287,20 +329,37 @@ public sealed partial class MainWindow
         var api = _network.Api(entry.Theatre);
         ResolveResponse? screen;
         try { screen = await api.ResolveAsync(entry.Screen.Code); }
-        catch (Exception ex) { ShowJoinMessage(FriendlyError(ex)); return; }
+        catch (Exception ex)
+        {
+            Kino.Core.Log.Exception("lobby", ex, "resolving a lobby screen failed", Kino.Core.LogLevel.Warn);
+            rowError(FriendlyError(ex));
+            return;
+        }
 
         if (screen is null)
         {
-            ShowJoinMessage($"“{entry.Screen.Name}” has closed.");
-            await RefreshLobbyAsync(probe: false);
+            rowError($"“{entry.Screen.Name}” has closed.");
+            _ = RefreshLobbyAsync(probe: false);
             return;
         }
-        await BeginJoinAsync(new ResolvedScreen(api, entry.Theatre, screen));
+        await BeginJoinAsync(new ResolvedScreen(api, entry.Theatre, screen), rowError);
     }
 
     // ---- Join ----------------------------------------------------------------------------------
 
     private async void OnJoinClick(object sender, RoutedEventArgs e) => await JoinFromFormAsync();
+
+    /// <summary>The Join card's button while it joins (0.6.1): a ring and "Joining…", then as it was.</summary>
+    private async Task WithJoinButtonBusy(Func<Task> work)
+    {
+        SetButtonBusy(JoinButton, "Joining…");
+        try { await work(); }
+        finally
+        {
+            SetButtonBusy(JoinButton, null);
+            JoinButton.IsEnabled = !_joinBusy;
+        }
+    }
 
     private async void OnCodeKeyUp(object sender, KeyRoutedEventArgs e)
     {
@@ -332,7 +391,7 @@ public sealed partial class MainWindow
                 JoinPasswordBox.Focus(FocusState.Programmatic);
                 return;
             }
-            await JoinAsync(pending, JoinPasswordBox.Password);
+            await WithJoinButtonBusy(() => JoinAsync(pending, JoinPasswordBox.Password));
             return;
         }
 
@@ -340,14 +399,15 @@ public sealed partial class MainWindow
         if (text.Length == 0) { ShowJoinMessage("Enter a screen code."); return; }
         // A pasted invite link (app, invite page or web app) joins that screen on that theatre; a typed code ignores
         // spaces, dashes and case (C-6.2).
-        if (InviteLink.TryParse(text) is { } link) await JoinInviteAsync(link);
-        else await JoinByCodeAsync(InviteLink.NormaliseCode(text));
+        if (InviteLink.TryParse(text) is { } link) await WithJoinButtonBusy(() => JoinInviteAsync(link));
+        else await WithJoinButtonBusy(() => JoinByCodeAsync(InviteLink.NormaliseCode(text)));
     }
 
     /// <summary>Codes are looked up on every theatre in parallel, so the viewer never has to pick one.</summary>
     private async Task JoinByCodeAsync(string code)
     {
         if (_network is null) { ShowJoinMessage("The theatre list is still loading."); return; }
+        Kino.Core.Log.Info("lobby", "join with a code");
         JoinButton.IsEnabled = false;
         try
         {
@@ -366,7 +426,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Public screens join straight away; private ones ask for the password first.</summary>
-    private async Task BeginJoinAsync(ResolvedScreen found)
+    private async Task BeginJoinAsync(ResolvedScreen found, Action<string>? showError = null)
     {
         // Already in it: by the screen's id, since the code this session has may be an older one (C-6.11, §4.5).
         if (_session is { } current && current.ScreenId == found.Screen.ScreenId && _sessionTheatre?.Id == found.Theatre.Id)
@@ -377,12 +437,12 @@ public sealed partial class MainWindow
         }
         if (!found.Screen.RequiresPassword)
         {
-            await JoinAsync(found, null);
+            await JoinAsync(found, null, showError: showError);
             return;
         }
         // Joined before (or created here): the theatre lets members back in without the password (C-6.8). If it
         // doesn't any more, ask for it as usual.
-        if (_prefs.IsMember(found.Screen.ScreenId) && await JoinAsync(found, null, askOnWrongPassword: true)) return;
+        if (_prefs.IsMember(found.Screen.ScreenId) && await JoinAsync(found, null, askOnWrongPassword: true, showError: showError)) return;
         AskForPassword(found);
     }
 
@@ -399,13 +459,13 @@ public sealed partial class MainWindow
     }
 
     /// <summary><paramref name="askOnWrongPassword"/>: a member's attempt without the password; a refusal isn't shown.</summary>
-    private async Task<bool> JoinAsync(ResolvedScreen found, string? password, bool askOnWrongPassword = false)
+    private async Task<bool> JoinAsync(ResolvedScreen found, string? password, bool askOnWrongPassword = false, Action<string>? showError = null)
     {
         bool ok = await RunSessionAction(async () =>
         {
             var session = await ScreenSession.JoinResolvedAsync(found.Api, _identity, _switch, found.Screen, DisplayName(), password);
             return (session, found.Theatre);
-        }, ShowJoinMessage, quiet: ex => askOnWrongPassword && ex is TheatreException { Code: "wrong_password" });
+        }, showError ?? ShowJoinMessage, quiet: ex => askOnWrongPassword && ex is TheatreException { Code: "wrong_password" });
 
         if (ok) ResetJoinForm(keepCode: false);
         else if (_pendingJoin is not null)
@@ -442,7 +502,7 @@ public sealed partial class MainWindow
         if (CreateButton is null) return; // XAML still initialising
         var priv = CreatePrivate ? Visibility.Visible : Visibility.Collapsed;
         CreatePasswordBox.Visibility = HideFromLobbyBox.Visibility = priv;
-        CreateButton.IsEnabled = !_noTheatreUsable && ScreenNameBox.Text.Trim().Length > 0 && (!CreatePrivate || CreatePasswordBox.Password.Length > 0);
+        CreateButton.IsEnabled = !_joinBusy && !_noTheatreUsable && ScreenNameBox.Text.Trim().Length > 0 && (!CreatePrivate || CreatePasswordBox.Password.Length > 0);
         if (_noTheatreUsable) ShowCreateMessage("No theatre is available right now; try again in a moment.");
         else if (CreateMessage.Text.StartsWith("No theatre is available", StringComparison.Ordinal)) CreateMessage.Visibility = Visibility.Collapsed;
     }
@@ -455,10 +515,16 @@ public sealed partial class MainWindow
             : new CreateScreenRequest(ScreenNameBox.Text.Trim(), "public", MaxViewers: max);
 
         CreateMessage.Visibility = Visibility.Collapsed;
-        if (await CreateScreenAsync(req))
+        Kino.Core.Log.Info("lobby", $"create a {req.Visibility} screen");
+        SetButtonBusy(CreateButton, "Creating…"); // 0.6.1: a ring and what it's doing, as Join
+        bool created;
+        try { created = await CreateScreenAsync(req); }
+        finally
         {
-            CreatePasswordBox.Password = "";
+            SetButtonBusy(CreateButton, null);
+            OnCreateFormChanged(this, EventArgs.Empty);
         }
+        if (created) CreatePasswordBox.Password = "";
     }
 
     private Task<bool> CreateScreenAsync(CreateScreenRequest req) =>
@@ -489,23 +555,31 @@ public sealed partial class MainWindow
         Func<Exception, bool>? quiet = null)
     {
         CreateButton.IsEnabled = JoinButton.IsEnabled = false;
+        bool wasBusy = _joinBusy;
+        _joinBusy = true;
+        UpdateLobbyRows();
         try
         {
             await LeaveSessionAsync();
             SetStatus("Connecting…");
             var (s, theatre) = await action();
             _sessionTheatre = theatre;
+            Kino.Core.Log.Info("lobby", $"in a screen on {theatre.Name} ({(s.IsHost ? "host" : "viewer")})");
             AttachSession(s);
+            _rowErrors.Clear();
             return true;
         }
         catch (Exception ex)
         {
             SetStatus("Not in a screen");
+            Kino.Core.Log.Exception("lobby", ex, "joining or creating failed", Kino.Core.LogLevel.Warn);
             if (quiet?.Invoke(ex) != true) showError(FriendlyError(ex));
             return false;
         }
         finally
         {
+            _joinBusy = wasBusy;
+            UpdateLobbyRows();
             JoinButton.IsEnabled = true;
             OnCreateFormChanged(this, EventArgs.Empty);
         }

@@ -96,11 +96,22 @@ public sealed partial class MainWindow : Window
         _player.FileLoaded += _ => _ui.TryEnqueue(() =>
         {
             OnPlayerFileLoaded();
+            ReapplyAudioChoiceSoon();
             LoadChapters();
             UpdateTitle();
             UpdatePlayPause(); // libmpv reports "pause" only when it changes; a solo file starts already unpaused
         });
         _player.Error += msg => _ui.TryEnqueue(() => OnPlayerError(msg));
+        _player.TracksChanged += tracks => _ui.TryEnqueue(() => OnTracksChanged(tracks));
+        _player.AudioFailed += msg => _ui.TryEnqueue(() =>
+        {
+            Log.Warn("player", "the sound output couldn't be started: told the viewer");
+            Toast(msg, sticky: true);
+        });
+        _player.BusyChanged += () => _ui.TryEnqueue(UpdateBusy);
+        _player.ChaptersChanged += () => _ui.TryEnqueue(() => { if (!_closing) LoadChapters(); });
+        LogSystem();
+        AppLog.WatchUiThread(_ui, () => _closing);
         _player.SubtitleCodecChanged += _ => _ui.TryEnqueue(OnSubtitleCodecChanged);
 
         SeekSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _seekDragging = true), true);
@@ -355,7 +366,8 @@ public sealed partial class MainWindow : Window
         UpdatePlayPause();
 
         double qpc = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
-        double pos = _switch.Position ?? double.NaN; // libmpv or YouTube, whichever is active
+        // libmpv or YouTube, whichever is active; only for the test hooks (a call into libmpv; the UI never waits for one otherwise)
+        double pos = _syncLog is not null || _opt.Perturb != 0 ? _switch.Position ?? double.NaN : double.NaN;
         _syncLog?.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"{qpc:0.0},{pos:0.0000},{st.Drift:0.0000},{st.Rate:0.00000},{st.Zone},{_session.Engine.Anchor?.Seq},{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}"));
 
@@ -397,6 +409,7 @@ public sealed partial class MainWindow : Window
         var pops = LayoutChatPops(origin, bottom); // bottom right
         LayoutToasts(origin, bottom, pops.Width, pops.Height);
         LayoutVolumePopup(); // top left, below the sync overlay
+        LayoutBusy(origin); // the middle
     }
 
     private void OnPosition(double pos)

@@ -51,8 +51,9 @@ public sealed partial class MainWindow
 
     private void InitChrome()
     {
-        _videoHost.Clicked += OnVideoClicked;
-        _videoHost.DoubleClicked += OnVideoDoubleClicked;
+        // From the video window's procedure: handled after it returns (nothing heavy runs inside a window procedure).
+        _videoHost.Clicked += () => _ui.TryEnqueue(OnVideoClicked);
+        _videoHost.DoubleClicked += () => _ui.TryEnqueue(OnVideoDoubleClicked);
 
         _chromeTimer = _ui.CreateTimer();
         _chromeTimer.Interval = TimeSpan.FromMilliseconds(200);
@@ -194,6 +195,7 @@ public sealed partial class MainWindow
     private void OpenSidePanel(bool open, bool animate = true)
     {
         double to = open ? SidePanelWidth : 0, from = SideColumn.Width.Value;
+        if (open != SidePanelOpen) Kino.Core.Log.Info("ui", open ? $"side panel opens: {(SideTabs.SelectedItem as SelectorBarItem)?.Text}" : "side panel closes");
         if (_panelAnimating && _panelTo == to && animate) return; // already on its way there
         var duration = Kino.Core.Ui.Motion.Duration(PanelMs, _animations && animate && !_closing && VideoArea.XamlRoot is not null);
         if (open) SidePanel.Visibility = Visibility.Visible;
@@ -218,16 +220,33 @@ public sealed partial class MainWindow
 
     private void OnPanelFrame(object? sender, object e)
     {
-        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(_panelStart);
-        var duration = TimeSpan.FromMilliseconds(PanelMs);
-        double width = Kino.Core.Ui.Motion.PanelWidth(_panelFrom, _panelTo, elapsed, duration);
-        if (SideColumn.Width.Value != width) SideColumn.Width = new GridLength(width);
-        if (elapsed < duration && !_closing) return;
+        // A per-frame handler that throws takes Kino down: anything unexpected ends the slide where it was going (0.6.1).
+        try
+        {
+            if (!_panelAnimating) return; // a frame already queued when the slide stopped
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(_panelStart);
+            var duration = TimeSpan.FromMilliseconds(PanelMs);
+            double width = Kino.Core.Ui.Motion.PanelWidth(_panelFrom, _panelTo, elapsed, duration);
+            if (SideColumn.Width.Value != width) SideColumn.Width = new GridLength(width);
+            if (elapsed < duration && !_closing) return;
+            FinishPanelSlide();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Kino.Core.Log.Exception("ui", ex, "the side panel's slide failed; ending it");
+            try { FinishPanelSlide(); }
+            catch (Exception again) when (again is not OutOfMemoryException) { Kino.Core.Log.Exception("ui", again, "ending the slide failed too"); }
+        }
+    }
+
+    /// <summary>The slide's end: the final width, the folded panel out of the tab order, the video window placed for good.</summary>
+    private void FinishPanelSlide()
+    {
         StopPanelAnimation();
-        SideColumn.Width = new GridLength(_panelTo);
+        SideColumn.Width = new GridLength(Math.Max(0, _panelTo));
         if (_panelTo == 0) SidePanel.Visibility = Visibility.Collapsed; // out of the tab order while folded
         LayoutOverlays(); // once more without "live", and the picture settings for the final shape
-        if (_viewKey is not null) ApplyView();
+        if (_viewKey is not null) ApplyView(); // asynchronous in libmpv since 0.6.1: never waits for its video thread
     }
 
     private void StopPanelAnimation()
@@ -263,7 +282,9 @@ public sealed partial class MainWindow
                 button.ClearValue(Control.BackgroundProperty); // PlayerButton's: transparent, the bar's text colour
                 button.ClearValue(Control.ForegroundProperty);
             }
-            ToolTipService.SetToolTip(button, on ? label : $"{label}: open in the side panel");
+            // Only when it changes, so a tooltip that may be showing (the pointer on this button) isn't replaced for nothing.
+            string tip = on ? label : $"{label}: open in the side panel";
+            if (ToolTipService.GetToolTip(button) as string != tip) ToolTipService.SetToolTip(button, tip);
         }
         if (_session is { } s)
         {
@@ -371,7 +392,7 @@ public sealed partial class MainWindow
     {
         if (_fillingAudio) return;
         int i = AudioTracks.SelectedIndex;
-        if (i >= 0 && i < _audioTrackIds.Count) _player.SelectAudio(_audioTrackIds[i]);
+        if (i >= 0 && i < _audioTrackIds.Count) SelectAudioTrack(_audioTrackIds[i]);
     }
 
     private void OnYouTubeControlsToggled(object sender, RoutedEventArgs e)
@@ -415,9 +436,15 @@ public sealed partial class MainWindow
 
     // ---- Chapters on the seek bar -----------------------------------------------------------------------
 
+    private string? _chaptersFor;
+
+    /// <summary>The file loaded, or libmpv reported its chapters (observed; either may come first): the ticks and the drop-up.</summary>
     private void LoadChapters()
     {
-        _chapters = _ytActive ? [] : _player.Chapters();
+        var chapters = _ytActive ? [] : _player.Chapters();
+        if (_chaptersFor == _loadedPath && chapters.SequenceEqual(_chapters)) return; // already shown for this file
+        _chaptersFor = _loadedPath;
+        _chapters = chapters;
         DrawChapters();
         OnChaptersLoaded();
     }

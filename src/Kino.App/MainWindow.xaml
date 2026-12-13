@@ -764,7 +764,8 @@
                             <StackPanel x:Name="TheatreStrip" Orientation="Horizontal" Spacing="16" AutomationProperties.Name="Theatres" />
                         </ScrollViewer>
                         <TextBlock x:Name="LobbyStatusText" Style="{StaticResource HomeHint}" Text="Loading theatres…" />
-                        <ListView x:Name="LobbyList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnLobbyItemClick"
+                        <!-- Rows aren't a click target (0.6.1): each has its own Join button (LobbyRow, MainWindow.Lobby.cs). -->
+                        <ListView x:Name="LobbyList" SelectionMode="None" IsItemClickEnabled="False"
                                   AutomationProperties.Name="Screens" ScrollViewer.VerticalScrollMode="Disabled">
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
@@ -783,6 +784,7 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Spacing="2">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -796,11 +798,25 @@
                                             <TextBlock Text="{x:Bind NowPlaying}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                                        Visibility="{x:Bind NowPlayingVisibility}" ToolTipService.ToolTip="{x:Bind NowPlayingTitle}" />
+                                            <!-- Why this row's join failed (0.6.1): under the row, until the next try. -->
+                                            <TextBlock Text="{x:Bind Error, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
+                                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                                       Visibility="{x:Bind ErrorVisibility, Mode=OneWay}" AutomationProperties.LiveSetting="Assertive" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <PathIcon local:IconPath.Icon="Viewers" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                             <TextBlock Text="{x:Bind Viewers}" VerticalAlignment="Center" />
                                         </StackPanel>
+                                        <!-- Join: a small ring and "Joining…" while it joins; the other rows' buttons wait. -->
+                                        <Button Grid.Column="2" MinWidth="104" VerticalAlignment="Center" Click="OnLobbyJoinClick"
+                                                IsEnabled="{x:Bind JoinEnabled, Mode=OneWay}" Style="{ThemeResource AccentButtonStyle}"
+                                                AutomationProperties.Name="{x:Bind JoinName, Mode=OneWay}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <ProgressRing Width="16" Height="16" IsActive="{x:Bind JoinRingActive, Mode=OneWay}"
+                                                              Visibility="{x:Bind JoinRingVisibility, Mode=OneWay}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{x:Bind JoinText, Mode=OneWay}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
                                     </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
@@ -821,11 +837,7 @@
                             <StackPanel Spacing="12">
                                 <TextBlock Text="About Kino" Style="{StaticResource HomeCardTitle}" AutomationProperties.HeadingLevel="Level2" />
                                 <TextBlock x:Name="VersionText" IsTextSelectionEnabled="True" />
-                                <StackPanel Orientation="Horizontal" Spacing="12">
-                                    <Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="OnCheckUpdatesClick" />
-                                    <ProgressRing x:Name="UpdateCheckRing" Width="20" Height="20" IsActive="False" Visibility="Collapsed"
-                                                  AutomationProperties.AccessibilityView="Raw" />
-                                </StackPanel>
+                                <Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="OnCheckUpdatesClick" />
                                 <!-- "Checking…", "You're up to date (x.y.z)", the offer, or why the check failed, in plain words. -->
                                 <TextBlock x:Name="UpdateStatusText" TextWrapping="Wrap" Visibility="Collapsed"
                                            AutomationProperties.LiveSetting="Polite" />
@@ -1046,6 +1058,22 @@
         <!-- Others' chat messages and GIFs over the bottom right of the video, also in fullscreen (C-18.8). -->
         <Popup x:Name="ChatPopPopup" ShouldConstrainToRootBounds="False">
             <StackPanel x:Name="ChatPopStack" Spacing="6" SizeChanged="OnChatPopsSizeChanged" />
+        </Popup>
+
+        <!-- Buffering or opening (0.6.1, MainWindow.Busy.cs): a small ring on a subtle dark circle in the middle of the video,
+             after 300 ms (quick seeks don't flash it), "Buffering…" under it after 2 s; gone as soon as playback goes on. -->
+        <Popup x:Name="BusyPopup" ShouldConstrainToRootBounds="False" IsHitTestVisible="False">
+            <StackPanel x:Name="BusyBox" Width="120" Spacing="8" IsHitTestVisible="False">
+                <Grid Width="56" Height="56" HorizontalAlignment="Center">
+                    <Ellipse Fill="#8C000000" />
+                    <ProgressRing x:Name="BusyRing" Width="32" Height="32" IsActive="False" Foreground="#F0FFFFFF"
+                                  AutomationProperties.Name="Buffering" />
+                </Grid>
+                <Border x:Name="BusyTextBox" Background="#8C000000" CornerRadius="10" Padding="10,2" HorizontalAlignment="Center" Opacity="0">
+                    <TextBlock x:Name="BusyText" Text="Buffering…" Foreground="#E6FFFFFF" FontSize="13"
+                               AutomationProperties.LiveSetting="Polite" />
+                </Border>
+            </StackPanel>
         </Popup>
 
         <!-- Floating reactions: one small windowed popup each, made in MainWindow.Chat.cs (ShowReaction). -->

@@ -82,6 +82,9 @@ public sealed partial class MainWindow
     {
         try
         {
+            StopChapterPicturesForLinks();
+            _switchingTo = "subtitles";
+            if (choice is SubOwn or SubShared) ShowSubStatus(LoadingSubsText); // until the track list has it (OnTracksChanged)
             switch (choice)
             {
                 case SubOff: _player.SelectSubtitle(null); break;

@@ -70,8 +70,11 @@ public sealed partial class MainWindow
             })
             .Add("goodbye", () => Bounded.Wait(leave, LeaveTimeout - started.Elapsed));
 
+        Log.Info("app", "closing");
         var failed = _shutdown.Run((step, e) => Diag.Add("close", $"{step} failed: {e.Message}"));
         Diag.Add("close", $"closed in {started.ElapsedMilliseconds} ms{(failed.Count > 0 ? $", failed: {string.Join(", ", failed)}" : "")}");
+        Log.Info("app", AppLog.CleanExit);
+        Log.Flush(TimeSpan.FromMilliseconds(500));
     }
 
     private void StopTimers()

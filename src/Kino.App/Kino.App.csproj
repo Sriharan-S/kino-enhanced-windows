@@ -22,6 +22,8 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Kino.ico</ApplicationIcon>
+    <!-- Program.cs is the entry point: it also runs the crash dump helper (0.6.1). -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
 
   <!-- Kino's GIPHY key for GIF search, from the environment at build time (the release and CI workflows set

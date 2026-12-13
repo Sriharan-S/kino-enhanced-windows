@@ -110,7 +110,8 @@ public static partial class GoogleDrive
             return DriveOutcome.NotPublic;
         string page = answer.Page ?? "";
         if (IsLimitPage(page)) return DriveOutcome.DownloadLimit;
-        if (Has(page, "Virus scan warning") || Has(page, "can't scan this file for viruses") || Has(page, "can&#39;t scan this file for viruses"))
+        if (Has(page, "Virus scan warning") || Has(page, "can't scan this file for viruses") || Has(page, "can&#39;t scan this file for viruses")
+            || Has(page, "scan this file for viruses") || Has(page, "uc-download-link"))
             return DriveOutcome.VirusScan;
         if (Has(page, "accounts.google.com/ServiceLogin") || Has(page, "<title>Sign in") || Has(page, "You need access")
             || Has(page, "Request access") || Has(page, "you need permission"))
@@ -129,14 +130,26 @@ public static partial class GoogleDrive
     /// </summary>
     public static string? ConfirmLink(string page)
     {
-        var form = Regex.Match(page, "<form[^>]*action=\"(https://drive\\.usercontent\\.google\\.com/download)\"[^>]*>(.*?)</form>",
+        // Any attribute order and either quote (0.6.1): the page's markup changes now and then.
+        var form = Regex.Match(page, "<form\\b[^>]*\\baction\\s*=\\s*[\"'](https://drive\\.usercontent\\.google\\.com/download)[\"'][^>]*>(.*?)</form>",
             RegexOptions.Singleline | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         if (!form.Success) return null;
-        var fields = Regex.Matches(form.Groups[2].Value, "<input[^>]*type=\"hidden\"[^>]*name=\"([^\"]+)\"[^>]*value=\"([^\"]*)\"",
-            RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
-        var pairs = fields.Select(x => (Name: x.Groups[1].Value, Value: System.Net.WebUtility.HtmlDecode(x.Groups[2].Value))).ToList();
+        var pairs = new List<(string Name, string Value)>();
+        foreach (Match input in Regex.Matches(form.Groups[2].Value, "<input\\b[^>]*>", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
+        {
+            if (!string.Equals(Attribute(input.Value, "type"), "hidden", StringComparison.OrdinalIgnoreCase)) continue;
+            if (Attribute(input.Value, "name") is not { Length: > 0 } name) continue;
+            pairs.Add((System.Net.WebUtility.HtmlDecode(name), System.Net.WebUtility.HtmlDecode(Attribute(input.Value, "value") ?? "")));
+        }
         if (!pairs.Any(p => p.Name == "id" && IdPattern().IsMatch(p.Value))) return null;
         return form.Groups[1].Value + "?" + string.Join("&", pairs.Select(p => $"{Uri.EscapeDataString(p.Name)}={Uri.EscapeDataString(p.Value)}"));
+    }
+
+    /// <summary>An attribute's value in a tag (double, single or no quotes), or null.</summary>
+    private static string? Attribute(string tag, string name)
+    {
+        var m = Regex.Match(tag, $"\\b{name}\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        return !m.Success ? null : m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value;
     }
 
     /// <summary>How much of a page Drive sends back is read to tell why (its title and words are near the start).</summary>
@@ -157,13 +170,21 @@ public static partial class GoogleDrive
     public static async Task<Resolved?> ResolveAsync(HttpClient http, string url, TimeSpan timeout, CancellationToken ct = default)
     {
         if (DirectLink(url) is not { } direct) return null;
+        Log.Info("drive", $"share link {LogText.Url(url)} → {LogText.Url(direct)}");
         var answer = await LinkProbe.ProbeAsync(http, direct, timeout, ct, PageBytes);
         var outcome = Classify(answer);
-        if (outcome == DriveOutcome.VirusScan && answer.Page is { } page && ConfirmLink(page) is { } confirm)
+        Log.Info("drive", $"Drive answered: {outcome}");
+        if (outcome == DriveOutcome.VirusScan && answer.Page is { } page)
         {
-            var second = await LinkProbe.ProbeAsync(http, confirm, timeout, ct, PageBytes);
-            var then = Classify(second);
-            if (then == DriveOutcome.File) return new Resolved(confirm, second, then);
+            if (ConfirmLink(page) is { } confirm)
+            {
+                Log.Info("drive", $"virus-scan page: confirming with {LogText.Url(confirm)}");
+                var second = await LinkProbe.ProbeAsync(http, confirm, timeout, ct, PageBytes);
+                var then = Classify(second);
+                Log.Info("drive", $"after confirming: {then}");
+                if (then == DriveOutcome.File) return new Resolved(confirm, second, then);
+            }
+            else Log.Warn("drive", "a virus-scan page without a form Kino can read");
         }
         return new Resolved(direct, answer, outcome);
     }

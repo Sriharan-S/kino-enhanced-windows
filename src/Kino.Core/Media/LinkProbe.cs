@@ -50,8 +50,8 @@ public static class LinkProbe
 
     public const string NetworkError = "The link couldn't be reached (network error). Check the connection and try again.";
 
-    /// <summary>The same user agent libmpv sends (its default), so the server answers the probe as it answers the player.</summary>
-    public const string UserAgent = "libmpv";
+    /// <summary>The user agent libmpv sends by default; Google's hosts get a browser's (<see cref="MpvRules.UserAgentFor"/>), from the probe and the player alike, so the server answers the probe as it answers the player.</summary>
+    public const string UserAgent = MpvRules.PlayerUserAgent;
 
     /// <summary>How much of the body the GET reads at most, to tell a web page from a file.</summary>
     public const int SniffBytes = 1024;
@@ -80,6 +80,13 @@ public static class LinkProbe
     /// <param name="pageBytes">For a web page or a refusal, read up to this much of its text into <see cref="LinkAnswer.Page"/> (0: none).</param>
     public static async Task<LinkAnswer> ProbeAsync(HttpClient http, string url, TimeSpan? timeout = null, CancellationToken ct = default, int pageBytes = 0)
     {
+        var answer = await ProbeCoreAsync(http, url, timeout, ct, pageBytes);
+        Log.Info("probe", $"{LogText.Url(url)}: {answer.Kind}{(answer.Status is int s ? $" {s}" : "")}{(answer.FinalUrl is { } f ? $", ended at {LogText.Host(f)}" : "")}{(answer.FileName is null ? "" : ", named by the server")}");
+        return answer;
+    }
+
+    private static async Task<LinkAnswer> ProbeCoreAsync(HttpClient http, string url, TimeSpan? timeout, CancellationToken ct, int pageBytes)
+    {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             return new LinkAnswer(LinkKind.Unknown);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -95,17 +102,19 @@ public static class LinkProbe
                 headStatus = head.StatusCode;
                 headReason = head.ReasonPhrase;
                 name = FileNameOf(head);
+                Log.Info("probe", $"HEAD {LogText.Host(url)} → {(int)head.StatusCode} {Describe(head)}");
                 if (ClearlyAFile(head)) return new LinkAnswer(LinkKind.Video, FileName: name);
             }
-            catch (HttpRequestException)
+            catch (HttpRequestException e)
             {
-                // Some servers drop HEAD: the GET decides.
+                Log.Info("probe", $"HEAD {LogText.Host(url)} → no answer ({e.HttpRequestError})"); // some servers drop HEAD: the GET decides
             }
 
             HttpResponseMessage get;
             try { get = await SendAsync(http, HttpMethod.Get, uri, cts.Token, ranged: true); }
-            catch (HttpRequestException)
+            catch (HttpRequestException e)
             {
+                Log.Info("probe", $"GET {LogText.Host(url)} → no answer ({e.HttpRequestError})");
                 // The GET got no answer. A refused HEAD still says why; anything else never refuses the link.
                 if (headStatus is { } hs && (int)hs >= 400) return new LinkAnswer(LinkKind.Refused, (int)hs, headReason, name);
                 return new LinkAnswer(headStatus is null ? LinkKind.Unreachable : LinkKind.Unknown, FileName: name);
@@ -115,6 +124,7 @@ public static class LinkProbe
                 name = FileNameOf(get) ?? name;
                 int status = (int)get.StatusCode;
                 string? final = get.RequestMessage?.RequestUri?.AbsoluteUri;
+                Log.Info("probe", $"GET (first KB) {LogText.Host(url)} → {status} {Describe(get)}, at {LogText.Host(final)}");
                 if (status >= 400)
                 {
                     string? body = pageBytes > 0 ? Text(await ReadStartAsync(get, cts.Token, pageBytes)) : null;
@@ -139,6 +149,10 @@ public static class LinkProbe
             return new LinkAnswer(LinkKind.Unknown, FileName: name); // the body broke off: says nothing
         }
     }
+
+    /// <summary>For the log: "video/mp4, 1234567 bytes" (the type and length the server gave).</summary>
+    private static string Describe(HttpResponseMessage res) =>
+        $"{res.Content.Headers.ContentType?.MediaType ?? "no type"}, {(res.Content.Headers.ContentLength is long n ? $"{n} bytes" : "no length")}";
 
     /// <summary>A HEAD that is enough on its own: 2xx, a type that isn't HTML, and not an empty body.</summary>
     private static bool ClearlyAFile(HttpResponseMessage head)
@@ -195,7 +209,7 @@ public static class LinkProbe
     private static Task<HttpResponseMessage> SendAsync(HttpClient http, HttpMethod method, Uri uri, CancellationToken ct, bool ranged = false)
     {
         var req = new HttpRequestMessage(method, uri);
-        req.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
+        req.Headers.TryAddWithoutValidation("User-Agent", MpvRules.UserAgentFor(uri.AbsoluteUri));
         if (ranged) req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, SniffBytes - 1); // a page ignores it
         return http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
     }

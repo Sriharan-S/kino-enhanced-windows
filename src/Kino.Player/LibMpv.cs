@@ -114,6 +114,14 @@ public static partial class LibMpv
     [LibraryImport(Dll, EntryPoint = "mpv_command")]
     public static partial int Command(IntPtr ctx, IntPtr[] args);
 
+    /// <summary>Runs a command on libmpv's own thread; the result comes as a CommandReply event with <paramref name="replyUserdata"/>. Never blocks.</summary>
+    [LibraryImport(Dll, EntryPoint = "mpv_command_async")]
+    public static partial int CommandAsync(IntPtr ctx, ulong replyUserdata, IntPtr[] args);
+
+    /// <summary>Sets a property (as a string: <paramref name="data"/> points at the UTF-8 text) on libmpv's own thread; the result comes as a SetPropertyReply event. Never blocks.</summary>
+    [LibraryImport(Dll, EntryPoint = "mpv_set_property_async", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial int SetPropertyAsync(IntPtr ctx, ulong replyUserdata, string name, Format format, ref IntPtr data);
+
     [LibraryImport(Dll, EntryPoint = "mpv_observe_property", StringMarshalling = StringMarshalling.Utf8)]
     public static partial int ObserveProperty(IntPtr ctx, ulong replyUserdata, string name, Format format);
 

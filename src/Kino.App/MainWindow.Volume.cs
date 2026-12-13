@@ -30,7 +30,7 @@ public sealed partial class MainWindow
     {
         BoostWarningText.Text = VolumeRules.Warning;
         VolumeBox.SizeChanged += (_, _) => DrawBoostMarks();
-        _videoHost.Wheel += delta => OnVideoWheel(delta);
+        _videoHost.Wheel += delta => _ui.TryEnqueue(() => OnVideoWheel(delta)); // after the window procedure returns
         VideoArea.PointerWheelChanged += (_, e) => // YouTube items: the web view lets the wheel through to the area under it
         {
             OnVideoWheel(e.GetCurrentPoint(VideoArea).Properties.MouseWheelDelta);

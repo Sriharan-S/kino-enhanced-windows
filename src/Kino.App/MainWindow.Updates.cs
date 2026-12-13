@@ -71,18 +71,15 @@ public sealed partial class MainWindow
         if (_updating) return;
         if (manual)
         {
-            CheckUpdatesButton.IsEnabled = false;
-            UpdateCheckRing.IsActive = true;
-            UpdateCheckRing.Visibility = Visibility.Visible;
-            ShowUpdateStatus("Checking…");
+            SetButtonBusy(CheckUpdatesButton, "Checking…"); // a ring in the button, as Join and Create (0.6.1)
+            UpdateStatusText.Visibility = Visibility.Collapsed;
         }
         var check = await Updates.CheckAsync(Http, CompareVersion);
         Diag.Add("update", check.Failed ? "check failed" : $"latest newer: {check.Newer?.Version ?? "none"}");
         if (manual)
         {
+            SetButtonBusy(CheckUpdatesButton, null);
             CheckUpdatesButton.IsEnabled = true;
-            UpdateCheckRing.IsActive = false;
-            UpdateCheckRing.Visibility = Visibility.Collapsed;
         }
         if (check.Newer is { } release)
         {

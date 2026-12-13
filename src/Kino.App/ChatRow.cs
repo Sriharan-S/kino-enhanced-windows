@@ -21,7 +21,7 @@ public sealed class ChatRow
         Message = message;
         bool system = message.IsSystem;
         Name = message.Name ?? "";
-        string clock = DateTimeOffset.FromUnixTimeMilliseconds((long)message.At).ToLocalTime().ToString("HH:mm");
+        string clock = ChatGroups.Time(message.At).ToLocalTime().ToString("HH:mm");
         Time = system ? $"  · {clock}" : $"  {clock}";
         NameBrush = nameBrush;
         var (r, g, b) = ChatColors.Of(message.From);

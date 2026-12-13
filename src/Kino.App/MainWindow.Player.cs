@@ -155,7 +155,7 @@ public sealed partial class MainWindow
         long now = Environment.TickCount64;
         double? from = _pendingSeek is { } p && now - p.At < 2000
             ? p.Target + (IsPlaying ? (now - p.At) / 1000.0 : 0)
-            : _switch.Position;
+            : _ytActive ? _switch.Position : _player.LastPosition is var last && double.IsFinite(last) ? last : null; // libmpv's observed position: no call
         if (from is not double pos) return;
         double target = Math.Max(0, pos + seconds);
         SeekTo(target);
@@ -176,7 +176,7 @@ public sealed partial class MainWindow
         if (_viewKey is null || _paused) return;
         // In a screen, only the current item's own file, once it is the one loaded (as the web).
         if (_session is { } s && (s.CurrentItem is not { } item || s.Engine.LoadedItemId != item.Id || item.IsYouTube)) return;
-        double pos = _player.GetPosition();
+        double pos = _player.LastPosition; // observed: never a call into libmpv from the UI thread
         if (!double.IsFinite(pos)) return;
         _prefs.SetResume(_viewKey, pos, double.IsNaN(_duration) ? null : _duration, DateTimeOffset.Now);
         _prefs.Save(_prefsFile);

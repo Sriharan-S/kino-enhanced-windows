@@ -141,7 +141,14 @@ public sealed partial class MainWindow
 
     private async Task ExplainLinkAsync(string url)
     {
-        string? reason = await LinkProbe.ExplainAsync(Http, url);
+        string? reason;
+        if (GoogleDrive.IsDrive(url))
+        {
+            // Drive's own reason (private, download limit, virus scan, gone) rather than "a web page" (0.6.1).
+            var answer = await LinkProbe.ProbeAsync(Http, url, pageBytes: GoogleDrive.PageBytes);
+            reason = GoogleDrive.Explain(GoogleDrive.Classify(answer)) ?? LinkProbe.Explain(answer);
+        }
+        else reason = await LinkProbe.ExplainAsync(Http, url);
         Kino.Core.Diag.Add("media", $"link probe: {reason ?? "nothing more"}");
         if (reason is null || (_loadingPath ?? _loadedPath) != url) return; // nothing to add, or another file since
         RemoveToasts(LinkProbe.General);

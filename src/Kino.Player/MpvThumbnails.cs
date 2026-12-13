@@ -47,12 +47,14 @@ public sealed class MpvThumbnails : IThumbnailSource
                     ("screenshot-format", "jpg"), ("screenshot-jpeg-quality", "80"), ("keep-open", "yes"),
                     ("demuxer-max-bytes", "8MiB"), ("demuxer-max-back-bytes", "1MiB"), ("ytdl", "no"), ("load-scripts", "no"),
                     ("osc", "no"), ("config", "no"), ("input-default-bindings", "no"), ("sub-auto", "no"), ("audio-file-auto", "no"),
-                    ("user-agent", LinkProbe.UserAgent),
+                    ("user-agent", MpvRules.UserAgentFor(source)), ("cache-pause", "no"),
                 })
                     LibMpv.SetOptionString(ctx, k, v);
                 if (LibMpv.Initialize(ctx) < 0) { session.Dispose(); return null; }
+                Log.Info("chapters", $"hidden player opening {LogText.Url(source)}");
                 if (session.Command("loadfile", source) < 0 || !session.WaitFor(LibMpv.EventId.FileLoaded, link ? 30 : 10, ct))
                 {
+                    Log.Warn("chapters", "the hidden player couldn't open it");
                     session.Dispose();
                     return null;
                 }
@@ -108,6 +110,7 @@ public sealed class MpvThumbnails : IThumbnailSource
         {
             if (_disposed) return;
             _disposed = true;
+            Log.Info("chapters", "hidden player closed");
             try { LibMpv.TerminateDestroy(_ctx); }
             catch (Exception e) when (e is SEHException) { Diag.Add("chapters", "hidden player didn't close cleanly"); }
         }

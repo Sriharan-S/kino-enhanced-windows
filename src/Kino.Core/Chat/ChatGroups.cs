@@ -20,7 +20,14 @@ public static class ChatGroups
         if (previous.From is null || previous.From != message.From) return false;
         if (message.At - previous.At > GroupGapMs || message.At < previous.At) return false;
         zone ??= TimeZoneInfo.Local;
-        DateTime Day(double at) => TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds((long)at), zone).Date;
+        DateTime Day(double at) => TimeZoneInfo.ConvertTime(Time(at), zone).Date;
         return Day(previous.At) == Day(message.At);
     }
+
+    /// <summary>
+    /// A message's time (Unix ms from the theatre) as a date; a time that isn't one (NaN, out of range) is the Unix epoch
+    /// instead of an exception, which ended Kino from the chat list (0.6.1).
+    /// </summary>
+    public static DateTimeOffset Time(double unixMs) =>
+        double.IsFinite(unixMs) && unixMs >= 0 && unixMs <= 253_402_300_799_999 ? DateTimeOffset.FromUnixTimeMilliseconds((long)unixMs) : DateTimeOffset.UnixEpoch;
 }

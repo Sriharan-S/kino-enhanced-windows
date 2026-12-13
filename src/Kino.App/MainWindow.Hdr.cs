@@ -74,7 +74,9 @@ public sealed partial class MainWindow
         timer.IsRepeating = false;
         timer.Tick += (_, _) =>
         {
-            if (!_closing) Diag.Add("hdr", $"{Hdr.Name(_dynamicRange)} video, display HDR {(_displayHdr ? "on" : "off")}, HDR {(_prefs.Hdr ? "on" : "off")}: {_player.ColourReport()}");
+            if (_closing) return;
+            string head = $"{Hdr.Name(_dynamicRange)} video, display HDR {(_displayHdr ? "on" : "off")}, HDR {(_prefs.Hdr ? "on" : "off")}";
+            _ = Task.Run(() => Diag.Add("hdr", $"{head}: {_player.ColourReport()}")); // calls into libmpv: never on the UI thread
         };
         timer.Start();
     }

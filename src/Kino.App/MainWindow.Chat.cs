@@ -552,7 +552,7 @@ public sealed partial class MainWindow
         {
             var giphy = new GiphyClient(key, Http);
             var results = query is { Length: > 0 } ? await giphy.SearchAsync(query) : await giphy.TrendingAsync();
-            GifResults.ItemsSource = results.Select(r => new GifTile(r, _gifTileWidth)).ToList();
+            GifResults.ItemsSource = results.Where(r => Uri.TryCreate(r.PreviewUrl, UriKind.Absolute, out _)).Select(r => new GifTile(r, _gifTileWidth)).ToList(); // a result without a usable picture is left out (it threw before)
             GifStatus.Text = results.Count == 0 ? "No GIFs found." : query is { Length: > 0 } ? $"GIFs for “{query}”" : "Trending";
             _gifsLoaded = true;
         }
@@ -563,6 +563,11 @@ public sealed partial class MainWindow
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
             GifStatus.Text = "Couldn't reach GIPHY. You can paste a GIF link into the message box instead.";
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Log.Exception("chat", ex, "GIF search failed");
+            GifStatus.Text = "GIF search isn't working right now. You can paste a GIF link into the message box instead.";
         }
     }
 

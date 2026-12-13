@@ -39,9 +39,14 @@ public sealed partial class MainWindow
             $"WebView2 Runtime {YouTubePlayer.RuntimeVersion() ?? "not installed"}",
             $"screen {(_session is null ? "-" : code)} · theatre {_sessionTheatre?.Name ?? "-"} · me {_session?.Self?.Id[..Math.Min(6, _session.Self.Id.Length)] ?? "-"} ({role})",
             $"clock offset {_session?.Clock.Offset:0.0} ms · rtt {_session?.Clock.RttMs:0.0} ms · personal offset {_session?.Engine.PersonalOffsetMs:0} ms",
+            $"log file {(Kino.Core.Log.FilePath is { } log ? AppLog.Display(log) : "none")} (this run; the last ten runs are in that folder)",
         ];
         await Windows.Storage.FileIO.WriteTextAsync(file, Kino.Core.Diag.Text(header));
-        SettingsMessage.Text = $"Saved {Kino.Core.Diag.Count} entries to {file.Name}.";
+        Kino.Core.Log.Info("ui", "diagnostics saved");
+        Kino.Core.Log.Flush(TimeSpan.FromMilliseconds(500));
+        SettingsMessage.Text = Kino.Core.Log.FilePath is { } logFile
+            ? $"Saved {Kino.Core.Diag.Count} entries to {file.Name}. Kino's log of this run is {Path.GetFileName(logFile)}, in {AppLog.Display(Path.GetDirectoryName(logFile)!)}."
+            : $"Saved {Kino.Core.Diag.Count} entries to {file.Name}.";
         SettingsMessage.Visibility = Visibility.Visible;
     }
 
