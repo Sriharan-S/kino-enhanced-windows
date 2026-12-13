@@ -425,6 +425,7 @@ public sealed partial class MainWindow : Window
                 _ = AddOpenedLinkAsync(s, uri);
             return;
         }
+        if (GoogleDrive.DirectLink(pathOrUrl) is { } direct) pathOrUrl = direct; // a Drive share page: its file
         _loadedPath = pathOrUrl;
         _loadingPath = null;
         _loadedFileName = pathOrUrl.Contains("://") ? LinkName.For(pathOrUrl) : Path.GetFileName(pathOrUrl);
@@ -434,13 +435,6 @@ public sealed partial class MainWindow : Window
         UpdateTitle();
         ShowLobby(false);
         _player.SetPaused(false); // solo playback
-    }
-
-    /// <summary>A link opened from outside (the command line, another launch): added, named as links added by hand are.</summary>
-    private async Task AddOpenedLinkAsync(ScreenSession s, Uri uri)
-    {
-        var item = await LinkItemAsync(uri);
-        if (_session == s) await s.AddToPlaylistAsync([item]);
     }
 
     private async void OnPlayPauseClick(object sender, RoutedEventArgs e)

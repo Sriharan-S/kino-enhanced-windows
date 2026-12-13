@@ -66,6 +66,7 @@ public sealed partial class MainWindow
         if (_session is not { } s) return;
         foreach (var id in _manual.Keys.Where(id => s.Playlist.All(i => i.Id != id)).ToList()) _manual.Remove(id);
         _mapping = MediaMatch.AutoMap(s.Playlist, _candidates, _manual);
+        if (_prefs.DropOwnLinksNotIn(s.ScreenId, s.Playlist.Select(i => i.Id))) _prefs.Save(_prefsFile); // removed items
         s.FileMismatch = s.CurrentItem is { IsLocal: true } cur && _mapping.TryGetValue(cur.Id, out var mine) && MediaMatch.Compare(cur, mine) == MatchKind.Mismatch;
         RenderPlaylist();
         EnsureCurrentLoaded();
@@ -89,7 +90,8 @@ public sealed partial class MainWindow
         ShowYouTube(false);
         s.Engine.Settings = Kino.Core.Sync.SyncSettings.Default;
 
-        string? source = item.IsLocal ? (_mapping.TryGetValue(item.Id, out var f) ? f.Path : null) : item.Url;
+        // A link item plays this viewer's own link if they set one (owner request 2026-12-13); sync is the item's either way.
+        string? source = item.IsLocal ? (_mapping.TryGetValue(item.Id, out var f) ? f.Path : null) : OwnLinkFor(item)?.Url ?? item.Url;
         if (source is null)
         {
             s.Engine.LoadedItemId = null;
@@ -243,14 +245,29 @@ public sealed partial class MainWindow
 
     // ---- Links ---------------------------------------------------------------------------------------
 
-    private void OnAddLinkClick(object sender, RoutedEventArgs e)
+    /// <summary>The item whose own link is being entered in the link row, or null when the row adds a link.</summary>
+    private string? _ownLinkItemId;
+
+    private void OnAddLinkClick(object sender, RoutedEventArgs e) => ShowLinkRow(null);
+
+    /// <summary>The link row: "Add a link" (Add link, Open now), or, for <paramref name="ownFor"/>, your own link for that item.</summary>
+    private void ShowLinkRow(Item? ownFor)
     {
+        _ownLinkItemId = ownFor?.Id;
+        LinkRowTitle.Text = ownFor is null ? "Add a link" : $"Your own link for “{ownFor.Name}”";
+        LinkConfirmButton.Content = ownFor is null ? "Add link" : "Use this link";
+        LinkOpenNowButton.Visibility = ownFor is null ? Visibility.Visible : Visibility.Collapsed;
+        ToolTipService.SetToolTip(LinkBox, ownFor is null ? null : "Only you play this link for the item; everyone stays in step on the same item.");
         AddLinkRow.Visibility = Visibility.Visible;
         LinkBox.Text = "";
         LinkBox.Focus(FocusState.Programmatic);
     }
 
-    private void OnAddLinkCancel(object sender, RoutedEventArgs e) => AddLinkRow.Visibility = Visibility.Collapsed;
+    private void OnAddLinkCancel(object sender, RoutedEventArgs e)
+    {
+        AddLinkRow.Visibility = Visibility.Collapsed;
+        _ownLinkItemId = null;
+    }
 
     private async void OnLinkKeyUp(object sender, KeyRoutedEventArgs e)
     {
@@ -276,15 +293,22 @@ public sealed partial class MainWindow
             ShowPlaylistStatus($"That link is too long (over {LinkName.TheatreMaxUrl} characters). Use a shorter link to the video.");
             return;
         }
-        AddLinkRow.Visibility = Visibility.Collapsed;
+        if (_ownLinkItemId is { } ownId)
+        {
+            await UseOwnLinkAsync(s, ownId, uri);
+            return;
+        }
         ScreenSession.NewItem item;
         if (YouTube.VideoId(text) is { } videoId)
         {
+            AddLinkRow.Visibility = Visibility.Collapsed;
             item = ScreenSession.NewItem.YouTube(videoId, await YouTubeTitleAsync(videoId));
         }
         else
         {
-            item = await LinkItemAsync(uri);
+            if (await CheckLinkAsync(uri) is not var (url, name)) return; // why is in the status line; the row stays to fix it
+            AddLinkRow.Visibility = Visibility.Collapsed;
+            item = ScreenSession.NewItem.Link(url, name);
         }
         if (_session != s) return;
         // "Open now" (load) goes right after the current item and becomes current, paused at 0; Add appends.
@@ -293,20 +317,113 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// A direct link as a playlist item, named by its server (<c>Content-Disposition</c>, as Google Drive gives it) or else
-    /// its path or host (<see cref="LinkName"/>). One request (<see cref="LinkProbe.ProbeAsync"/>, at most 4 s); offline,
-    /// the path or host. Never refused here: libmpv tries it, and a link that doesn't play says why then.
+    /// A direct link checked as Add link checks it: a Google Drive share link becomes its direct download link
+    /// (<see cref="GoogleDrive"/>) and a Drive page that isn't the file says why; any other link is named by its server
+    /// (<c>Content-Disposition</c>) or else its path or host (<see cref="LinkName"/>), and never refused here (libmpv tries
+    /// it, and a link that doesn't play says why then). Null (with the reason in the status line) when it can't be used.
     /// </summary>
-    private async Task<ScreenSession.NewItem> LinkItemAsync(Uri uri)
+    private async Task<(string Url, string Name)?> CheckLinkAsync(Uri uri)
     {
+        string link = uri.AbsoluteUri; // not ToString(): that unescapes some characters, so the link sent wasn't the one given
+        if (GoogleDrive.IsFolder(link))
+        {
+            ShowPlaylistStatus(GoogleDrive.FolderText);
+            return null;
+        }
         ShowPlaylistStatus("Checking the link…");
-        LinkAnswer answer;
-        try { answer = await LinkProbe.ProbeAsync(Http, uri.AbsoluteUri, TimeSpan.FromSeconds(4)); }
-        catch (Exception e) when (e is not OutOfMemoryException) { answer = new LinkAnswer(LinkKind.Unknown); }
-        finally { ShowPlaylistStatus(null); }
-        Kino.Core.Diag.Add("media", $"link added: {answer.Kind}{(answer.FileName is null ? "" : ", named by the server")}");
-        // AbsoluteUri, not ToString(): that unescapes some characters (%20 becomes a space), so the link sent wasn't the one given.
-        return ScreenSession.NewItem.Link(uri.AbsoluteUri, LinkName.For(uri, answer.FileName));
+        try
+        {
+            if (await GoogleDrive.ResolveAsync(Http, link, TimeSpan.FromSeconds(6)) is { } drive)
+            {
+                Kino.Core.Diag.Add("media", $"Google Drive link: {drive.Outcome}{(drive.Answer.FileName is null ? "" : ", named by the server")}");
+                if (drive.Problem is { } problem)
+                {
+                    ShowPlaylistStatus(problem);
+                    return null;
+                }
+                ShowPlaylistStatus(null);
+                return (drive.Url, LinkName.For(drive.Url, drive.Answer.FileName ?? "Google Drive video"));
+            }
+            var answer = await LinkProbe.ProbeAsync(Http, link, TimeSpan.FromSeconds(4));
+            Kino.Core.Diag.Add("media", $"link checked: {answer.Kind}{(answer.FileName is null ? "" : ", named by the server")}");
+            ShowPlaylistStatus(null);
+            return (link, LinkName.For(uri, answer.FileName));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            ShowPlaylistStatus(null);
+            return (GoogleDrive.DirectLink(link) ?? link, LinkName.For(uri));
+        }
+    }
+
+    /// <summary>A link opened from outside (the command line, another launch): added, checked and named as links added by hand are.</summary>
+    private async Task AddOpenedLinkAsync(ScreenSession s, Uri uri)
+    {
+        if (await CheckLinkAsync(uri) is not var (url, name))
+        {
+            if (PlaylistStatus.Text is { Length: > 0 } why) Toast(why);
+            return;
+        }
+        if (_session == s) await s.AddToPlaylistAsync([ScreenSession.NewItem.Link(url, name)]);
+    }
+
+    // ---- Your own link for a link item (owner request 2026-12-13) -------------------------------------
+    //
+    // A link item plays the shared link for everyone; "Use my own link…" lets this viewer play another link for the same
+    // item instead (a mirror, a copy in their own Drive), probed and named as Add link does. Only here: the item, its
+    // place in the playlist and the sync are the screen's; only the source differs. Kept per screen and item in this
+    // profile's prefs; "Use the shared link" goes back.
+
+    /// <summary>This viewer's own link for an item in this screen, or null.</summary>
+    private LocalPrefs.OwnLink? OwnLinkFor(Item item) =>
+        _session is { } s && item is { IsLocal: false, IsYouTube: false } ? _prefs.OwnLinkOf(s.ScreenId, item.Id) : null;
+
+    /// <summary>Opens the playlist with the link row for an item's own link.</summary>
+    private void AskOwnLink(Item item)
+    {
+        if (_session is null) return;
+        OpenSideTab(PlaylistTab, toggle: false);
+        ShowLinkRow(item);
+    }
+
+    private async Task UseOwnLinkAsync(ScreenSession s, string itemId, Uri uri)
+    {
+        if (YouTube.VideoId(uri.AbsoluteUri) is not null)
+        {
+            ShowPlaylistStatus("A YouTube link can't stand in for a video link. Use a direct link to the video file.");
+            return;
+        }
+        if (await CheckLinkAsync(uri) is not var (url, name) || _session != s) return;
+        if (s.Playlist.FirstOrDefault(i => i.Id == itemId) is not { } item)
+        {
+            ShowPlaylistStatus("That item isn't on the playlist any more.");
+            return;
+        }
+        AddLinkRow.Visibility = Visibility.Collapsed;
+        _ownLinkItemId = null;
+        SetOwnLink(item, new LocalPrefs.OwnLink(url, name));
+        ShowPlaylistStatus($"You play “{name}” for this item. Everyone stays on the same item.");
+    }
+
+    /// <summary>Sets or clears (null) the own link, then reloads the item if it's the current one.</summary>
+    private void SetOwnLink(Item item, LocalPrefs.OwnLink? link)
+    {
+        if (_session is not { } s) return;
+        _prefs.SetOwnLink(s.ScreenId, item.Id, link);
+        _prefs.Save(_prefsFile);
+        Kino.Core.Diag.Add("media", link is null ? "own link cleared" : "own link set");
+        if (s.CurrentItem?.Id == item.Id) ClearStickyToasts(); // an error about the other link no longer applies
+        RenderPlaylist();
+        EnsureCurrentLoaded();
+    }
+
+    /// <summary>For a link that didn't play: the notice's action, "Use my own link…" (or back to the shared one).</summary>
+    private (string Label, Action Run)? OwnLinkAction()
+    {
+        if (_session is not { CurrentItem: { IsLocal: false, IsYouTube: false } item }) return null;
+        return OwnLinkFor(item) is null
+            ? ("Use my own link…", () => AskOwnLink(item))
+            : ("Use the shared link", () => SetOwnLink(item, null));
     }
 
     // ---- The list ---------------------------------------------------------------------------------------
@@ -318,11 +435,16 @@ public sealed partial class MainWindow
             PlaylistList.ItemsSource = null;
             return;
         }
+        bool reorder = s.Can(Permissions.PlaylistReorder), skip = s.Can(Permissions.PlaybackSkip), remove = s.Can(Permissions.PlaylistRemove);
+        int count = s.Playlist.Count;
         var rows = new System.Collections.ObjectModel.ObservableCollection<PlaylistRow>(s.Playlist.Select((item, i) =>
-            new PlaylistRow(item, i, item.Id == s.CurrentItem?.Id, _mapping.GetValueOrDefault(item.Id))));
+        {
+            bool current = item.Id == s.CurrentItem?.Id;
+            return new PlaylistRow(item, i, current, _mapping.GetValueOrDefault(item.Id), OwnLinkFor(item),
+                canPlay: skip && !current, canUp: reorder && i > 0, canDown: reorder && i < count - 1, canRemove: remove);
+        }));
         PlaylistList.ItemsSource = rows; // observable, so ListView can reorder it by drag and drop
         UpdateRail(); // the item count on the bottom bar's Playlist tab
-        bool reorder = s.Can(Permissions.PlaylistReorder);
         PlaylistList.CanDragItems = PlaylistList.CanReorderItems = PlaylistList.AllowDrop = reorder;
         int warnings = rows.Count(r => r.Warn);
         PlaylistHeader.Text = s.Playlist.Count == 0 ? "Playlist (empty)"
@@ -330,13 +452,56 @@ public sealed partial class MainWindow
             : $"Playlist ({s.Playlist.Count})";
         UpdateSideTitle();
 
-        AddFilesButton.Visibility = AddFolderButton.Visibility = s.Can(Permissions.PlaylistAdd) ? Visibility.Visible : Visibility.Collapsed;
-        AddLinkButton.Visibility = s.Can(Permissions.PlaylistAddExternal) ? Visibility.Visible : Visibility.Collapsed;
-        bool skip = s.Can(Permissions.PlaybackSkip);
+        bool addFiles = s.Can(Permissions.PlaylistAdd), addLink = s.Can(Permissions.PlaylistAddExternal);
+        AddFilesButton.Visibility = AddFolderButton.Visibility = addFiles ? Visibility.Visible : Visibility.Collapsed;
+        AddLinkButton.Visibility = addLink ? Visibility.Visible : Visibility.Collapsed;
+        AddButton.Visibility = addFiles || addLink ? Visibility.Visible : Visibility.Collapsed;
         int index = s.Playlist.ToList().FindIndex(i => i.Id == s.CurrentItem?.Id);
         PreviousButton.IsEnabled = skip && index > 0;
         NextButton.IsEnabled = skip && index >= 0 && index < s.Playlist.Count - 1;
         UpdateMediaControls();
+    }
+
+    // ---- A row's quick actions (shown while the pointer is on it) -----------------------------------------
+
+    private static FrameworkElement? RowActions(object sender) =>
+        (sender as Panel)?.Children.OfType<FrameworkElement>().FirstOrDefault(c => (c.Tag as string) == "actions");
+
+    private void OnPlaylistRowPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (RowActions(sender) is { } actions) actions.Visibility = Visibility.Visible;
+    }
+
+    private void OnPlaylistRowPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (RowActions(sender) is { } actions) actions.Visibility = Visibility.Collapsed;
+    }
+
+    private (ScreenSession Session, Item Item, int Index)? RowOf(object sender)
+    {
+        if (_session is not { } s || (sender as FrameworkElement)?.DataContext is not PlaylistRow row) return null;
+        int index = s.Playlist.ToList().FindIndex(i => i.Id == row.Item.Id);
+        return index < 0 ? null : (s, row.Item, index);
+    }
+
+    private async void OnRowPlayClick(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is var (s, item, _) && s.Can(Permissions.PlaybackSkip)) await s.PlayItemAsync(item.Id);
+    }
+
+    private async void OnRowUpClick(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is var (s, item, i) && i > 0 && s.Can(Permissions.PlaylistReorder)) await s.MoveItemAsync(item.Id, i - 1);
+    }
+
+    private async void OnRowDownClick(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is var (s, item, i) && i < s.Playlist.Count - 1 && s.Can(Permissions.PlaylistReorder)) await s.MoveItemAsync(item.Id, i + 1);
+    }
+
+    private async void OnRowRemoveClick(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is var (s, item, _) && s.Can(Permissions.PlaylistRemove)) await s.RemoveItemAsync(item.Id);
     }
 
     // ---- Drag-and-drop reorder (§13.3, playlist.reorder) ---------------------------------------------
@@ -383,6 +548,12 @@ public sealed partial class MainWindow
         {
             Add(row.MyFile is null ? "Choose my file…" : "Choose a different file…", () => ChooseFileForAsync(item));
             if (_manual.ContainsKey(item.Id)) Add("Use the automatic match", () => { _manual.Remove(item.Id); Remap(); return Task.CompletedTask; });
+        }
+        else if (!item.IsYouTube)
+        {
+            // Your own link for a link item: only you play it (owner request 2026-12-13).
+            Add(row.OwnLink is null ? "Use my own link…" : "Use a different link of my own…", () => { AskOwnLink(item); return Task.CompletedTask; });
+            if (row.OwnLink is not null) Add("Use the shared link", () => { SetOwnLink(item, null); return Task.CompletedTask; });
         }
         if (s.Can(Permissions.PlaylistReorder))
         {

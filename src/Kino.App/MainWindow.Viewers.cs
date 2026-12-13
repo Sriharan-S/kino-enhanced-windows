@@ -95,6 +95,14 @@ public sealed partial class MainWindow
             menu.Items.Add(sub);
         }
 
+        // Your own card (owner request 2026-12-13): its menu changes your name, where the theatre allows it (C-3.2).
+        if (self && s.Supports(ProtocolInfo.Features.NameSet))
+            Add("Change your name…", () =>
+            {
+                ShowRenameFlyout();
+                return Task.CompletedTask;
+            });
+
         // Host-only: co-hosts and ownership (§7).
         if (me.IsHost && !self)
         {
@@ -165,11 +173,11 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// "Change name…" on your own row (C-3.2): the web's name dialog as a windowed flyout (a dialog would sit under the
-    /// video window). Save keeps the name for this profile (as the lobby's name box does) and sends <c>name.set</c>;
-    /// reconnects use it too.
+    /// "Change your name…" in your own card's menu (C-3.2): the web's name dialog as a windowed flyout (a dialog would sit
+    /// under the video window). Save keeps the name for this profile (as the lobby's name box does) and sends
+    /// <c>name.set</c>; reconnects use it too.
     /// </summary>
-    private void OnChangeNameClick(object sender, RoutedEventArgs e)
+    private void ShowRenameFlyout()
     {
         if (_session is not { } s) return;
         var flyout = new Flyout { ShouldConstrainToRootBounds = false, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.LeftEdgeAlignedTop };

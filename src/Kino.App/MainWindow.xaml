@@ -27,6 +27,16 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="AllowFocusOnInteraction" Value="False" />
             </Style>
+            <!-- A playlist row's actions, shown while the pointer is on the row (its menu has them for the keyboard). -->
+            <Style x:Key="RowAction" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="5" />
+                <Setter Property="MinWidth" Value="30" />
+                <Setter Property="MinHeight" Value="30" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="AllowFocusOnInteraction" Value="False" />
+            </Style>
         </Grid.Resources>
 
         <!-- Player top bar: what's playing and where (left), screen settings and app actions (right).
@@ -207,10 +217,7 @@
                                                   VerticalAlignment="Center" ToolTipService.ToolTip="Chat-muted" />
                                     </Grid>
                                     <TextBlock Text="{x:Bind Ping}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                    <!-- Your own card, on theatres with name.set (C-3.2). -->
-                                    <HyperlinkButton Content="Change name" FontSize="12" Padding="0,2" MinHeight="0" Margin="0,2,0,0"
-                                                     Click="OnChangeNameClick" Visibility="{x:Bind RenameVisibility}"
-                                                     ToolTipService.ToolTip="Change your name in this screen" />
+                                    <!-- Your own name changes from your card's menu ("Change your name…", C-3.2), owner request 2026-12-13. -->
                                 </StackPanel>
                                 <!-- The platform icon (C-10.3): 16 × 16 path markup, centred across the card. A device Kino has
                                      no icon for is named in text instead. -->
@@ -362,47 +369,131 @@
                     </Grid>
                 </Grid>
 
+                <!-- The playlist (owner relayout 2026-12-13): a toolbar (Add, with files, a folder or a link; Match my files),
+                     then one row per item: its number and name on one line, its kind, length and your copy's state on the
+                     second, the current item marked with an accent bar and fill. Pointing at a row shows Play, Move up,
+                     Move down and Remove (as permitted); a click or Enter opens the row's menu with everything; rows drag
+                     to reorder. -->
                 <Grid x:Name="PlaylistSection" Grid.Row="1" RowSpacing="8" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <TextBlock x:Name="PlaylistHeader" Grid.Row="0" Text="Playlist" Visibility="Collapsed" />
-                    <ListView x:Name="PlaylistList" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True"
-                              ItemClick="OnPlaylistItemClick" DragItemsStarting="OnPlaylistDragStarting"
-                              DragItemsCompleted="OnPlaylistDragCompleted">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:PlaylistRow">
-                                <StackPanel Padding="0,6">
-                                    <TextBlock Text="{x:Bind Title}" FontWeight="{x:Bind Weight}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{x:Bind Detail}" FontSize="12" Opacity="0.75" TextWrapping="Wrap"
-                                               Foreground="{x:Bind DetailBrush}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                    <StackPanel x:Name="AddLinkRow" Grid.Row="2" Spacing="6" Visibility="Collapsed">
-                        <TextBox x:Name="LinkBox" PlaceholderText="https://…/video.mp4" KeyUp="OnLinkKeyUp" />
+                    <StackPanel x:Name="PlaylistToolbar" Grid.Row="0" Orientation="Horizontal" Spacing="8">
+                        <DropDownButton x:Name="AddButton" AutomationProperties.Name="Add to the playlist"
+                                        ToolTipService.ToolTip="Add files, a folder or a link">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon local:IconPath.Icon="Add" />
+                                <TextBlock Text="Add" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <DropDownButton.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                    <MenuFlyoutItem x:Name="AddFilesButton" Text="Files…" Click="OnAddFilesClick">
+                                        <MenuFlyoutItem.Icon>
+                                            <PathIcon local:IconPath.Icon="AddFiles" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Name="AddFolderButton" Text="A folder…" Click="OnAddFolderClick">
+                                        <MenuFlyoutItem.Icon>
+                                            <PathIcon local:IconPath.Icon="AddFolder" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Name="AddLinkButton" Text="A link…" Click="OnAddLinkClick">
+                                        <MenuFlyoutItem.Icon>
+                                            <PathIcon local:IconPath.Icon="AddLink" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                        <Button x:Name="MatchFilesButton" Click="OnMatchFilesClick" AutomationProperties.Name="Match my files"
+                                ToolTipService.ToolTip="Pick a folder with your copies; Kino matches them to the playlist">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon local:IconPath.Icon="Match" />
+                                <TextBlock Text="Match my files" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock x:Name="PlaylistStatus" Grid.Row="1" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
+                    <StackPanel x:Name="AddLinkRow" Grid.Row="2" Spacing="8" Visibility="Collapsed">
+                        <TextBlock x:Name="LinkRowTitle" Text="Add a link" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBox x:Name="LinkBox" PlaceholderText="https://…/video.mp4, YouTube or Google Drive" KeyUp="OnLinkKeyUp"
+                                 AutomationProperties.Name="Link" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Add link" Click="OnAddLinkConfirm" Style="{ThemeResource AccentButtonStyle}" />
-                            <Button Content="Open now" Click="OnOpenLinkNow" ToolTipService.ToolTip="Play it now, after the current item" />
+                            <Button x:Name="LinkConfirmButton" Content="Add link" Click="OnAddLinkConfirm" Style="{ThemeResource AccentButtonStyle}" />
+                            <Button x:Name="LinkOpenNowButton" Content="Open now" Click="OnOpenLinkNow" ToolTipService.ToolTip="Play it now, after the current item" />
                             <Button Content="Cancel" Click="OnAddLinkCancel" />
                         </StackPanel>
                     </StackPanel>
-                    <StackPanel Grid.Row="3" Spacing="6">
-                        <TextBlock x:Name="PlaylistStatus" FontSize="12" Opacity="0.75" TextWrapping="Wrap" Visibility="Collapsed" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Button x:Name="AddFilesButton" Content="Add files…" Click="OnAddFilesClick" />
-                            <Button x:Name="AddFolderButton" Content="Add folder…" Click="OnAddFolderClick" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Button x:Name="AddLinkButton" Content="Add link…" Click="OnAddLinkClick" />
-                            <Button x:Name="MatchFilesButton" Content="Match my files…" Click="OnMatchFilesClick"
-                                    ToolTipService.ToolTip="Pick a folder with your copies; Kino matches them to the playlist" />
-                        </StackPanel>
-                    </StackPanel>
+                    <ListView x:Name="PlaylistList" Grid.Row="3" SelectionMode="None" IsItemClickEnabled="True"
+                              ItemClick="OnPlaylistItemClick" DragItemsStarting="OnPlaylistDragStarting"
+                              DragItemsCompleted="OnPlaylistDragCompleted" AutomationProperties.Name="Playlist">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Margin" Value="0,0,0,2" />
+                                <Setter Property="MinHeight" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:PlaylistRow">
+                                <Grid Padding="0,6,4,6" ColumnSpacing="8" CornerRadius="{StaticResource ControlCornerRadius}"
+                                      Background="{x:Bind RowBackground}" AutomationProperties.Name="{x:Bind AccessibleName}"
+                                      ToolTipService.ToolTip="{x:Bind Item.Name}"
+                                      PointerEntered="OnPlaylistRowPointerEntered" PointerExited="OnPlaylistRowPointerExited">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <!-- The current item: an accent bar on the left. -->
+                                    <Border Width="3" Height="28" CornerRadius="1.5" VerticalAlignment="Center"
+                                            Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="{x:Bind CurrentOpacity}" />
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind Title}" FontWeight="{x:Bind Weight}" TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="NoWrap" MaxLines="1" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Viewbox Width="14" Height="14" VerticalAlignment="Center">
+                                                <PathIcon Data="{x:Bind KindGeometry}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </Viewbox>
+                                            <TextBlock Text="{x:Bind Line.Length}" FontSize="12" VerticalAlignment="Center"
+                                                       Visibility="{x:Bind LengthVisibility}"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="·" FontSize="12" VerticalAlignment="Center" Visibility="{x:Bind LengthVisibility}"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{x:Bind Line.State}" FontSize="12" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="190" Foreground="{x:Bind StateBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <!-- Shown while the pointer is on the row (the row's menu has them too, for the keyboard). -->
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="0" Visibility="Collapsed"
+                                                VerticalAlignment="Center" Tag="actions">
+                                        <Button Style="{StaticResource RowAction}" Click="OnRowPlayClick" Visibility="{x:Bind PlayVisibility}"
+                                                AutomationProperties.Name="Play now" ToolTipService.ToolTip="Play now">
+                                            <PathIcon local:IconPath.Icon="Play" />
+                                        </Button>
+                                        <Button Style="{StaticResource RowAction}" Click="OnRowUpClick" Visibility="{x:Bind UpVisibility}"
+                                                AutomationProperties.Name="Move up" ToolTipService.ToolTip="Move up">
+                                            <PathIcon local:IconPath.Icon="MoveUp" />
+                                        </Button>
+                                        <Button Style="{StaticResource RowAction}" Click="OnRowDownClick" Visibility="{x:Bind DownVisibility}"
+                                                AutomationProperties.Name="Move down" ToolTipService.ToolTip="Move down">
+                                            <PathIcon local:IconPath.Icon="MoveDown" />
+                                        </Button>
+                                        <Button Style="{StaticResource RowAction}" Click="OnRowRemoveClick" Visibility="{x:Bind RemoveVisibility}"
+                                                AutomationProperties.Name="Remove from the playlist" ToolTipService.ToolTip="Remove from the playlist">
+                                            <PathIcon local:IconPath.Icon="Remove" />
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
                 </Grid>
             </Grid>
 

@@ -70,7 +70,6 @@ public sealed class ViewerRow
     public Visibility DeviceVisibility => DeviceGeometry is null ? Visibility.Collapsed : Visibility.Visible;
     public Visibility DeviceTextVisibility => DeviceGeometry is null && DeviceName.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility BadgeVisibility => Card.Badge is null ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility RenameVisibility => Card.CanRename ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MutedVisibility => Card.ChatMuted ? Visibility.Visible : Visibility.Collapsed;
     public double RowOpacity => Card.Connected ? 1.0 : 0.5;
 

@@ -3,6 +3,21 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## Unreleased
+
+- **Google Drive share links play:** paste a Drive "view" link (…/file/d/…/view, …/preview, open?id=…, uc?id=…) and
+  Kino turns it into Drive's direct download link, checks it and names the item after the file. That direct link is
+  what's shared, so every Kino plays it. A file that isn't shared publicly, one Drive won't serve right now (its
+  download limit), or a Drive folder says so in plain words instead of adding an item that can't play.
+- **Your own link for a link item:** in the playlist, a link's menu has "Use my own link…": you play another link (a
+  mirror, your own copy) for the same item while everyone stays on the same item, in step. The row says "Your link: …";
+  "Use the shared link" goes back. When the shared link doesn't play for you, its notice offers the same.
+- **A tidier playlist:** one row per item with its number and name on one line, and its kind (file, link or YouTube),
+  length and your copy's state ("Your copy", "Pick your copy", "Length differs…", "Shared link", "Your link: …") on the
+  second; the current item has an accent bar. Pointing at a row shows Play, Move up, Move down and Remove (when you may);
+  rows still drag to reorder, and a click opens the row's menu. Add (files, a folder or a link) and Match my files are a
+  toolbar at the top.
+
 ## 0.5.0 — 2026-12-12
 
 - **A proper home page:** outside a screen Kino opens on a home page laid out like the web's lobby: the logo and your
