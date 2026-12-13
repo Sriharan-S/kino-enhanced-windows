@@ -23,6 +23,21 @@ public partial class App : Application
             e.SetObserved(); // background work must never take the app down
         };
         InitializeComponent();
+        // 0.6.2 (the owner's two XAML fail-fasts, 0xc000027b): XAML ends the process at once for some of its own errors, a
+        // layout cycle among them, without raising UnhandledException or reaching the native crash filter (it is a
+        // fail-fast, which skips both; WinUI desktop apps have no CoreApplication error event to hook instead). Windows'
+        // own crash dumps catch it (README, "Crash dumps"). What XAML can say is asked for: a layout cycle's details go to
+        // the debug output (DebugView or a debugger reads them), and a missing resource is logged.
+        try
+        {
+            DebugSettings.LayoutCycleTracingLevel = Microsoft.UI.Xaml.LayoutCycleTracingLevel.High;
+            DebugSettings.IsXamlResourceReferenceTracingEnabled = true;
+            DebugSettings.XamlResourceReferenceFailed += (_, e) => Kino.Core.Log.Warn("xaml", $"resource reference failed: {e.Message}");
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Kino.Core.Log.Exception("xaml", e, "XAML's debug settings couldn't be set", Kino.Core.LogLevel.Warn);
+        }
         UnhandledException += (_, e) =>
         {
             AppLog.Fatal($"unhandled exception on the UI thread ({e.Message})", e.Exception);

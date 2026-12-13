@@ -12,8 +12,9 @@ namespace Kino;
 /// when a chat pop-up appears in fullscreen, the edge of the whole video gets an inset outline, 3 px of the sender's
 /// colour, that pulses (0 → 1 → 0.35, twice, over 1.6 s) and fades over 0.4 s; a new pop-up restarts it in the new
 /// colour. Solid colour, no blur, no gradient. Four thin windowed popups (the only XAML drawn over the native video), one
-/// per edge, that take no clicks. They are opened when fullscreen starts, before the bars are, and stay open (empty when
-/// idle), so the bars and the pop-ups, opened later, are drawn above them.
+/// per edge, that take no clicks. Since 0.6.2 they are open only while a glow runs (opened when it starts, closed when it
+/// ends): four idle windows over the video for the whole of fullscreen made Windows compose the video's swap chain all the
+/// time (the owner's hitches on HDR). Opened after the bars, the 3 px strips are drawn over the bars' outer edge.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -38,11 +39,7 @@ public sealed partial class MainWindow
         LayoutGlow(VideoArea.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0)));
     }
 
-    private void CloseGlowEdges()
-    {
-        StopGlow();
-        foreach (var p in _glowEdges) if (p is not null) p.IsOpen = false;
-    }
+    private void CloseGlowEdges() => StopGlow();
 
     /// <summary>Places the four strips along the video's edges. Called from <see cref="LayoutOverlays"/>.</summary>
     private void LayoutGlow(Windows.Foundation.Point origin)
@@ -52,11 +49,10 @@ public sealed partial class MainWindow
         for (int i = 0; i < edges.Length; i++)
         {
             var (x, y, w, h) = edges[i];
-            _glowEdges[i].HorizontalOffset = origin.X + x;
-            _glowEdges[i].VerticalOffset = origin.Y + y;
+            Place(_glowEdges[i], origin.X + x, origin.Y + y);
             var border = (Border)_glowEdges[i].Child;
-            border.Width = w;
-            border.Height = h;
+            if (border.Width != w) border.Width = w;
+            if (border.Height != h) border.Height = h;
         }
     }
 
@@ -79,6 +75,12 @@ public sealed partial class MainWindow
             Storyboard.SetTargetProperty(frames, "Opacity");
             story.Children.Add(frames);
         }
+        story.Completed += (_, _) =>
+        {
+            if (_glow != story) return; // a newer glow took over
+            _glow = null;
+            CloseGlowEdges();
+        };
         _glow = story;
         story.Begin();
     }
@@ -87,5 +89,6 @@ public sealed partial class MainWindow
     {
         _glow?.Stop(); // back to the strips' own opacity: 0
         _glow = null;
+        foreach (var p in _glowEdges) if (p is { IsOpen: true }) p.IsOpen = false;
     }
 }

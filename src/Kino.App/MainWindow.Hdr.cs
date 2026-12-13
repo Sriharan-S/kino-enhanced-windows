@@ -11,8 +11,14 @@ namespace Kino;
 /// video passes through. The Picture panel names the video's format (HDR10, HLG, Dolby Vision or SDR, from libmpv's
 /// video-params and the track's Dolby Vision profile) and, only when an HDR video is on a display with HDR on
 /// (<see cref="DisplayHdr"/>, DXGI), shows an HDR switch: off sets the hint to <c>no</c>, so the picture is tone-mapped
-/// to SDR. The choice is kept for every video. The display is checked again when the window moves to another monitor,
-/// and every 5 s while an HDR video is loaded (Windows' HDR switched on or off). What libmpv reports is logged.
+/// to SDR. The choice is kept for every video. What libmpv reports is logged.
+/// <para>
+/// The display is asked (DXGI: a factory, the adapters and their outputs) off the UI thread since 0.6.2 (it ran on the
+/// UI thread every 5 s with an HDR video, the owner's fullscreen hitches), and only when it can have changed: the window
+/// moved to another monitor, Windows says the display's colour changed (HDR switched on or off, another display:
+/// <c>DisplayInformation.AdvancedColorInfoChanged</c>), an HDR video starts, and every
+/// <see cref="Kino.Core.Media.HdrChecks.FallbackSeconds"/> s while one is loaded in case that event never comes.
+/// </para>
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -21,33 +27,67 @@ public sealed partial class MainWindow
     private DynamicRange _dynamicRange = DynamicRange.Unknown;
     private int _hdrTicks;
     private bool _fillingHdr;
+    private Microsoft.Graphics.Display.DisplayInformation? _displayInfo;
+    private readonly HdrChecks _hdrChecks = new();
 
     private void InitHdr()
     {
         _player.SetHdr(_prefs.Hdr);
         _player.VideoParamsChanged += () => _ui.TryEnqueue(OnVideoParamsChanged);
         AppWindow.Changed += (_, a) => { if (a.DidPositionChange || a.DidSizeChange || a.DidPresenterChange) CheckDisplayHdr(force: false); };
+        try
+        {
+            _displayInfo = Microsoft.Graphics.Display.DisplayInformation.CreateForWindowId(AppWindow.Id);
+            _displayInfo.AdvancedColorInfoChanged += (_, _) => _ui.TryEnqueue(() => CheckDisplayHdr(force: true));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Log.Exception("hdr", e, "Windows' display colour changes can't be watched; checked now and then instead", LogLevel.Warn);
+        }
         CheckDisplayHdr(force: true);
     }
 
-    /// <summary>The window's display: read again when it is another monitor (or <paramref name="force"/>).</summary>
+    /// <summary>
+    /// The window's display: read again (off the UI thread) when it is another monitor, or with <paramref name="force"/>.
+    /// One read at a time; a request while one runs is done once after it.
+    /// </summary>
     private void CheckDisplayHdr(bool force)
     {
         if (_closing) return;
-        IntPtr monitor = DisplayHdr.MonitorOf(_hwnd);
+        IntPtr monitor = DisplayHdr.MonitorOf(_hwnd); // cheap: no DXGI
         if (!force && monitor == _hdrMonitor) return;
         _hdrMonitor = monitor;
-        bool hdr = DisplayHdr.IsOn(_hwnd);
-        if (hdr == _displayHdr && !force) return;
-        if (hdr != _displayHdr) Diag.Add("hdr", $"display HDR {(hdr ? "on" : "off")}");
+        if (!_hdrChecks.Request()) return; // one is running: it reads again when done
+        IntPtr hwnd = _hwnd;
+        _ = Task.Run(() =>
+        {
+            bool hdr;
+            do
+            {
+                try { hdr = DisplayHdr.IsOn(hwnd); }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    Log.Exception("hdr", e, "reading the display's HDR state failed; taken as off", LogLevel.Warn);
+                    hdr = false; // and the next request reads again (Done is always reached)
+                }
+            }
+            while (_hdrChecks.Done());
+            _ui.TryEnqueue(() => OnDisplayHdrRead(hdr));
+        });
+    }
+
+    private void OnDisplayHdrRead(bool hdr)
+    {
+        if (_closing || hdr == _displayHdr) return;
+        Diag.Add("hdr", $"display HDR {(hdr ? "on" : "off")}");
         _displayHdr = hdr;
         if (PictureFlyout.IsOpen) UpdateHdrControls();
     }
 
-    /// <summary>From the 200 ms chrome tick: every 5 s while an HDR video is loaded, the display again.</summary>
+    /// <summary>From the 200 ms chrome tick: now and then while an HDR video is loaded, in case Windows' event never comes.</summary>
     private void HdrTick()
     {
-        if (!Hdr.IsHdr(_dynamicRange) || ++_hdrTicks < 25) return;
+        if (!Hdr.IsHdr(_dynamicRange) || ++_hdrTicks < HdrChecks.FallbackSeconds * 5) return;
         _hdrTicks = 0;
         CheckDisplayHdr(force: true);
     }

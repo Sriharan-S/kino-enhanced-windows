@@ -29,6 +29,7 @@ public sealed partial class MainWindow
         s.ChatReceived += m => _ui.TryEnqueue(() =>
         {
             if (_session != s) return;
+            Log.Info("chat", $"message received: {(m.IsSystem ? "notice" : m.Gif is not null ? "GIF" : "text")}"); // its kind only, never what it says
             AppendChat(m, countUnread: true);
             PopChat(m);
         });
@@ -83,7 +84,9 @@ public sealed partial class MainWindow
             return;
         }
         bool continuation = ChatGroups.Continues(_chatItems.LastOrDefault()?.Message, m); // one header per group (ChatGroups)
-        _chatItems.Add(new ChatRow(m, NameBrushFor(m.From), continuation));
+        var row = new ChatRow(m, NameBrushFor(m.From), continuation);
+        if (!_chatGifsPlaying && row.GifSource is Microsoft.UI.Xaml.Media.Imaging.BitmapImage gif) gif.AutoPlay = false; // plays when the chat is in view
+        _chatItems.Add(row);
         ChatList.ScrollIntoView(_chatItems[^1]);
         if (countUnread && !m.IsSystem && m.From != _session?.Self?.Id && !ChatVisible)
         {
@@ -133,57 +136,52 @@ public sealed partial class MainWindow
         else await s.SendChatAsync(text);
     }
 
-    private const int MaxReactions = 6;
-    private const double ReactionRise = 40, ReactionBoxWidth = 120, ReactionBoxHeight = 120;
-    private readonly List<Popup> _reactions = [];
+    private readonly List<(FrameworkElement Box, Storyboard Story)> _reactions = [];
     private readonly Random _reactionSpot = new();
+    private SolidColorBrush? _reactionWhite, _reactionNameFill;
+    private int _reactionsReceived, _reactionsShown;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _reactionTally;
 
     /// <summary>
     /// Like the web (C-18.3.2): a big emoji with the sender's name under it appears at a random place along the bottom of
-    /// the video, rises a little and fades out over 3 s; at most 6 at once. Each is its own small popup that ignores the
-    /// mouse, so it never covers the video's clicks. Without animations (Windows setting), it only fades.
+    /// the video, rises a little and fades out over 3 s; at most 6 at once. Since 0.6.2 they share one layer
+    /// (<see cref="ReactionLayer"/>, the windowed <c>ReactionPopup</c>), opened once and left open while overlays can show:
+    /// no window is opened or closed per reaction, the oldest element is removed when a seventh comes, and an element is
+    /// removed when its animation ends. The layer takes no clicks. Without animations (Windows setting), it only fades.
     /// </summary>
     private void ShowReaction(Reaction r)
     {
+        CountReaction();
         if (_session is { } s && _prefs.Hidden(s.ScreenId, r.From)) return;
         if (!OverlaysAllowed || VideoArea.XamlRoot is null || VideoArea.ActualWidth < 1) return;
+        _reactionsShown++;
 
-        var white = new SolidColorBrush(Microsoft.UI.Colors.White);
+        _reactionWhite ??= new SolidColorBrush(Microsoft.UI.Colors.White);
+        _reactionNameFill ??= new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0, 0, 0));
         var rising = new StackPanel { Spacing = 2, Opacity = 0, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center };
         var move = new TranslateTransform();
         rising.RenderTransform = move;
         rising.Children.Add(new TextBlock { Text = r.Emoji, FontSize = 38, HorizontalAlignment = HorizontalAlignment.Center });
         rising.Children.Add(new Border
         {
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0, 0, 0)),
+            Background = _reactionNameFill,
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(6, 1, 6, 1),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Child = new TextBlock { Text = r.Name, FontSize = 12, Foreground = white, MaxWidth = ReactionBoxWidth - 12, TextTrimming = TextTrimming.CharacterEllipsis },
+            Child = new TextBlock { Text = r.Name, FontSize = 12, Foreground = _reactionWhite, MaxWidth = ReactionLayer.BoxWidth - 12, TextTrimming = TextTrimming.CharacterEllipsis },
         });
-        // Room above the reaction to rise into, so the popup's window never clips it.
-        var room = new Grid { Width = ReactionBoxWidth, Height = ReactionBoxHeight, IsHitTestVisible = false };
+        // Room above the reaction to rise into, inside the band.
+        var room = new Grid { Width = ReactionLayer.BoxWidth, Height = ReactionLayer.BoxHeight, IsHitTestVisible = false };
         room.Children.Add(rising);
 
-        Windows.Foundation.Point origin = VideoArea.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0));
-        var (_, bottom) = BarInsets();
-        // Along the bottom like the web (8–78% across), but left of any chat pop-ups, so they never sit on their buttons.
-        double span = VideoArea.ActualWidth * 0.78;
-        if (ChatPopStack.Children.Count > 0) span = Math.Min(span, VideoArea.ActualWidth - 16 - ChatPopStack.ActualWidth - 8 - ReactionBoxWidth / 2);
-        double start = VideoArea.ActualWidth * 0.08;
-        double x = start + _reactionSpot.NextDouble() * Math.Max(0, span - start) - ReactionBoxWidth / 2;
-        var popup = new Popup
-        {
-            XamlRoot = VideoArea.XamlRoot,
-            ShouldConstrainToRootBounds = false,
-            IsHitTestVisible = false,
-            Child = room,
-            HorizontalOffset = origin.X + Math.Clamp(x, 0, Math.Max(0, VideoArea.ActualWidth - ReactionBoxWidth)),
-            VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 12 - bottom - ReactionBoxHeight),
-        };
-        _reactions.Add(popup);
-        while (_reactions.Count > MaxReactions) CloseReaction(_reactions[0]);
-        popup.IsOpen = true;
+        // The oldest go first (elements only: the layer's window stays as it is).
+        for (int n = ReactionLayer.ToRemove(_reactions.Count); n > 0 && _reactions.Count > 0; n--) RemoveReaction(_reactions[0].Box);
+
+        double popsWidth = ChatPopStack.Children.Count > 0 ? ChatPopStack.ActualWidth : 0;
+        Canvas.SetLeft(room, ReactionLayer.Left(VideoArea.ActualWidth, popsWidth, _reactionSpot.NextDouble()));
+        Canvas.SetTop(room, 0);
+        ReactionBand.Children.Add(room);
+        OpenReactionLayer();
 
         var fade = new DoubleAnimationUsingKeyFrames();
         fade.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.Zero, Value = 0 });
@@ -194,27 +192,89 @@ public sealed partial class MainWindow
         Storyboard.SetTargetProperty(fade, "Opacity");
         var story = new Storyboard();
         story.Children.Add(fade);
-        if (new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
+        if (Anim.Enabled) // read once for the app (it was a new UISettings per reaction)
         {
-            var rise = new DoubleAnimation { From = 0, To = -ReactionRise, Duration = TimeSpan.FromSeconds(3), EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+            var rise = new DoubleAnimation { From = 0, To = -ReactionLayer.Rise, Duration = TimeSpan.FromSeconds(3), EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
             Storyboard.SetTarget(rise, move);
             Storyboard.SetTargetProperty(rise, "Y");
             story.Children.Add(rise);
         }
-        story.Completed += (_, _) => CloseReaction(popup);
+        _reactions.Add((room, story));
+        story.Completed += (_, _) => RemoveReaction(room);
         story.Begin();
     }
 
-    private void CloseReaction(Popup p)
+    /// <summary>Opens the layer once (it stays open) and gives the band its room while reactions are in flight.</summary>
+    private void OpenReactionLayer()
     {
-        p.IsOpen = false;
-        _reactions.Remove(p);
+        if (!ReactionPopup.IsOpen)
+        {
+            ReactionPopup.XamlRoot ??= VideoArea.XamlRoot;
+            Log.Info("ui", "reaction layer opens");
+            ReactionPopup.IsOpen = true;
+        }
+        LayoutReactions(VideoArea.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0)), BarInsets().Bottom);
     }
 
-    /// <summary>Leaving the video page or the screen: reactions in flight go.</summary>
+    /// <summary>The band along the bottom of the video, as far across as the reactions reach; 0 × 0 while none is in flight. From <see cref="LayoutOverlays"/>.</summary>
+    private void LayoutReactions(Windows.Foundation.Point origin, double bottomInset)
+    {
+        if (!ReactionPopup.IsOpen) return;
+        // As wide as the reactions in flight reach (they are placed left of the chat pop-ups), so the band never lies over them.
+        double reach = 0;
+        foreach (var child in ReactionBand.Children) reach = Math.Max(reach, Canvas.GetLeft(child) + ReactionLayer.BoxWidth);
+        double width = Math.Min(VideoArea.ActualWidth, reach), height = reach > 0 ? ReactionLayer.BoxHeight : 0;
+        if (ReactionBand.Width != width) ReactionBand.Width = width; // only when it changes: no layout for nothing
+        if (ReactionBand.Height != height) ReactionBand.Height = height;
+        double x = origin.X, y = origin.Y + ReactionLayer.Top(VideoArea.ActualHeight, bottomInset);
+        if (ReactionPopup.HorizontalOffset != x) ReactionPopup.HorizontalOffset = x;
+        if (ReactionPopup.VerticalOffset != y) ReactionPopup.VerticalOffset = y;
+    }
+
+    /// <summary>One reaction's element goes (its animation ended, or a newer one needs the room); the layer stays open.</summary>
+    private void RemoveReaction(FrameworkElement box)
+    {
+        int i = _reactions.FindIndex(x => x.Box == box);
+        if (i >= 0)
+        {
+            var story = _reactions[i].Story;
+            _reactions.RemoveAt(i);
+            story.Stop();
+        }
+        ReactionBand.Children.Remove(box);
+        if (ReactionPopup.IsOpen && VideoArea.XamlRoot is not null) // the band shrinks to what is still in flight
+            LayoutReactions(VideoArea.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0)), BarInsets().Bottom);
+    }
+
+    /// <summary>Leaving the video page or the screen, or a dialog over it: reactions in flight go and the layer closes.</summary>
     private void ClearReactions()
     {
-        foreach (var p in _reactions.ToList()) CloseReaction(p);
+        foreach (var (box, _) in _reactions.ToList()) RemoveReaction(box);
+        ReactionBand.Children.Clear();
+        if (ReactionPopup.IsOpen)
+        {
+            ReactionPopup.IsOpen = false;
+            Log.Info("ui", "reaction layer closes");
+        }
+    }
+
+    /// <summary>Reactions received go to the log as a count each second (a burst is one line), never who sent what.</summary>
+    private void CountReaction()
+    {
+        _reactionsReceived++;
+        if (_reactionTally is null)
+        {
+            _reactionTally = _ui.CreateTimer();
+            _reactionTally.Interval = TimeSpan.FromSeconds(1);
+            _reactionTally.IsRepeating = false;
+            _reactionTally.Tick += (_, _) =>
+            {
+                if (_reactionsReceived == 0) return;
+                Log.Info("chat", $"reactions received: {_reactionsReceived} in the last second, {_reactionsShown} shown, {_reactions.Count} in flight");
+                _reactionsReceived = _reactionsShown = 0;
+            };
+        }
+        if (!_reactionTally.IsRunning) _reactionTally.Start();
     }
 
     // ---- Pop-ups over the video, and muting or hiding someone here (C-18.8 to C-18.10) ----------------------
@@ -459,8 +519,7 @@ public sealed partial class MainWindow
         ChatPopStack.Measure(new Windows.Foundation.Size(360, double.PositiveInfinity));
         double h = Math.Max(ChatPopStack.DesiredSize.Height, ChatPopStack.ActualHeight);
         double w = Math.Max(ChatPopStack.DesiredSize.Width, ChatPopStack.ActualWidth);
-        ChatPopPopup.HorizontalOffset = origin.X + ChatPops.StackLeft(VideoArea.ActualWidth, w);
-        ChatPopPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - ChatPops.Margin - bottomInset - h);
+        Place(ChatPopPopup, origin.X + ChatPops.StackLeft(VideoArea.ActualWidth, w), origin.Y + Math.Max(0, VideoArea.ActualHeight - ChatPops.Margin - bottomInset - h));
         return (w, h);
     }
 
@@ -499,7 +558,7 @@ public sealed partial class MainWindow
         var menu = new MenuFlyout { ShouldConstrainToRootBounds = false };
         menu.Items.Add(new MenuFlyoutItem { Text = row.Name, IsEnabled = false });
         AddQuietItems(menu, from);
-        menu.ShowAt((FrameworkElement)e.OriginalSource, e.GetPosition((FrameworkElement)e.OriginalSource));
+        ShowMenu(menu, "chat message", (FrameworkElement)e.OriginalSource, e.GetPosition((FrameworkElement)e.OriginalSource), [row.Name]);
         e.Handled = true;
     }
 
@@ -534,9 +593,13 @@ public sealed partial class MainWindow
 
     private async void OnGifFlyoutOpened(object sender, object e)
     {
+        SetPickerGifsPlaying(true);
         GifSearchBox.Focus(FocusState.Programmatic);
         if (!_gifsLoaded) await LoadGifsAsync(GifSearchBox.Text.Trim() is { Length: > 0 } q ? q : null);
     }
+
+    /// <summary>The picker closed: its GIFs stop until it opens again (0.6.2).</summary>
+    private void OnGifFlyoutClosed(object sender, object e) => SetPickerGifsPlaying(false);
 
     private async void OnGifSearchKeyUp(object sender, KeyRoutedEventArgs e)
     {

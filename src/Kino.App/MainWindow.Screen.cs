@@ -40,6 +40,7 @@ public sealed partial class MainWindow
             $"screen {(_session is null ? "-" : code)} · theatre {_sessionTheatre?.Name ?? "-"} · me {_session?.Self?.Id[..Math.Min(6, _session.Self.Id.Length)] ?? "-"} ({role})",
             $"clock offset {_session?.Clock.Offset:0.0} ms · rtt {_session?.Clock.RttMs:0.0} ms · personal offset {_session?.Engine.PersonalOffsetMs:0} ms",
             $"log file {(Kino.Core.Log.FilePath is { } log ? AppLog.Display(log) : "none")} (this run; the last ten runs are in that folder)",
+            "a crash inside WinUI itself (0xc000027b) leaves no Kino dump: Windows' LocalDumps for Kino.exe keeps one (README, \"Crash dumps\")",
         ];
         await Windows.Storage.FileIO.WriteTextAsync(file, Kino.Core.Diag.Text(header));
         Kino.Core.Log.Info("ui", "diagnostics saved");
@@ -181,7 +182,7 @@ public sealed partial class MainWindow
         yes.Click += async (_, _) => { if (s.CanInvite) await s.RegenerateCodeAsync(); };
         menu.Items.Add(yes);
         _regenerateMenu = menu;
-        menu.ShowAt(RegenerateCodeButton);
+        ShowMenu(menu, "new invite code", RegenerateCodeButton);
     }
 
     // ---- Invite links and later launches ---------------------------------------------------------

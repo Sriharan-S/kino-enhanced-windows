@@ -64,7 +64,7 @@ public sealed partial class MainWindow
     {
         if (e.ClickedItem is not ViewerRow row || _session is not { Self: { } me } s) return;
         if (ViewersList.ContainerFromItem(e.ClickedItem) is not FrameworkElement anchor) return;
-        BuildViewerMenu(row.Viewer, me).ShowAt(anchor);
+        ShowMenu(BuildViewerMenu(row.Viewer, me), "viewer", anchor, redact: [row.Viewer.Name, .. s.Roles.Select(r => r.Name)]);
     }
 
     /// <summary>
@@ -227,6 +227,6 @@ public sealed partial class MainWindow
         var yes = new MenuFlyoutItem { Text = "Close the screen for everyone" };
         yes.Click += async (_, _) => await s.CloseScreenAsync();
         menu.Items.Add(yes);
-        menu.ShowAt(CloseScreenButton);
+        ShowMenu(menu, "close screen", CloseScreenButton);
     }
 }

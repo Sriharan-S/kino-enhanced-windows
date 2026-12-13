@@ -215,7 +215,7 @@ public sealed partial class MainWindow
         var yes = new MenuFlyoutItem { Text = $"Delete “{RoleNameBox.Text}” and remove it from everyone" };
         yes.Click += async (_, _) => await s.DeleteRoleAsync(id);
         menu.Items.Add(yes);
-        menu.ShowAt(DeleteRoleButton);
+        ShowMenu(menu, "delete role", DeleteRoleButton, redact: [RoleNameBox.Text]);
     }
 
     // ---- Per-viewer overrides (§8.4) ------------------------------------------------------------

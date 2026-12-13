@@ -66,21 +66,38 @@ public sealed partial class MainWindow
         }
     }
 
+    private bool _checkRunning, _checkAsked;
+
+    /// <summary>
+    /// One check at a time (0.6.2: the automatic check and a click could run two at once). Every check shows in Check for
+    /// updates (a ring and "Checking…", the automatic one too, so it can't be clicked meanwhile); a click while one runs is
+    /// answered by that one, as if it had been asked for.
+    /// </summary>
     private async Task CheckNowAsync(bool manual)
     {
         if (_updating) return;
         if (manual)
         {
-            SetButtonBusy(CheckUpdatesButton, "Checking…"); // a ring in the button, as Join and Create (0.6.1)
+            _checkAsked = true;
             UpdateStatusText.Visibility = Visibility.Collapsed;
         }
-        var check = await Updates.CheckAsync(Http, CompareVersion);
-        Diag.Add("update", check.Failed ? "check failed" : $"latest newer: {check.Newer?.Version ?? "none"}");
-        if (manual)
+        if (_checkRunning) return;
+        _checkRunning = true;
+        SetButtonBusy(CheckUpdatesButton, "Checking…"); // a ring in the button, as Join and Create (0.6.1)
+        Updates.Check check;
+        try
         {
+            check = await Updates.CheckAsync(Http, CompareVersion);
+        }
+        finally
+        {
+            _checkRunning = false;
             SetButtonBusy(CheckUpdatesButton, null);
             CheckUpdatesButton.IsEnabled = true;
         }
+        manual = _checkAsked;
+        _checkAsked = false;
+        Diag.Add("update", check.Failed ? "check failed" : $"latest newer: {check.Newer?.Version ?? "none"}");
         if (check.Newer is { } release)
         {
             _update = release;

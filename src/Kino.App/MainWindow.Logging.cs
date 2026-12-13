@@ -29,27 +29,67 @@ public sealed partial class MainWindow
         {
             Log.Exception("app", e, "describing the PC failed", LogLevel.Warn);
         }
-        // Which control was used: clicks and Enter/Space on buttons, toggles, tabs and list items in the window (menus and
-        // flyouts log their own items). Handled events too, so every click is seen.
-        Root.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, e) => LogUse("click", e.OriginalSource as DependencyObject)), true);
-        Root.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler((_, e) =>
+        // Which control was used: clicks and Enter/Space on buttons, toggles, tabs and list items in the window, the
+        // fullscreen bars and the flyouts (0.6.2: they live in pop-ups, outside the window's tree); menus log their own
+        // items (ShowMenu). Handled events too, so every click is seen.
+        foreach (var el in new UIElement[] { Root, TopBar, TransportBar })
+            WatchUse(el);
+        foreach (var f in new Flyout[] { PictureFlyout, SubtitlesFlyout, AudioFlyout, BoostFlyout, EmojiFlyout, ChaptersFlyout, GifFlyout })
+            if (f.Content is UIElement content) WatchUse(content);
+        if (AddButton.Flyout is MenuFlyout add) LogMenuChoices(add.Items, "add", []);
+        NameListRows();
+    }
+
+    private object? _lastUseEvent;
+    private DependencyObject? _pressedControl;
+    private string? _pressedName;
+
+    /// <summary>Logs the controls used inside <paramref name="element"/> (each event once, also where trees nest).</summary>
+    private void WatchUse(UIElement element)
+    {
+        // The label as it was when pressed: a click can change it ("Check for updates" becomes "Checking…").
+        element.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
         {
-            if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space)
-                LogUse($"key {e.Key}", FocusManager.GetFocusedElement(Root.XamlRoot) as DependencyObject);
+            _pressedControl = UsedControl(e.OriginalSource as DependencyObject);
+            _pressedName = _pressedControl is FrameworkElement fe ? UseName(fe) : null;
+        }), true);
+        element.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, e) =>
+        {
+            if (ReferenceEquals(e, _lastUseEvent)) return;
+            _lastUseEvent = e;
+            var control = UsedControl(e.OriginalSource as DependencyObject);
+            LogUse("click", control, ReferenceEquals(control, _pressedControl) ? _pressedName : null);
+        }), true);
+        element.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler((_, e) =>
+        {
+            if (e.Key is not (Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space) || ReferenceEquals(e, _lastUseEvent)) return;
+            _lastUseEvent = e;
+            LogUse($"key {e.Key}", UsedControl(FocusManager.GetFocusedElement(Root.XamlRoot) as DependencyObject));
         }), true);
     }
 
-    /// <summary>"click: Join (Button)": the control's accessible name, else its x:Name, else its text; never a text box's text.</summary>
-    private static void LogUse(string how, DependencyObject? source)
+    /// <summary>The control an input landed on: the nearest button, toggle, tab, list row, slider or drop-down; none in text entry.</summary>
+    private static FrameworkElement? UsedControl(DependencyObject? source)
     {
         for (var e = source; e is not null; e = VisualTreeHelper.GetParent(e))
         {
-            if (e is TextBox or PasswordBox or AutoSuggestBox or RichEditBox) return; // typing, not a control to name
-            if (e is not (ButtonBase or ToggleSwitch or SelectorItem or SelectorBarItem or Slider or ComboBox or MenuFlyoutItemBase)) continue;
-            Log.Info("use", $"{how}: {ControlName((FrameworkElement)e)} ({e.GetType().Name})");
-            return;
+            if (e is TextBox or PasswordBox or AutoSuggestBox or RichEditBox) return null; // typing, not a control to name
+            // A track or subtitle choice is logged by its number and language when picked (its words can hold a name).
+            if (e is RadioButton) return null;
+            if (e is ButtonBase or ToggleSwitch or SelectorItem or SelectorBarItem or Slider or ComboBox or MenuFlyoutItemBase) return e as FrameworkElement;
         }
+        return null;
     }
+
+    /// <summary>"click: Join (Button)": the control's name (<see cref="UseName"/>) and type.</summary>
+    private void LogUse(string how, FrameworkElement? control, string? nameWhenPressed = null)
+    {
+        if (control is null) return;
+        Log.Info("use", $"{how}: {nameWhenPressed ?? UseName(control)} ({control.GetType().Name})");
+    }
+
+    /// <summary>A list row by its list, position and name (a chat message by position only); anything else by <see cref="ControlName"/>.</summary>
+    private string UseName(FrameworkElement e) => ListRowName(e) ?? ControlName(e);
 
     internal static string ControlName(FrameworkElement e)
     {
@@ -96,7 +136,12 @@ public sealed partial class MainWindow
             AudioTracksHint.Visibility = Visibility.Collapsed;
             if (SubStatus.Text.StartsWith(LoadingSubsText, StringComparison.Ordinal)) SubStatus.Visibility = Visibility.Collapsed;
         }
-        if (SubtitlesFlyout.IsOpen) UpdateSubOptions();
+        if (AudioFlyout.IsOpen && !(_ytActive && _yt is not null)) RefreshAudioTracks(); // the tick follows what plays while the panel is open
+        if (SubtitlesFlyout.IsOpen)
+        {
+            RefreshSubtitleChoices();
+            UpdateSubOptions();
+        }
     }
 
     private const string LoadingSubsText = "Loading the subtitles…";

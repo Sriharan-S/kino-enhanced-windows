@@ -120,36 +120,9 @@ public sealed partial class MainWindow
     {
         FitFlyout(SubtitlesScroll, SubtitlesButton);
         _fillingSubs = true;
-        SubStatus.Visibility = Visibility.Collapsed;
-
-        _subOptions.Clear();
-        SubSourceChoice.Items.Clear();
-        void Option(string label, SubChoice choice)
-        {
-            _subOptions.Add(choice);
-            SubSourceChoice.Items.Add(label);
-        }
-        Option("Off", new SubOff());
-        foreach (var t in _player.Tracks("sub").Where(t => !t.External))
-            Option($"In the file: {t.Label}", new SubEmbedded(t.Id));
-        if (_session is { CurrentItem: { } item } s)
-            foreach (var sub in s.Subs.Where(x => x.ItemId == item.Id))
-                Option($"Shared by {sub.FromName}: {sub.Name}", new SubShared(sub.Id));
-        string? own = SubKey is { } key && _ownSubs.TryGetValue(key, out var o) ? o : null;
-        // A same-named file beside the video (C-17.2): offered, never on by itself; once picked it is "Your file".
-        if (NextToVideo() is { } beside && !string.Equals(beside, own, StringComparison.OrdinalIgnoreCase))
-            Option($"Next to the video: {Path.GetFileName(beside)}", new SubOwn(beside));
-        if (own is not null) Option($"Your file: {Path.GetFileName(own)}", new SubOwn(own));
-
-        var current = SubKey is { } k && _subChoices.TryGetValue(k, out var c) ? c : null;
-        int selected = current is null ? -1 : _subOptions.IndexOf(current);
-        if (selected < 0 && current is null)
-        {
-            // No choice yet: show what libmpv picked (e.g. a default embedded track), else Off.
-            var shown = _player.Tracks("sub").FirstOrDefault(t => t.Selected);
-            selected = shown is null ? 0 : _subOptions.FindIndex(o => o is SubEmbedded e2 && e2.TrackId == shown.Id);
-        }
-        SubSourceChoice.SelectedIndex = Math.Max(0, selected);
+        if (!(SubStatus.Text.StartsWith(LoadingSubsText, StringComparison.Ordinal) && _switchingTo == "subtitles"))
+            SubStatus.Visibility = Visibility.Collapsed;
+        RefreshSubtitleChoices();
 
         bool canShare = _session is { CurrentItem: not null } ss && ss.Can(Permissions.SubtitlesShare);
         ShareSubBox.Visibility = canShare ? Visibility.Visible : Visibility.Collapsed;
@@ -169,17 +142,78 @@ public sealed partial class MainWindow
         _fillingSubs = false;
     }
 
-    private async void OnSubSourceChanged(object sender, SelectionChangedEventArgs e)
+    private int _subCurrent = -1, _subShownTick = -1;
+    private string? _subShown;
+
+    /// <summary>
+    /// The "Show" list as radio buttons (0.6.2, <see cref="TrackChoices"/>): Off, the file's own tracks, the files shared
+    /// for this item, the file next to the video and your file, the one showing ticked (this PC's choice, else what libmpv
+    /// shows by itself, else Off). The tick follows what shows, also while the panel is open; the buttons are built again only
+    /// when the options changed. Only a click acts, and a click on the one already showing does nothing.
+    /// </summary>
+    private void RefreshSubtitleChoices()
     {
-        if (_fillingSubs || !_subsReady || SubKey is not { } key) return;
-        int i = SubSourceChoice.SelectedIndex;
-        if (i < 0 || i >= _subOptions.Count) return;
-        _subChoices[key] = _subOptions[i];
-        if (_subOptions[i] is SubOwn picked) _ownSubs[key] = picked.Path; // "Next to the video" becomes your file
+        var options = new List<SubChoice>();
+        var labels = new List<string>();
+        void Option(string label, SubChoice choice)
+        {
+            options.Add(choice);
+            labels.Add(label);
+        }
+        Option("Off", new SubOff());
+        var subTracks = _player.AllTracks.Where(t => t.Type == "sub").ToList();
+        foreach (var t in subTracks.Where(t => !t.External))
+            Option($"In the file: {t.Label}", new SubEmbedded(t.Id));
+        if (_session is { CurrentItem: { } item } s)
+            foreach (var sub in s.Subs.Where(x => x.ItemId == item.Id))
+                Option($"Shared by {sub.FromName}: {sub.Name}", new SubShared(sub.Id));
+        string? own = SubKey is { } key && _ownSubs.TryGetValue(key, out var o) ? o : null;
+        // A same-named file beside the video (C-17.2): offered, never on by itself; once picked it is "Your file".
+        if (NextToVideo() is { } beside && !string.Equals(beside, own, StringComparison.OrdinalIgnoreCase))
+            Option($"Next to the video: {Path.GetFileName(beside)}", new SubOwn(beside));
+        if (own is not null) Option($"Your file: {Path.GetFileName(own)}", new SubOwn(own));
+
+        var chosen = SubKey is { } k && _subChoices.TryGetValue(k, out var c) ? c : null;
+        // No choice yet: what libmpv shows by itself (e.g. a default embedded track), else Off.
+        var shown = subTracks.FirstOrDefault(t => t.Selected && !t.External);
+        int current = TrackChoices.Current(options, chosen, x => shown is not null && x is SubEmbedded e && e.TrackId == shown.Id, fallback: 0);
+        _subOptions.Clear();
+        _subOptions.AddRange(options);
+        _subCurrent = current;
+        ShowRadioList(SubSourceChoice, "subtitle-source", labels, TrackChoices.Signature(options.Zip(labels, (x, l) => $"{x} {l}")),
+            current, enabled: true, OnSubSourceClick, ref _subShown, ref _subShownTick);
+    }
+
+    private async void OnSubSourceClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: int i }) return;
+        if (_fillingSubs || !_subsReady || SubKey is not { } key || !TrackChoices.ShouldApply(i, _subCurrent, _subOptions.Count))
+        {
+            // Nothing to do (already showing, or nothing to show it for): the tick goes back to what shows.
+            _subShownTick = int.MinValue;
+            RefreshSubtitleChoices();
+            return;
+        }
+        var choice = _subOptions[i];
+        Log.Info("use", $"subtitle choice: {SubChoiceLogName(choice)}");
+        _subCurrent = _subShownTick = i; // the button the click ticked
+        _subChoices[key] = choice;
+        if (choice is SubOwn picked) _ownSubs[key] = picked.Path; // "Next to the video" becomes your file
         UpdateUnshareButton();
-        await ApplyChoiceAsync(_subOptions[i]);
+        await ApplyChoiceAsync(choice);
         UpdateSubOptions();
     }
+
+    /// <summary>A subtitle choice for the log: its kind and track number or language, never a file or person's name.</summary>
+    private string SubChoiceLogName(SubChoice choice) => choice switch
+    {
+        SubOff => "off",
+        SubEmbedded e when _player.AllTracks.FirstOrDefault(t => t.Type == "sub" && t.Id == e.TrackId) is { } t => $"in the file, {TrackChoices.LogName(t)}",
+        SubEmbedded e => $"in the file, sub track {e.TrackId}",
+        SubShared => "a shared file",
+        SubOwn => "a file of their own",
+        _ => "?",
+    };
 
     /// <summary>The subtitle file named after the video in its folder (C-17.2), for a local file only.</summary>
     private string? NextToVideo()
@@ -192,7 +226,7 @@ public sealed partial class MainWindow
     /// <summary>The shared file chosen now, if this viewer may stop sharing it: their own, or with `subtitles.share` (C-17.7).</summary>
     private SubMeta? UnshareableSub()
     {
-        int i = SubSourceChoice.SelectedIndex;
+        int i = _subCurrent;
         if (_session is not { } s || i < 0 || i >= _subOptions.Count || _subOptions[i] is not SubShared sh) return null;
         var meta = s.Subs.FirstOrDefault(x => x.Id == sh.Id);
         return meta is not null && (meta.From == s.Self?.Id || s.Can(Permissions.SubtitlesShare)) ? meta : null;
@@ -246,7 +280,8 @@ public sealed partial class MainWindow
                 ShowSubStatus($"Couldn't share: {(ex is TheatreException { Status: 413 } ? "the file is over 1 MB compressed" : FriendlyError(ex))}");
             }
         }
-        OnSubtitlesFlyoutOpening(this, EventArgs.Empty); // refresh the list
+        RefreshSubtitleChoices(); // the list now has "Your file", ticked
+        UpdateUnshareButton();
     }
 
     private void OnSubOffsetChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)

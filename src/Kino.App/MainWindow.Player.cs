@@ -58,10 +58,20 @@ public sealed partial class MainWindow
         }
     }
 
-    private void ApplyView()
+    private (ViewSettings View, double Aspect, double? Video)? _viewSent;
+
+    /// <summary>
+    /// Sends the picture settings for the video area's shape. <paramref name="onlyIfChanged"/>: the area changed size (or a
+    /// panel slide ended): sent only if the settings, the area's shape or the picture's shape differ from the last time, so a
+    /// slide's end sends them once, not twice (0.6.2).
+    /// </summary>
+    private void ApplyView(bool onlyIfChanged = false)
     {
         var v = CurrentView;
         double aspect = VideoArea.ActualHeight > 0 ? VideoArea.ActualWidth / VideoArea.ActualHeight : 16.0 / 9;
+        var sent = (v.Clamped(), Math.Round(aspect, 4), _player.VideoAspect);
+        if (onlyIfChanged && _viewSent == sent) return;
+        _viewSent = sent;
         _player.ApplyView(v, aspect);
         if (_session is { } s) s.Engine.PersonalOffsetMs = v.SyncOffsetMs; // applied inside the drift formula (§14.15)
     }

@@ -186,7 +186,6 @@ public sealed partial class MainWindow
             overlay.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             below = Math.Max(overlay.ActualHeight, overlay.DesiredSize.Height) + 8;
         }
-        VolumePopup.HorizontalOffset = origin.X + 16;
-        VolumePopup.VerticalOffset = origin.Y + 16 + top + below;
+        Place(VolumePopup, origin.X + 16, origin.Y + 16 + top + below);
     }
 }

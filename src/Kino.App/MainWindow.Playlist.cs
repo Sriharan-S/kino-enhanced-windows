@@ -41,6 +41,7 @@ public sealed partial class MainWindow
         UpdateRail();
         if (tab == PlaylistTab) RenderPlaylist();
         if (tab == ChatTab) ClearUnread();
+        UpdateChatGifs(); // the chat's GIFs play only while it is in view
     }
 
     /// <summary>The panel title: the open tab, with its count ("Viewers (2)", "Playlist (3) · 1 need attention").</summary>
@@ -592,7 +593,7 @@ public sealed partial class MainWindow
             Add("Remove from playlist", () => s.RemoveItemAsync(item.Id));
         }
         if (menu.Items.Count == 0) menu.Items.Add(new MenuFlyoutItem { Text = "No actions available", IsEnabled = false });
-        menu.ShowAt(anchor);
+        ShowMenu(menu, "playlist item", anchor);
     }
 
     /// <summary>Manually map an item to a file (§13.4 step 3). A mismatch only warns; it never blocks.</summary>

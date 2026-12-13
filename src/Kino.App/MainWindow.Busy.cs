@@ -80,8 +80,7 @@ public sealed partial class MainWindow
     {
         if (!BusyPopup.IsOpen && !_busyShown) return;
         var (x, y) = BusyFeedback.Centre(VideoArea.ActualWidth, VideoArea.ActualHeight, BusyBox.Width);
-        BusyPopup.HorizontalOffset = origin.X + x;
-        BusyPopup.VerticalOffset = origin.Y + y;
+        Place(BusyPopup, origin.X + x, origin.Y + y);
     }
 
     // ---- Buttons that start something slow -----------------------------------------------------------------

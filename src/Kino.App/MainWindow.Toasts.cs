@@ -112,12 +112,11 @@ public sealed partial class MainWindow
     private void LayoutToasts(Point origin, double bottomInset, double popsWidth = 0, double popsHeight = 0)
     {
         double width = Math.Min(ToastWidth, Math.Max(200, VideoArea.ActualWidth - 32));
-        ToastStack.Width = width;
+        if (ToastStack.Width != width) ToastStack.Width = width;
         ToastStack.Measure(new Size(width, double.PositiveInfinity));
         // Bottom centre; left of the chat pop-ups (bottom right) when they would overlap, above them only if there's no room.
         var (left, lift) = Kino.Core.Chat.ChatPops.ToastPlacement(VideoArea.ActualWidth, width, popsWidth, popsHeight);
-        ToastPopup.HorizontalOffset = origin.X + left;
-        ToastPopup.VerticalOffset = origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottomInset - lift - ToastStack.DesiredSize.Height);
+        Place(ToastPopup, origin.X + left, origin.Y + Math.Max(0, VideoArea.ActualHeight - 16 - bottomInset - lift - ToastStack.DesiredSize.Height));
     }
 
     private sealed record ToastTag(string Text, bool Sticky);

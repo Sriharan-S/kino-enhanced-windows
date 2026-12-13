@@ -380,7 +380,7 @@
                                 AutomationProperties.Name="Send a GIF" ToolTipService.ToolTip="Send a GIF">
                             <Button.Flyout>
                                 <Flyout x:Name="GifFlyout" ShouldConstrainToRootBounds="False" Placement="TopEdgeAlignedRight"
-                                        Opening="OnGifFlyoutOpening" Opened="OnGifFlyoutOpened">
+                                        Opening="OnGifFlyoutOpening" Opened="OnGifFlyoutOpened" Closed="OnGifFlyoutClosed">
                                     <Grid x:Name="GifPicker" RowSpacing="8">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
@@ -1063,6 +1063,13 @@
             <StackPanel x:Name="ChatPopStack" Spacing="6" SizeChanged="OnChatPopsSizeChanged" />
         </Popup>
 
+        <!-- Reactions over the bottom of the video (0.6.2, MainWindow.Chat.cs): one layer, opened once and left open while
+             overlays can show; each reaction is an element animated inside it. The band takes room only while some are
+             in flight (0 × 0 otherwise) and takes no clicks. -->
+        <Popup x:Name="ReactionPopup" ShouldConstrainToRootBounds="False" IsHitTestVisible="False">
+            <Canvas x:Name="ReactionBand" Width="0" Height="0" IsHitTestVisible="False" />
+        </Popup>
+
         <!-- Buffering or opening (0.6.1, MainWindow.Busy.cs): a small ring on a subtle dark circle in the middle of the video,
              after 300 ms (quick seeks don't flash it), "Buffering…" under it after 2 s; gone as soon as playback goes on. -->
         <Popup x:Name="BusyPopup" ShouldConstrainToRootBounds="False" IsHitTestVisible="False">
@@ -1303,7 +1310,11 @@
                                     <StackPanel Spacing="10" Width="300" Padding="0,0,12,0">
                                         <TextBlock Text="Audio" Style="{ThemeResource BodyStrongTextBlockStyle}" FontSize="16" />
                                         <TextBlock Text="Only on this PC" FontSize="12" Opacity="0.7" />
-                                        <RadioButtons x:Name="AudioTracks" Header="Track" SelectionChanged="OnAudioTrackChanged" />
+                                        <!-- Plain radio buttons ticked from what plays (0.6.2, TrackChoices): only a click acts. -->
+                                        <StackPanel x:Name="AudioTrackSection" Spacing="4">
+                                            <TextBlock Text="Track" />
+                                            <StackPanel x:Name="AudioTracks" XYFocusKeyboardNavigation="Enabled" AutomationProperties.Name="Audio track" />
+                                        </StackPanel>
                                         <TextBlock x:Name="AudioTracksHint" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <ToggleSwitch x:Name="YouTubeControlsSwitch" Header="YouTube's own controls (quality, captions)"
@@ -1331,7 +1342,10 @@
                                 <ScrollViewer x:Name="SubtitlesScroll" MaxHeight="560" VerticalScrollBarVisibility="Auto">
                                     <StackPanel Spacing="8" Width="320" Padding="0,0,12,0">
                                         <TextBlock Text="Subtitles" Style="{ThemeResource BodyStrongTextBlockStyle}" FontSize="16" />
-                                        <RadioButtons x:Name="SubSourceChoice" Header="Show" SelectionChanged="OnSubSourceChanged" />
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="Show" />
+                                            <StackPanel x:Name="SubSourceChoice" XYFocusKeyboardNavigation="Enabled" AutomationProperties.Name="Subtitles to show" />
+                                        </StackPanel>
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <Button Content="Load a file…" Click="OnLoadSubtitleClick" />
                                             <CheckBox x:Name="ShareSubBox" Content="Also share with viewers" />

@@ -60,13 +60,19 @@ public sealed partial class MainWindow
         _chromeTimer.Tick += OnChromeTick;
         _chromeTimer.Start();
 
-        foreach (var f in new FlyoutBase[] { PictureFlyout, SubtitlesFlyout, AudioFlyout, BoostFlyout, EmojiFlyout, ChaptersFlyout, GifFlyout })
+        foreach (var (f, name) in new (FlyoutBase, string)[]
+                 {
+                     (PictureFlyout, "Picture"), (SubtitlesFlyout, "Subtitles"), (AudioFlyout, "Audio"), (BoostFlyout, "Boost"),
+                     (EmojiFlyout, "emoji picker"), (ChaptersFlyout, "Chapters"), (GifFlyout, "GIF picker"),
+                 })
         {
-            f.Opened += (_, _) => { _openFlyouts++; Activity(); };
-            f.Closed += (_, _) => { _openFlyouts = Math.Max(0, _openFlyouts - 1); Activity(); };
+            // Opened and closed go to the log (0.6.2: the owner's crash came with the GIF picker open).
+            f.Opened += (_, _) => { _openFlyouts++; Kino.Core.Log.Info("ui", $"flyout opens: {name}"); Activity(); };
+            f.Closed += (_, _) => { _openFlyouts = Math.Max(0, _openFlyouts - 1); Kino.Core.Log.Info("ui", $"flyout closes: {name}"); Activity(); };
         }
-        TopBar.SizeChanged += (_, _) => { if (_fullscreen) LayoutOverlays(); };
-        TransportBar.SizeChanged += (_, _) => { if (_fullscreen) LayoutOverlays(); };
+        // Only a real change of the bars' height moves the overlays (LayoutOverlays changes nothing when nothing moved).
+        TopBar.SizeChanged += (_, e) => { if (_fullscreen && e.PreviousSize.Height != e.NewSize.Height) LayoutOverlays(); };
+        TransportBar.SizeChanged += (_, e) => { if (_fullscreen && e.PreviousSize.Height != e.NewSize.Height) LayoutOverlays(); };
         SeekSlider.SizeChanged += (_, _) => DrawChapters();
         TimeTextConverter.Label = ChapterAt;
         // The slider handles the pointer itself, so listen to handled events too.
@@ -164,7 +170,7 @@ public sealed partial class MainWindow
             OpenSidePanel(false);
             return;
         }
-        OpenSidePanel(true); // first: the chat box takes the focus on the tab change
+        OpenSidePanel(true, tab: tab); // first: the chat box takes the focus on the tab change
         if (SideTabs.SelectedItem != tab) SideTabs.SelectedItem = tab; // the tab change does the rest
         else if (tab == ChatTab) ClearUnread();
         if (tab == ViewersTab) RenderViewers();
@@ -192,10 +198,14 @@ public sealed partial class MainWindow
     /// <summary>Open, or opening (the state the tabs show, not the width this frame).</summary>
     private bool SidePanelOpen => (_panelAnimating ? _panelTo : SideColumn.Width.Value) > 0;
 
-    private void OpenSidePanel(bool open, bool animate = true)
+    /// <param name="tab">The tab it opens on, for the log (the tab changes just after).</param>
+    private void OpenSidePanel(bool open, bool animate = true, SelectorBarItem? tab = null)
     {
         double to = open ? SidePanelWidth : 0, from = SideColumn.Width.Value;
-        if (open != SidePanelOpen) Kino.Core.Log.Info("ui", open ? $"side panel opens: {(SideTabs.SelectedItem as SelectorBarItem)?.Text}" : "side panel closes");
+        if (open != SidePanelOpen) Kino.Core.Log.Info("ui", open ? $"side panel opens: {(tab ?? SideTabs.SelectedItem)?.Text}" : "side panel closes");
+        // Closing: what belongs to the panel goes before the slide starts (0.6.2): the GIF and emoji pickers, its menus and
+        // tooltips, and its GIFs stop playing, so nothing of it is left open or animating in a column that collapses.
+        if (!open && SidePanelOpen) HidePanelPopups();
         if (_panelAnimating && _panelTo == to && animate) return; // already on its way there
         var duration = Kino.Core.Ui.Motion.Duration(PanelMs, _animations && animate && !_closing && VideoArea.XamlRoot is not null);
         if (open) SidePanel.Visibility = Visibility.Visible;
@@ -205,6 +215,7 @@ public sealed partial class MainWindow
             SideColumn.Width = new GridLength(to);
             if (!open) SidePanel.Visibility = Visibility.Collapsed; // out of the tab order while folded
             UpdateRail();
+            UpdateChatGifs();
             return;
         }
         _panelFrom = from; // from wherever it is now, also mid-way through the other direction
@@ -216,6 +227,7 @@ public sealed partial class MainWindow
             CompositionTarget.Rendering += OnPanelFrame;
         }
         UpdateRail();
+        UpdateChatGifs();
     }
 
     private void OnPanelFrame(object? sender, object e)
@@ -245,8 +257,14 @@ public sealed partial class MainWindow
         StopPanelAnimation();
         SideColumn.Width = new GridLength(Math.Max(0, _panelTo));
         if (_panelTo == 0) SidePanel.Visibility = Visibility.Collapsed; // out of the tab order while folded
-        LayoutOverlays(); // once more without "live", and the picture settings for the final shape
-        if (_viewKey is not null) ApplyView(); // asynchronous in libmpv since 0.6.1: never waits for its video thread
+        LayoutOverlays(); // once more without "live"
+        // The picture settings for the final shape, once (0.6.2): after the layout of the last width, so the video area's
+        // SizeChanged (which also applies them) and this don't both send them. Asynchronous in libmpv since 0.6.1.
+        if (_viewKey is not null)
+            _ui.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                if (!_closing && _viewKey is not null && !_panelAnimating) ApplyView(onlyIfChanged: true);
+            });
     }
 
     private void StopPanelAnimation()
@@ -338,7 +356,8 @@ public sealed partial class MainWindow
     // ---- Audio (owner request 2026-12-13: the sound options moved here from "Picture and sound") -------------
 
     private bool _fillingAudio;
-    private readonly List<int> _audioTrackIds = [];
+    private IReadOnlyList<MediaTrack> _audioListed = [];
+    private int _audioCurrent = -1;
 
     /// <summary>
     /// The Audio flyout: the file's audio tracks (or, for YouTube, YouTube's own controls: its gear sets the quality, which
@@ -348,12 +367,10 @@ public sealed partial class MainWindow
     {
         FitFlyout(AudioScroll, AudioButton);
         _fillingAudio = true;
-        AudioTracks.Items.Clear();
-        _audioTrackIds.Clear();
         bool youTube = _ytActive && _yt is not null;
-        AudioTracks.Visibility = youTube ? Visibility.Collapsed : Visibility.Visible;
+        AudioTrackSection.Visibility = youTube ? Visibility.Collapsed : Visibility.Visible;
         YouTubeControlsSwitch.Visibility = youTube ? Visibility.Visible : Visibility.Collapsed;
-        string? hint;
+        string? hint = null;
         if (youTube)
         {
             YouTubeControlsSwitch.IsOn = _yt!.NativeControls;
@@ -361,18 +378,14 @@ public sealed partial class MainWindow
         }
         else
         {
-            var tracks = _player.Tracks("audio");
-            foreach (var t in tracks)
-            {
-                AudioTracks.Items.Add(t.Label);
-                _audioTrackIds.Add(t.Id);
-            }
-            AudioTracks.SelectedIndex = tracks.ToList().FindIndex(t => t.Selected);
-            AudioTracks.IsEnabled = tracks.Count > 1;
-            hint = tracks.Count == 0 ? "No audio track." : null;
+            RefreshAudioTracks();
+            if (_audioListed.Count == 0) hint = "No audio track.";
         }
-        AudioTracksHint.Text = hint ?? "";
-        AudioTracksHint.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
+        if (hint is not null || _switchingTo is null || !_switchingTo.StartsWith("audio ", StringComparison.Ordinal))
+        {
+            AudioTracksHint.Text = hint ?? "";
+            AudioTracksHint.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
+        }
 
         _syncingViewControls = true;
         SyncOffsetBox.Value = CurrentView.SyncOffsetMs;
@@ -388,11 +401,65 @@ public sealed partial class MainWindow
         _fillingAudio = false;
     }
 
-    private void OnAudioTrackChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>
+    /// The audio tracks as radio buttons ticked from what libmpv plays (<see cref="TrackChoices"/>, 0.6.2): the tick follows
+    /// what plays (also while the panel is open), the buttons are built again only when the tracks changed, and only a
+    /// click acts.
+    /// </summary>
+    private void RefreshAudioTracks()
     {
-        if (_fillingAudio) return;
-        int i = AudioTracks.SelectedIndex;
-        if (i >= 0 && i < _audioTrackIds.Count) SelectAudioTrack(_audioTrackIds[i]);
+        var tracks = _player.AllTracks.Where(t => t.Type == "audio").ToList();
+        int current = TrackChoices.AudioIndex(tracks);
+        _audioListed = tracks;
+        _audioCurrent = current;
+        ShowRadioList(AudioTracks, "audio-track", tracks.Select(t => t.Label).ToList(), TrackChoices.Signature(tracks.Select(t => $"{t.Id} {t.Label}")),
+            current, tracks.Count > 1, OnAudioTrackClick, ref _audioShown, ref _audioShownTick);
+    }
+
+    private string? _audioShown;
+    private int _audioShownTick = -1;
+
+    /// <summary>
+    /// A list of radio buttons with the one at <paramref name="current"/> ticked: built again only when its options
+    /// (<paramref name="options"/>) changed, else only the tick moves; only a click on one calls <paramref name="click"/>.
+    /// </summary>
+    private static void ShowRadioList(StackPanel list, string group, IReadOnlyList<string> labels, string options, int current, bool enabled,
+        RoutedEventHandler click, ref string? shown, ref int shownTick)
+    {
+        if (list.Children.Count != labels.Count) shown = null;
+        switch (TrackChoices.Update(shown, shownTick, options, current))
+        {
+            case ListUpdate.Rebuild:
+                list.Children.Clear();
+                for (int i = 0; i < labels.Count; i++)
+                {
+                    var b = new RadioButton { Content = labels[i], GroupName = group, IsChecked = i == current, Tag = i, IsEnabled = enabled };
+                    b.Click += click;
+                    list.Children.Add(b);
+                }
+                break;
+            case ListUpdate.Tick:
+                foreach (var b in list.Children.OfType<RadioButton>()) b.IsChecked = b.Tag is int i && i == current;
+                break;
+        }
+        shown = options;
+        shownTick = current;
+    }
+
+    private void OnAudioTrackClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: int i }) return;
+        if (_fillingAudio || !TrackChoices.ShouldApply(i, _audioCurrent, _audioListed.Count))
+        {
+            // Already playing (or not one of the options): nothing to do, and the tick stays on what plays.
+            _audioShownTick = int.MinValue;
+            RefreshAudioTracks();
+            return;
+        }
+        var track = _audioListed[i];
+        Kino.Core.Log.Info("use", $"audio choice: {TrackChoices.LogName(track)}");
+        _audioCurrent = _audioShownTick = i; // the button the click ticked
+        SelectAudioTrack(track.Id);
     }
 
     private void OnYouTubeControlsToggled(object sender, RoutedEventArgs e)
@@ -557,15 +624,18 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Fullscreen moves the bars into popups over the video (windowed popups draw above the video window), hides the
-    /// side panel and the app buttons. Windowed, the bars are rows above and below the video and always visible.
+    /// side panel and the app buttons. Windowed, the bars are rows above and below the video and always visible. Since
+    /// 0.6.2 (the owner's hitches and flashes on HDR) the two bar popups are opened once when fullscreen starts and stay
+    /// open until it ends: showing and hiding the bars fades their content and turns their clicks on and off, so no window
+    /// opens or closes over the video each time (each did, and Windows recomposed the video's swap chain).
     /// </summary>
     private void SetFullscreen(bool on)
     {
         if (on == _fullscreen) return;
         _fullscreen = on;
+        Kino.Core.Log.Info("ui", on ? "fullscreen on" : "fullscreen off");
         AppWindow.SetPresenter(on ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
-        _fade?.Stop();
-        _fade = null;
+        StopBarFades();
         if (on)
         {
             _sideWidthBeforeFullscreen = new GridLength(SidePanelOpen ? SidePanelWidth : 0);
@@ -578,9 +648,10 @@ public sealed partial class MainWindow
             TopBar.Visibility = TransportBar.Visibility = Visibility.Visible;
             TopBarPopup.Child = TopBar;
             BottomBarPopup.Child = TransportBar;
-            OpenGlowEdges(); // before the bars: windowed popups opened later are drawn above it
             _controlsShown = false;
             _bars.Enter(Environment.TickCount64);
+            LayoutOverlays();
+            TopBarPopup.IsOpen = BottomBarPopup.IsOpen = true; // once, for the whole of fullscreen
             ShowControls();
         }
         else
@@ -589,6 +660,9 @@ public sealed partial class MainWindow
             TopBarPopup.Child = BottomBarPopup.Child = null;
             CloseGlowEdges();
             TopBar.Width = TransportBar.Width = double.NaN;
+            TopBar.Opacity = TransportBar.Opacity = 1; // a fade may have left them hidden
+            TopBar.IsHitTestVisible = TransportBar.IsHitTestVisible = true;
+            TopBarPopup.IsHitTestVisible = BottomBarPopup.IsHitTestVisible = true;
             TopBar.Background = TransportBar.Background = (Brush)Root.Resources["PlayerBarBrush"];
             AppButtons.Visibility = Visibility.Visible;
             Root.Children.Add(TopBar);
@@ -609,16 +683,16 @@ public sealed partial class MainWindow
     /// <summary>A flat dark scrim (Kino uses no gradients), so the bars read over any video: black at 60%.</summary>
     private static SolidColorBrush Scrim() => new(Windows.UI.Color.FromArgb(153, 0, 0, 0));
 
-    /// <summary>Places the fullscreen bars over the top and bottom of the video. Called from <see cref="LayoutOverlays"/>.</summary>
+    /// <summary>Places the fullscreen bars over the top and bottom of the video (only what changed). From <see cref="LayoutOverlays"/>.</summary>
     private void LayoutBars(Point origin)
     {
         if (!_fullscreen) return;
         double width = VideoArea.ActualWidth;
-        TopBar.Width = TransportBar.Width = width;
-        TopBarPopup.HorizontalOffset = BottomBarPopup.HorizontalOffset = origin.X;
-        TopBarPopup.VerticalOffset = origin.Y;
+        if (TopBar.Width != width) TopBar.Width = width;
+        if (TransportBar.Width != width) TransportBar.Width = width;
         TransportBar.Measure(new Size(width, double.PositiveInfinity));
-        BottomBarPopup.VerticalOffset = origin.Y + VideoArea.ActualHeight - TransportBar.DesiredSize.Height;
+        Place(TopBarPopup, origin.X, origin.Y);
+        Place(BottomBarPopup, origin.X, origin.Y + VideoArea.ActualHeight - TransportBar.DesiredSize.Height);
         if (TopBar.ActualHeight > 0) _topBarHeight = TopBar.ActualHeight;
         if (TransportBar.DesiredSize.Height > 0) _bottomBarHeight = TransportBar.DesiredSize.Height;
     }
@@ -641,30 +715,59 @@ public sealed partial class MainWindow
         _videoHost.CursorHidden = false;
         if (_controlsShown || !_fullscreen) return;
         _controlsShown = true;
-        TopBarPopup.IsOpen = BottomBarPopup.IsOpen = true;
+        TopBar.IsHitTestVisible = TransportBar.IsHitTestVisible = true;
+        TopBarPopup.IsHitTestVisible = BottomBarPopup.IsHitTestVisible = true;
         LayoutOverlays();
-        Fade(1, Kino.Core.Ui.Motion.FastMs, Kino.Core.Ui.Motion.Decelerate, null);
+        Fade(1, Kino.Core.Ui.Motion.FastMs, Kino.Core.Ui.Motion.Decelerate);
     }
 
     private void HideControls()
     {
         _controlsShown = false;
         SeekPreviewPopup.IsOpen = false;
+        TopBar.IsHitTestVisible = TransportBar.IsHitTestVisible = false; // faded out: no clicks (their popups stay open)
+        TopBarPopup.IsHitTestVisible = BottomBarPopup.IsHitTestVisible = false;
         LayoutOverlays();
-        Fade(0, Kino.Core.Ui.Motion.NormalMs, Kino.Core.Ui.Motion.Accelerate, () =>
-        {
-            if (!_controlsShown) TopBarPopup.IsOpen = BottomBarPopup.IsOpen = false;
-        });
+        Fade(0, Kino.Core.Ui.Motion.NormalMs, Kino.Core.Ui.Motion.Accelerate);
     }
 
-    /// <summary>The fullscreen bars fade together (150 ms in, 200 ms out); with animations off they show or go at once.</summary>
-    private void Fade(double to, int ms, Kino.Core.Ui.CubicBezier curve, Action? done)
+    private Storyboard? _fadeBottom;
+
+    /// <summary>
+    /// The fullscreen bars fade together (150 ms in, 200 ms out) from wherever they are; with animations off they show or go
+    /// at once. Their popups stay open either way.
+    /// </summary>
+    private void Fade(double to, int ms, Kino.Core.Ui.CubicBezier curve)
     {
-        _fade?.Stop();
-        _fade = null;
-        Anim.Fade(TransportBar, to, ms, curve);
-        var sb = Anim.Fade(TopBar, to, ms, curve, () => { if (_fade is null || _fade.GetCurrentState() != ClockState.Active) done?.Invoke(); });
-        _fade = sb;
+        StopBarFades(); // each keeps the opacity it had reached, so a fade that turns round doesn't jump
+        Storyboard? top = null, bottom = null;
+        bottom = Anim.Fade(TransportBar, to, ms, curve, () => EndBarFade(TransportBar, bottom, to));
+        top = Anim.Fade(TopBar, to, ms, curve, () => EndBarFade(TopBar, top, to));
+        _fade = top;
+        _fadeBottom = bottom;
+    }
+
+    /// <summary>
+    /// A fade reached its end: the value becomes the bar's own and the storyboard lets go. A fade that was replaced or
+    /// stopped meanwhile (its end can arrive a frame late, e.g. after leaving fullscreen) changes nothing.
+    /// </summary>
+    private void EndBarFade(UIElement bar, Storyboard? story, double to)
+    {
+        if (story is not null && story != _fade && story != _fadeBottom) return;
+        bar.Opacity = to;
+        story?.Stop();
+    }
+
+    private void StopBarFades()
+    {
+        foreach (var (story, bar) in new[] { (_fade, (UIElement)TopBar), (_fadeBottom, TransportBar) })
+        {
+            if (story is null) continue;
+            double now = bar.Opacity; // the animated value showing now
+            story.Stop();
+            bar.Opacity = now;
+        }
+        _fade = _fadeBottom = null;
     }
 
     /// <summary>

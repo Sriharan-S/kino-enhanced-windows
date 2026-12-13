@@ -125,7 +125,7 @@ public sealed partial class MainWindow : Window
         {
             LayoutOverlays();
             // Fit width/height depend on the window shape; while the side panel slides, once at its end (OnPanelFrame).
-            if (_viewKey is not null && !_panelAnimating) ApplyView();
+            if (_viewKey is not null && !_panelAnimating) ApplyView(onlyIfChanged: true);
         };
         Root.SizeChanged += (_, _) => LayoutDialog();
         Root.Loaded += async (_, _) =>
@@ -240,6 +240,7 @@ public sealed partial class MainWindow : Window
         {
             if (_session != s) return;
             DropRemovedSharedChoices();
+            if (SubtitlesFlyout.IsOpen) RefreshSubtitleChoices();
             _ = RunSubtitleHooksAsync();
         });
         OnItemChanged(s.CurrentItem);
@@ -399,26 +400,46 @@ public sealed partial class MainWindow : Window
 
     // ---- Player UI --------------------------------------------------------------------------
 
-    /// <summary>Keeps the native video window and the overlay popup aligned with the XAML layout.</summary>
+    private bool _layingOut;
+
+    /// <summary>
+    /// Keeps the native video window and the overlay popups aligned with the XAML layout. Idempotent (0.6.2): a value is
+    /// written only when it changes, and a call from inside a call (a size change it caused) does nothing, so it can't feed
+    /// a layout cycle.
+    /// </summary>
     private void LayoutOverlays()
     {
-        if (VideoArea.XamlRoot is null || _closing) return;
+        if (VideoArea.XamlRoot is null || _closing || _layingOut) return;
+        _layingOut = true;
+        try { LayoutOverlaysNow(); }
+        finally { _layingOut = false; }
+    }
+
+    /// <summary>Moves a popup only if it isn't there already (no work, and nothing for a layout to react to).</summary>
+    private static void Place(Popup popup, double x, double y)
+    {
+        if (popup.HorizontalOffset != x) popup.HorizontalOffset = x;
+        if (popup.VerticalOffset != y) popup.VerticalOffset = y;
+    }
+
+    private void LayoutOverlaysNow()
+    {
         double scale = VideoArea.XamlRoot.RasterizationScale;
         Point origin = VideoArea.TransformToVisual(null).TransformPoint(new Point(0, 0));
 
-        // While the side panel slides this runs once per frame (the column width changes once per frame): the video window is
-        // moved without copying its old pixels, which libmpv redraws anyway (MainWindow.Chrome.cs, OpenSidePanel).
+        // While the side panel slides this runs once per frame (the column width changes once per frame). The video window is
+        // moved only when its place or size changed (0.6.2: not on each show or hide of the fullscreen bars), without copying
+        // its old pixels, which libmpv redraws anyway (VideoHost.SetBounds).
         _videoHost.SetBounds(
             (int)Math.Round(origin.X * scale), (int)Math.Round(origin.Y * scale),
-            (int)Math.Round(VideoArea.ActualWidth * scale), (int)Math.Round(VideoArea.ActualHeight * scale), live: _panelAnimating);
+            (int)Math.Round(VideoArea.ActualWidth * scale), (int)Math.Round(VideoArea.ActualHeight * scale));
 
         LayoutBars(origin);
         LayoutGlow(origin);
         var (top, bottom) = BarInsets(); // fullscreen bars, while shown
-        OverlayPopup.HorizontalOffset = origin.X + 16;
-        OverlayPopup.VerticalOffset = origin.Y + 16 + top;
-        NoticePopup.HorizontalOffset = origin.X + Math.Max(16, VideoArea.ActualWidth / 2 - 170);
-        NoticePopup.VerticalOffset = origin.Y + 24 + top;
+        Place(OverlayPopup, origin.X + 16, origin.Y + 16 + top);
+        Place(NoticePopup, origin.X + Math.Max(16, VideoArea.ActualWidth / 2 - 170), origin.Y + 24 + top);
+        LayoutReactions(origin, bottom); // the band along the bottom
         var pops = LayoutChatPops(origin, bottom); // bottom right
         LayoutToasts(origin, bottom, pops.Width, pops.Height);
         LayoutVolumePopup(); // top left, below the sync overlay
