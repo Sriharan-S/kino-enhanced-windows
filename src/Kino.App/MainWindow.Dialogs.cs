@@ -140,6 +140,7 @@ public sealed partial class MainWindow
         if (!on)
         {
             NoticePopup.IsOpen = false;
+            VolumePopup.IsOpen = false;
             StopGlow();
         }
         else if (_session is not null) RenderNotice();
