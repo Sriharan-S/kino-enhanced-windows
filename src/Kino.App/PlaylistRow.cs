@@ -60,4 +60,7 @@ public sealed class PlaylistRow
     public string AccessibleName { get; }
 
     public static string Format(double seconds) => PlaylistLine.Short(seconds);
+
+    /// <summary>What a screen reader says for the list item.</summary>
+    public override string ToString() => AccessibleName;
 }

@@ -27,6 +27,9 @@ public sealed partial class ChapterItem(ChapterRow row, bool current) : INotifyP
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>What a screen reader says for the list item.</summary>
+    public override string ToString() => Row.AccessibleName;
 }
 
 /// <summary>

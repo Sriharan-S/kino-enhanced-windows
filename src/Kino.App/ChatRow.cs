@@ -61,6 +61,9 @@ public sealed class ChatRow
     public Visibility GifVisibility { get; } = Visibility.Collapsed;
     public string AccessibleName { get; }
 
+    /// <summary>What a screen reader says for the list item.</summary>
+    public override string ToString() => AccessibleName;
+
     /// <summary>A size of the GIF's own shape within <paramref name="maxW"/> × <paramref name="maxH"/>, or the box when unknown.</summary>
     public static (double Width, double Height) Fit(int? width, int? height, double maxW, double maxH)
     {
