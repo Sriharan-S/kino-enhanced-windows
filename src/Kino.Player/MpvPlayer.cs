@@ -141,6 +141,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         _tracks = [];
         _chapterList = [];
         _videoLogged = null; // the next file's picture is logged even if it is the same
+        _jumps.Reset(); // a new file starts where it starts, not where the last one was
         _audioFallback.Reset();
         _source = pathOrUrl;
         _opening = _awaitingStart = true;
@@ -154,7 +155,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     {
         if (paused != _paused) Diag.Add("player", $"{(paused ? "pause" : "play")} at {LastPosition:0.000}");
         _paused = paused; // optimistic; the observed property confirms it shortly after
-        _jumps.SetPaused(paused, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
+        _jumps.SetPaused(paused || _pausedForCache, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
         SetAsync("pause", paused ? "yes" : "no");
     }
 
@@ -624,12 +625,13 @@ public sealed class MpvPlayer : IDisposable, IPlayback
             case Prop.Speed: SpeedChanged?.Invoke(ReadDouble(p.Data)); break;
             case Prop.Pause:
                 _paused = Marshal.ReadInt32(p.Data) != 0;
-                _jumps.SetPaused(_paused, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
+                _jumps.SetPaused(_paused || _pausedForCache, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
                 PausedChanged?.Invoke(_paused); BusyChanged?.Invoke(); break;
             case Prop.PausedForCache:
                 bool cache = Marshal.ReadInt32(p.Data) != 0;
                 if (cache != _pausedForCache) Log.Info("player", cache ? $"waiting for data (cache) at {LastPosition:0.0}" : "data arrived: playing on");
                 _pausedForCache = cache;
+                _jumps.SetPaused(_paused || _pausedForCache, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency); // a stall isn't time played
                 BufferingChanged?.Invoke(_pausedForCache);
                 BusyChanged?.Invoke();
                 break;

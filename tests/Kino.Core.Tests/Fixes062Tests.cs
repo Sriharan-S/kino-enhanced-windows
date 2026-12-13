@@ -210,6 +210,20 @@ public class Fixes062Tests
     }
 
     [Fact]
+    public void AWaitForDataOrANewFileIsNotAJump()
+    {
+        var jumps = new JumpWatch();
+        jumps.SetPaused(false, 0);
+        Assert.Null(jumps.Sample(50, 0, commanded: false));
+        jumps.SetPaused(true, 0.1);   // waiting for data (paused-for-cache counts as paused)
+        jumps.SetPaused(false, 8.1);  // data arrived 8 s later
+        Assert.Null(jumps.Sample(50.3, 8.4, commanded: false));
+        jumps.Reset();                // another file
+        Assert.Null(jumps.Sample(0.1, 30, commanded: false));
+        Assert.Null(jumps.Sample(0.6, 30.5, commanded: false));
+    }
+
+    [Fact]
     public void AJumpTheKinoDidntAskForIsStillSeen()
     {
         var jumps = new JumpWatch();

@@ -4,7 +4,8 @@ namespace Kino.Core.Media;
 /// Notices a jump the player made by itself (the sign of the 0:00-and-back reports): the position moved more than
 /// <see cref="Threshold"/> s from where it should be, with no seek or load from Kino just before. Since 0.6.2 the
 /// clock restarts when the player pauses or plays: before, pressing Play after a pause counted the whole pause as time
-/// played, and every play was logged as a jump. Thread-safe (positions come on libmpv's thread, Play from the UI).
+/// played, and every play was logged as a jump; a wait for data (paused-for-cache) counts as paused, and a new file starts
+/// afresh. Thread-safe (positions come on libmpv's thread, Play from the UI).
 /// </summary>
 public sealed class JumpWatch
 {
@@ -42,6 +43,12 @@ public sealed class JumpWatch
             _lastAt = now;
             return from;
         }
+    }
+
+    /// <summary>A new file: no position to compare with until it reports one.</summary>
+    public void Reset()
+    {
+        lock (_gate) _lastPos = double.NaN;
     }
 
     /// <summary>Paused, as last set.</summary>
