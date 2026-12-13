@@ -55,6 +55,7 @@ public sealed partial class MainWindow
                 _syncLog?.Dispose();
                 _syncLog = null;
             })
+            .Add("chapter pictures", StopChapterPictures)
             .Add("pop-ups", CloseAllPopups)
             .Add("media keys", DisposeMediaControls)
             .Add("video window", _videoHost.PrepareForShutdown)
@@ -91,7 +92,7 @@ public sealed partial class MainWindow
         ClearReactions();
         ChatPopStack.Children.Clear();
         ToastStack.Children.Clear();
-        foreach (var p in new[] { OverlayPopup, NoticePopup, ToastPopup, ChatPopPopup, DropPopup, TopBarPopup, BottomBarPopup, SeekPreviewPopup, DialogPopup })
+        foreach (var p in new[] { OverlayPopup, NoticePopup, ToastPopup, ChatPopPopup, DropPopup, TopBarPopup, BottomBarPopup, SeekPreviewPopup, DialogPopup, VolumePopup })
             p.IsOpen = false;
         foreach (var p in _glowEdges) if (p is not null) p.IsOpen = false;
         if (Root.XamlRoot is { } root)

@@ -25,17 +25,19 @@ namespace Kino;
 /// </summary>
 public sealed partial class MainWindow
 {
-    /// <summary>Fullscreen controls hide after this long without mouse or keyboard input, while playing (C-23.3.6).</summary>
-    private const int HideControlsAfterMs = 3000;
-
     /// <summary>A click on the video toggles play after this delay, unless it turns out to be a double-click.</summary>
     private const int ClickDelayMs = 300;
 
     private DispatcherQueueTimer? _chromeTimer;
     private DispatcherQueueTimer? _clickTimer;
     private bool _controlsShown = true;
-    private long _lastActivity;
     private POINT _lastCursor;
+
+    /// <summary>The fullscreen bars' and pointer's rules (owner request 2026-12-13): hot zones at the edges, not any move.</summary>
+    private readonly Kino.Core.Ui.FullscreenBars _bars = new();
+
+    /// <summary>The bars' heights when last shown: the hot zones while they're hidden.</summary>
+    private double _topBarHeight = 52, _bottomBarHeight = 96;
     private Storyboard? _fade;
     private int _openFlyouts;
     private bool? _shownPlaying;
@@ -57,7 +59,7 @@ public sealed partial class MainWindow
         _chromeTimer.Tick += OnChromeTick;
         _chromeTimer.Start();
 
-        foreach (var f in new FlyoutBase[] { PictureFlyout, SubtitlesFlyout, AudioMenu, BoostFlyout, EmojiFlyout })
+        foreach (var f in new FlyoutBase[] { PictureFlyout, SubtitlesFlyout, AudioFlyout, BoostFlyout, EmojiFlyout, ChaptersFlyout, GifFlyout })
         {
             f.Opened += (_, _) => { _openFlyouts++; Activity(); };
             f.Closed += (_, _) => { _openFlyouts = Math.Max(0, _openFlyouts - 1); Activity(); };
@@ -78,7 +80,6 @@ public sealed partial class MainWindow
         foreach (var el in new UIElement[] { Root, TopBar, TransportBar }) el.AddHandler(UIElement.PreviewKeyDownEvent, keys, false);
 
         UpdatePlayPause();
-        UpdateVolumeIcon();
         UpdateSessionChrome();
     }
 
@@ -309,44 +310,75 @@ public sealed partial class MainWindow
         ToolTipService.SetToolTip(PlayPauseButton, $"{label} (Space or K)");
     }
 
-    private void UpdateVolumeIcon()
-    {
-        double v = VolumeSlider.Value;
-        IconPath.SetIcon(VolumeIcon, _muted || v <= 0 ? "VolumeMuted" : v < 50 ? "VolumeLow" : "VolumeHigh");
-        string label = _muted ? "Unmute" : "Mute";
-        AutomationProperties.SetName(MuteToggle, label);
-        ToolTipService.SetToolTip(MuteToggle, $"{label} (M)");
-    }
-
     private void OnBack10Click(object sender, RoutedEventArgs e) => SeekBy(-10);
 
     private void OnForward10Click(object sender, RoutedEventArgs e) => SeekBy(10);
 
-    private void OnAudioMenuOpening(object sender, object e)
+    // ---- Audio (owner request 2026-12-13: the sound options moved here from "Picture and sound") -------------
+
+    private bool _fillingAudio;
+    private readonly List<int> _audioTrackIds = [];
+
+    /// <summary>
+    /// The Audio flyout: the file's audio tracks (or, for YouTube, YouTube's own controls: its gear sets the quality, which
+    /// other apps can't), the personal sync offset (a sound matter: +200 ms for Bluetooth headphones), and what boost means.
+    /// </summary>
+    private void OnAudioFlyoutOpening(object sender, object e)
     {
-        AudioMenu.Items.Clear();
-        var tracks = _ytActive ? [] : _player.Tracks("audio");
-        if (_ytActive && _yt is { } yt)
+        FitFlyout(AudioScroll, AudioButton);
+        _fillingAudio = true;
+        AudioTracks.Items.Clear();
+        _audioTrackIds.Clear();
+        bool youTube = _ytActive && _yt is not null;
+        AudioTracks.Visibility = youTube ? Visibility.Collapsed : Visibility.Visible;
+        YouTubeControlsSwitch.Visibility = youTube ? Visibility.Visible : Visibility.Collapsed;
+        string? hint;
+        if (youTube)
         {
-            // Quality: YouTube doesn't let other apps set it, but its own gear can, so offer YouTube's controls.
-            var native = new ToggleMenuFlyoutItem { Text = "Show YouTube's controls (quality, captions)", IsChecked = yt.NativeControls };
-            native.Click += (_, _) =>
+            YouTubeControlsSwitch.IsOn = _yt!.NativeControls;
+            hint = "YouTube picks the sound track itself. Its own controls set the quality and captions.";
+        }
+        else
+        {
+            var tracks = _player.Tracks("audio");
+            foreach (var t in tracks)
             {
-                yt.SetNativeControls(native.IsChecked);
-                YouTubeView.IsHitTestVisible = native.IsChecked;
-            };
-            AudioMenu.Items.Add(native);
-            return;
+                AudioTracks.Items.Add(t.Label);
+                _audioTrackIds.Add(t.Id);
+            }
+            AudioTracks.SelectedIndex = tracks.ToList().FindIndex(t => t.Selected);
+            AudioTracks.IsEnabled = tracks.Count > 1;
+            hint = tracks.Count == 0 ? "No audio track." : null;
         }
-        if (tracks.Count == 0)
-            AudioMenu.Items.Add(new MenuFlyoutItem { Text = "No audio track", IsEnabled = false });
-        foreach (var t in tracks)
-        {
-            var item = new RadioMenuFlyoutItem { Text = t.Label, GroupName = "audio", IsChecked = t.Selected, IsEnabled = tracks.Count > 1 };
-            int id = t.Id;
-            item.Click += (_, _) => _player.SelectAudio(id);
-            AudioMenu.Items.Add(item);
-        }
+        AudioTracksHint.Text = hint ?? "";
+        AudioTracksHint.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
+
+        _syncingViewControls = true;
+        SyncOffsetBox.Value = CurrentView.SyncOffsetMs;
+        SyncOffsetBox.IsEnabled = _session is not null;
+        SyncOffsetHint.Text = _session is null
+            ? "In a screen, this plays you a little later (+) or earlier (−) than the others, e.g. +200 for Bluetooth headphones."
+            : "Plays you a little later (+) or earlier (−) than the others, e.g. +200 for Bluetooth headphones.";
+        _syncingViewControls = false;
+
+        BoostExplainText.Text = _boostAccepted
+            ? "Boost is on for this session: the volume goes up to 200%. Above 100% can distort the sound and, with headphones, harm your hearing; keep your system volume low."
+            : "The volume goes past 100% up to 200% for quiet videos. Kino asks first, once each time it starts: above 100% can distort the sound and, with headphones, harm your hearing.";
+        _fillingAudio = false;
+    }
+
+    private void OnAudioTrackChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fillingAudio) return;
+        int i = AudioTracks.SelectedIndex;
+        if (i >= 0 && i < _audioTrackIds.Count) _player.SelectAudio(_audioTrackIds[i]);
+    }
+
+    private void OnYouTubeControlsToggled(object sender, RoutedEventArgs e)
+    {
+        if (_fillingAudio || _yt is not { } yt) return;
+        yt.SetNativeControls(YouTubeControlsSwitch.IsOn);
+        YouTubeView.IsHitTestVisible = YouTubeControlsSwitch.IsOn;
     }
 
     // ---- Seek bar preview (C-12.4) ---------------------------------------------------------------------
@@ -387,6 +419,7 @@ public sealed partial class MainWindow
     {
         _chapters = _ytActive ? [] : _player.Chapters();
         DrawChapters();
+        OnChaptersLoaded();
     }
 
     private SolidColorBrush? _tickBrush;
@@ -520,6 +553,7 @@ public sealed partial class MainWindow
             BottomBarPopup.Child = TransportBar;
             OpenGlowEdges(); // before the bars: windowed popups opened later are drawn above it
             _controlsShown = false;
+            _bars.Enter(Environment.TickCount64);
             ShowControls();
         }
         else
@@ -558,22 +592,25 @@ public sealed partial class MainWindow
         TopBarPopup.VerticalOffset = origin.Y;
         TransportBar.Measure(new Size(width, double.PositiveInfinity));
         BottomBarPopup.VerticalOffset = origin.Y + VideoArea.ActualHeight - TransportBar.DesiredSize.Height;
+        if (TopBar.ActualHeight > 0) _topBarHeight = TopBar.ActualHeight;
+        if (TransportBar.DesiredSize.Height > 0) _bottomBarHeight = TransportBar.DesiredSize.Height;
     }
 
     /// <summary>How much of the video's top and bottom the fullscreen bars cover now (overlays move clear of them).</summary>
     private (double Top, double Bottom) BarInsets() =>
         _fullscreen && _controlsShown ? (TopBar.ActualHeight, TransportBar.DesiredSize.Height) : (0, 0);
 
-    /// <summary>Mouse movement or a key: show the controls and restart the hide countdown.</summary>
+    /// <summary>A key, a click on the video, a flyout or dialog opening or closing: show the bars and restart the countdown.</summary>
     private void Activity()
     {
-        _lastActivity = Environment.TickCount64;
-        if (_fullscreen && !_controlsShown) ShowControls();
+        if (!_fullscreen) return;
+        _bars.Wake(Environment.TickCount64);
+        _videoHost.CursorHidden = false;
+        if (!_controlsShown) ShowControls();
     }
 
     private void ShowControls()
     {
-        _lastActivity = Environment.TickCount64;
         _videoHost.CursorHidden = false;
         if (_controlsShown || !_fullscreen) return;
         _controlsShown = true;
@@ -585,7 +622,6 @@ public sealed partial class MainWindow
     private void HideControls()
     {
         _controlsShown = false;
-        _videoHost.CursorHidden = true;
         SeekPreviewPopup.IsOpen = false;
         LayoutOverlays();
         Fade(0, Kino.Core.Ui.Motion.NormalMs, Kino.Core.Ui.Motion.Accelerate, () =>
@@ -604,33 +640,32 @@ public sealed partial class MainWindow
         _fade = sb;
     }
 
-    /// <summary>Every 200 ms: keep libmpv's windows from taking the mouse; in fullscreen, watch the pointer and hide when idle.</summary>
+    /// <summary>
+    /// Every 200 ms: keep libmpv's windows from taking the mouse; in fullscreen, watch the pointer. Moving it over the picture
+    /// shows the pointer but not the bars; only the hot zones at the top and bottom edges (as tall as the bars) show both
+    /// bars, and they fade 3 s after the pointer leaves them (<see cref="Kino.Core.Ui.FullscreenBars"/>).
+    /// </summary>
     private void OnChromeTick(DispatcherQueueTimer sender, object args)
     {
         if (_closing) return;
         _videoHost.ReleaseChildInput();
         _awake.Update(IsPlaying); // only calls Windows when it changes
+        HdrTick();
+        if (_page == Page.Lobby && _session is null) MaybeOfferUpdate(); // waits for the home page with nothing playing
         if (!_fullscreen) return;
-        // Paused (by anyone, from anywhere): the bars come back and stay, as on the web (§15.4).
-        if (!_controlsShown && !IsPlaying && _page == Page.Video)
-        {
-            ShowControls();
-            return;
-        }
         bool known = GetCursorPos(out var pt); // fails on a locked or disconnected desktop: then nothing moved
-        if (known && (pt.X != _lastCursor.X || pt.Y != _lastCursor.Y))
-        {
-            _lastCursor = pt;
-            Activity();
-            return;
-        }
-        if (_controlsShown && Environment.TickCount64 - _lastActivity > HideControlsAfterMs
-            && IsPlaying && _openFlyouts == 0 && _page == Page.Video && _dialog == DialogKind.None && !(known && PointerOverBars(pt)))
-            HideControls();
+        bool moved = known && (pt.X != _lastCursor.X || pt.Y != _lastCursor.Y);
+        if (moved) _lastCursor = pt;
+        bool holding = _openFlyouts > 0 || _page != Page.Video || _dialog != DialogKind.None;
+        // Paused (by anyone, from anywhere): the bars come back and stay, as on the web (§15.4).
+        var change = _bars.Tick(new Kino.Core.Ui.PointerSample(known, moved, known && PointerInHotZone(pt)), Environment.TickCount64, IsPlaying, holding);
+        if (change == Kino.Core.Ui.BarsChange.Show) ShowControls();
+        else if (change == Kino.Core.Ui.BarsChange.Hide) HideControls();
+        _videoHost.CursorHidden = _bars.CursorHidden;
     }
 
-    /// <summary>The pointer rests on a bar (in screen pixels): keep them up while it's there.</summary>
-    private bool PointerOverBars(POINT screen)
+    /// <summary>The pointer (in screen pixels) is in a hot zone: the top or bottom band of the video, as tall as that bar.</summary>
+    private bool PointerInHotZone(POINT screen)
     {
         if (VideoArea.XamlRoot is null) return false;
         var client = new POINT();
@@ -638,9 +673,7 @@ public sealed partial class MainWindow
         double scale = VideoArea.XamlRoot.RasterizationScale;
         Point o = VideoArea.TransformToVisual(null).TransformPoint(new Point(0, 0));
         double x = (screen.X - client.X) / scale - o.X, y = (screen.Y - client.Y) / scale - o.Y;
-        if (x < 0 || x > VideoArea.ActualWidth) return false;
-        var (top, bottom) = (TopBar.ActualHeight, TransportBar.ActualHeight);
-        return (y >= 0 && y <= top) || (y >= VideoArea.ActualHeight - bottom && y <= VideoArea.ActualHeight);
+        return Kino.Core.Ui.FullscreenBars.InHotZone(x, y, VideoArea.ActualWidth, VideoArea.ActualHeight, _topBarHeight, _bottomBarHeight);
     }
 
     // ---- Keyboard shortcuts (C-12.7) --------------------------------------------------------------------
@@ -664,10 +697,8 @@ public sealed partial class MainWindow
         {
             case ShortcutAction.TogglePlay: OnPlayPauseClick(this, new RoutedEventArgs()); break;
             case ShortcutAction.Seek: SeekKey(shortcut.Seconds, e.KeyStatus.WasKeyDown); break;
-            case ShortcutAction.VolumeUp:
-                VolumeSlider.Value = Math.Min(VolumeSlider.Value + Shortcuts.VolumeStep, _prefs.BoostAccepted ? 200 : 100);
-                break;
-            case ShortcutAction.VolumeDown: VolumeSlider.Value = Math.Max(VolumeSlider.Value - Shortcuts.VolumeStep, 0); break;
+            case ShortcutAction.VolumeUp: NudgeVolume(1); break;
+            case ShortcutAction.VolumeDown: NudgeVolume(-1); break;
             case ShortcutAction.ToggleMute: SetMuted(!_muted); break;
             case ShortcutAction.ToggleFullscreen: SetFullscreen(!_fullscreen); break;
             case ShortcutAction.ExitFullscreen: SetFullscreen(false); break;

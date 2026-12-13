@@ -37,10 +37,42 @@ public sealed partial class MainWindow
         _subsReady = true;
     }
 
+    /// <summary>Another track shown (or none): a picture track is sized by scale, text by its font size; the panel's options follow.</summary>
+    private void OnSubtitleCodecChanged()
+    {
+        if (_closing) return;
+        ApplySubStyle();
+        if (SubtitlesFlyout.IsOpen) UpdateSubOptions();
+    }
+
+    /// <summary>The look and timing, with the shown track's kind (a picture track's size is libmpv's sub-scale).</summary>
+    private void ApplySubStyle() => _player.ApplySubtitleStyle(_prefs.Subtitles, CurrentSubOffset, _player.PictureSubtitles);
+
+    /// <summary>
+    /// Only what applies now is enabled (owner request 2026-12-13, <see cref="SubtitleOptions"/>), with the reason under
+    /// "Only on this PC": no subtitles shown, the timing and look are off; a picture track (PGS, VobSub) keeps its size,
+    /// position and timing; YouTube has the whole panel off (its button is disabled).
+    /// </summary>
+    private void UpdateSubOptions()
+    {
+        bool showing = !_ytActive && _player.SubtitlesShown;
+        bool picture = showing && _player.PictureSubtitles;
+        var o = SubtitleOptions.For(_ytActive, showing, picture);
+        SubPictureHint.Text = o.Reason ?? "";
+        SubPictureHint.Visibility = o.Reason is null ? Visibility.Collapsed : Visibility.Visible;
+        SubOffsetBox.IsEnabled = o.Timing && _viewKey is not null;
+        SubFontBox.IsEnabled = SubColourBox.IsEnabled = SubOutlineSlider.IsEnabled = SubBackgroundSwitch.IsEnabled = o.Text;
+        SubOutlineColourBox.IsEnabled = o.Text && !_prefs.Subtitles.Background; // the box replaces the outline
+        SubBoxOpacitySlider.IsEnabled = o.Text && _prefs.Subtitles.Background;
+        SubSizeSlider.IsEnabled = o.Size;
+        SubPositionSlider.IsEnabled = o.Position;
+        SubSizeSlider.Header = picture ? "Size (scales the pictures)" : "Size";
+    }
+
     /// <summary>After a file loads: re-apply style, offset and this item's choice (external tracks vanish on reload).</summary>
     private async Task ApplySubtitlesAsync()
     {
-        _player.ApplySubtitleStyle(_prefs.Subtitles, CurrentSubOffset);
+        ApplySubStyle();
         if (SubKey is { } key && _subChoices.TryGetValue(key, out var choice)) await ApplyChoiceAsync(choice);
     }
 
@@ -120,22 +152,17 @@ public sealed partial class MainWindow
         ShareSubBox.Visibility = canShare ? Visibility.Visible : Visibility.Collapsed;
         UpdateUnshareButton();
 
-        // A picture track (PGS, VobSub) ignores the look below: say so instead of letting the controls seem broken.
-        bool picture = !_ytActive && SubtitleStyle.IsPictureCodec(_player.GetString("current-tracks/sub/codec"));
-        SubPictureHint.Visibility = picture ? Visibility.Visible : Visibility.Collapsed;
-
         var st = _prefs.Subtitles.Clamped();
         SubOffsetBox.Value = CurrentSubOffset;
-        SubOffsetBox.IsEnabled = _viewKey is not null;
         SubFontBox.SelectedIndex = Math.Max(0, Array.IndexOf(SubtitleStyle.Fonts, st.Font));
         SubColourBox.SelectedIndex = Math.Max(0, Array.FindIndex(SubtitleStyle.Colours, x => x.Hex == st.Colour));
         SubOutlineColourBox.SelectedIndex = Math.Max(0, Array.FindIndex(SubtitleStyle.OutlineColours, x => x.Hex == st.OutlineColour));
-        SubOutlineColourBox.IsEnabled = !st.Background; // the box replaces the outline
         SubSizeSlider.Value = st.Size;
         SubOutlineSlider.Value = st.Outline;
         SubBackgroundSwitch.IsOn = st.Background;
         SubBoxOpacitySlider.Value = st.BackgroundOpacity * 100;
         SubPositionSlider.Value = st.Position;
+        UpdateSubOptions();
         _fillingSubs = false;
     }
 
@@ -148,6 +175,7 @@ public sealed partial class MainWindow
         if (_subOptions[i] is SubOwn picked) _ownSubs[key] = picked.Path; // "Next to the video" becomes your file
         UpdateUnshareButton();
         await ApplyChoiceAsync(_subOptions[i]);
+        UpdateSubOptions();
     }
 
     /// <summary>The subtitle file named after the video in its folder (C-17.2), for a local file only.</summary>
@@ -224,7 +252,7 @@ public sealed partial class MainWindow
         _prefs.SubtitleOffsets[_viewKey] = Math.Round(args.NewValue);
         if (args.NewValue == 0) _prefs.SubtitleOffsets.Remove(_viewKey);
         _prefs.Save(_prefsFile);
-        _player.ApplySubtitleStyle(_prefs.Subtitles, CurrentSubOffset);
+        ApplySubStyle();
     }
 
     private void OnSubStyleChanged(object sender, object e)
@@ -242,8 +270,8 @@ public sealed partial class MainWindow
             Position = SubPositionSlider.Value,
         }.Clamped();
         _prefs.Save(_prefsFile);
-        SubOutlineColourBox.IsEnabled = !_prefs.Subtitles.Background;
-        _player.ApplySubtitleStyle(_prefs.Subtitles, CurrentSubOffset);
+        UpdateSubOptions();
+        ApplySubStyle();
     }
 
     /// <summary>Test hooks (--sub, --sub-share, --sub-pick shared).</summary>

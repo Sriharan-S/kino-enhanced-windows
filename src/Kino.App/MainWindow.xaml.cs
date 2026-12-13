@@ -72,7 +72,8 @@ public sealed partial class MainWindow : Window
         NameBox.Text = options.NameGiven ? options.Name : _prefs.DisplayName ?? options.Name;
         NameBox.LostFocus += (_, _) => SaveName();
         InitHome();
-        double volume = options.Volume ?? _prefs.Volume;
+        // Never boosted at start: boost needs this session's warning (VolumeRules); --volume (tests) as given, up to 100%.
+        double volume = VolumeRules.AtStart(options.Volume ?? _prefs.Volume);
         VolumeSlider.Value = volume;
 
         _videoHost = new VideoHost(_hwnd);
@@ -100,9 +101,12 @@ public sealed partial class MainWindow : Window
             UpdatePlayPause(); // libmpv reports "pause" only when it changes; a solo file starts already unpaused
         });
         _player.Error += msg => _ui.TryEnqueue(() => OnPlayerError(msg));
+        _player.SubtitleCodecChanged += _ => _ui.TryEnqueue(OnSubtitleCodecChanged);
 
         SeekSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _seekDragging = true), true);
         InitChrome();
+        InitVolume();
+        InitHdr();
         InitFileDrop();
         InitMediaControls();
 
@@ -117,6 +121,7 @@ public sealed partial class MainWindow : Window
         {
             Root.XamlRoot.Changed += (_, _) => ApplyMinimumSize(Root.XamlRoot.RasterizationScale); // moved to another display
             LayoutOverlays();
+            _volumeReady = true;
             bool direct = _opt.Media is not null || _opt.Create is not null || _opt.Join is not null || _opt.Invite is not null;
             ShowLobby(!direct);
             _ = CheckForUpdatesAsync();
@@ -391,14 +396,37 @@ public sealed partial class MainWindow : Window
         NoticePopup.VerticalOffset = origin.Y + 24 + top;
         var pops = LayoutChatPops(origin, bottom); // bottom right
         LayoutToasts(origin, bottom, pops.Width, pops.Height);
+        LayoutVolumePopup(); // top left, below the sync overlay
     }
 
     private void OnPosition(double pos)
     {
         if (!_seekDragging) SeekSlider.Value = Math.Min(pos, SeekSlider.Maximum);
         if (SeekPreviewPopup.IsOpen && _seekHover is null) UpdateSeekPreview(); // the focused value moved
-        ElapsedText.Text = TimeTextConverter.Format(pos);
+        _position = pos;
+        ElapsedText.Text = TimeText.Left(pos, _duration, _prefs.ShowRemaining);
         TotalText.Text = TimeTextConverter.Format(_duration);
+        UpdateCurrentChapter();
+    }
+
+    private double _position;
+
+    /// <summary>The time left of the seek bar: elapsed, or remaining ("−01:23:45"); a click switches, and it's remembered.</summary>
+    private void OnElapsedClick(object sender, RoutedEventArgs e)
+    {
+        _prefs.ShowRemaining = !_prefs.ShowRemaining;
+        _prefs.Save(_prefsFile);
+        UpdateElapsedLabel();
+    }
+
+    private void UpdateElapsedLabel()
+    {
+        bool remaining = _prefs.ShowRemaining;
+        ElapsedText.Text = TimeText.Left(_position, _duration, remaining);
+        string name = TimeText.LeftName(remaining);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ElapsedButton, name);
+        Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(ElapsedButton,
+            remaining ? $"{name}. Click for the time elapsed" : $"{name}. Click for the time remaining");
     }
 
     private async void OnOpenClick(object sender, RoutedEventArgs e)

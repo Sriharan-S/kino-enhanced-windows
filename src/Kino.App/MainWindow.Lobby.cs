@@ -79,6 +79,7 @@ public sealed partial class MainWindow
         else
         {
             _lobbyTimer.Stop();
+            WithdrawUpdateOffer();
         }
     }
 

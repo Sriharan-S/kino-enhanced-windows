@@ -44,8 +44,7 @@ public sealed partial class MainWindow
         ClearReactions();
         ChatPopStack.Children.Clear();
         ChatPopPopup.IsOpen = false;
-        GifPicker.Visibility = Visibility.Collapsed;
-        GifToggle.IsChecked = false;
+        GifFlyout.Hide();
     }
 
     private bool ChatVisible => SidePanelOpen && SideTabs.SelectedItem == ChatTab;
@@ -83,8 +82,7 @@ public sealed partial class MainWindow
             if (countUnread) UpdateHiddenLine(); // not a rebuild: that would lose the reader's scroll position
             return;
         }
-        var last = _chatItems.LastOrDefault()?.Message;
-        bool continuation = last is { IsSystem: false } && !m.IsSystem && last.From == m.From && m.At - last.At < 120_000;
+        bool continuation = ChatGroups.Continues(_chatItems.LastOrDefault()?.Message, m); // one header per group (ChatGroups)
         _chatItems.Add(new ChatRow(m, NameBrushFor(m.From), continuation));
         ChatList.ScrollIntoView(_chatItems[^1]);
         if (countUnread && !m.IsSystem && m.From != _session?.Self?.Id && !ChatVisible)
@@ -505,15 +503,39 @@ public sealed partial class MainWindow
         e.Handled = true;
     }
 
-    // ---- GIF picker ------------------------------------------------------------------------------
+    // ---- GIF picker (owner request 2026-12-13: big enough to see) ---------------------------------------------
 
-    private async void OnGifToggle(object sender, RoutedEventArgs e)
+    /// <summary>GIF tiles are this wide; three columns on a wide window, two otherwise.</summary>
+    private const double GifTileWidth = 160;
+
+    private int _gifColumns = 2;
+
+    /// <summary>
+    /// The picker is a windowed flyout over the chat and the video: search on top, the results as tiles of ~160 px (the
+    /// GIF's shape kept inside), two columns, three when the window is wide, "Powered by GIPHY" under them.
+    /// </summary>
+    private void OnGifFlyoutOpening(object sender, object e)
     {
-        bool open = GifToggle.IsChecked == true;
-        GifPicker.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        if (!open) return;
-        if (!_gifsLoaded) await LoadGifsAsync(null);
+        double windowWidth = Root.ActualWidth;
+        int columns = windowWidth >= 1500 ? 3 : 2;
+        double tile = windowWidth >= 1900 ? 180 : GifTileWidth;
+        double top = GifToggle.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+        GifPicker.Width = columns * (tile + 6) + 24; // the tiles' right margins and the scroll bar
+        GifPicker.Height = Math.Clamp(top - 72, 260, 560);
+        if (columns != _gifColumns || _gifTileWidth != tile)
+        {
+            _gifColumns = columns;
+            _gifTileWidth = tile;
+            _gifsLoaded = false; // the tiles are made for a width
+        }
+    }
+
+    private double _gifTileWidth = GifTileWidth;
+
+    private async void OnGifFlyoutOpened(object sender, object e)
+    {
         GifSearchBox.Focus(FocusState.Programmatic);
+        if (!_gifsLoaded) await LoadGifsAsync(GifSearchBox.Text.Trim() is { Length: > 0 } q ? q : null);
     }
 
     private async void OnGifSearchKeyUp(object sender, KeyRoutedEventArgs e)
@@ -525,30 +547,29 @@ public sealed partial class MainWindow
     private async Task LoadGifsAsync(string? query)
     {
         if (BuildKeys.Giphy is not { } key) return;
-        GifSearchBox.Header = query is { Length: > 0 } ? $"Searching “{query}”…" : "Trending";
+        GifStatus.Text = query is { Length: > 0 } ? $"Searching “{query}”…" : "Trending";
         try
         {
             var giphy = new GiphyClient(key, Http);
             var results = query is { Length: > 0 } ? await giphy.SearchAsync(query) : await giphy.TrendingAsync();
-            GifResults.ItemsSource = results.Select(r => new GifTile(r)).ToList();
-            GifSearchBox.Header = results.Count == 0 ? "No GIFs found" : query is { Length: > 0 } ? null : "Trending";
+            GifResults.ItemsSource = results.Select(r => new GifTile(r, _gifTileWidth)).ToList();
+            GifStatus.Text = results.Count == 0 ? "No GIFs found." : query is { Length: > 0 } ? $"GIFs for “{query}”" : "Trending";
             _gifsLoaded = true;
         }
         catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
         {
-            GifSearchBox.Header = "GIF search isn't working right now. You can paste a GIF link into the message box instead.";
+            GifStatus.Text = "GIF search isn't working right now. You can paste a GIF link into the message box instead.";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            GifSearchBox.Header = "Couldn't reach GIPHY. You can paste a GIF link into the message box instead.";
+            GifStatus.Text = "Couldn't reach GIPHY. You can paste a GIF link into the message box instead.";
         }
     }
 
     private async void OnGifClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is not GifTile tile || _session is not { } s) return;
-        GifToggle.IsChecked = false;
-        GifPicker.Visibility = Visibility.Collapsed;
+        GifFlyout.Hide();
         await s.SendGifAsync(tile.Gif);
     }
 }

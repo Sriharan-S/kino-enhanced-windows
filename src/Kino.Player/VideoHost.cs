@@ -29,6 +29,9 @@ public sealed partial class VideoHost : IDisposable
     /// <summary>A left double-click on the video. The first click of the pair is reported as <see cref="Clicked"/> first.</summary>
     public event Action? DoubleClicked;
 
+    /// <summary>The mouse wheel over the video: the raw delta (120 per notch, positive away from the user).</summary>
+    public event Action<int>? Wheel;
+
     public VideoHost(IntPtr parentHwnd)
     {
         IntPtr instance = GetModuleHandleW(null);
@@ -194,6 +197,9 @@ public sealed partial class VideoHost : IDisposable
                 _swallowUp = true;
                 DoubleClicked?.Invoke();
                 return 0;
+            case WM_MOUSEWHEEL:
+                Wheel?.Invoke((short)((long)wParam >> 16 & 0xFFFF));
+                return 0;
         }
         return DefWindowProcW(Hwnd, msg, wParam, lParam);
     }
@@ -216,7 +222,7 @@ public sealed partial class VideoHost : IDisposable
                        WS_CLIPSIBLINGS = 0x04000000, WS_CLIPCHILDREN = 0x02000000;
     private const uint CS_DBLCLKS = 0x0008;
     private const int BLACK_BRUSH = 4;
-    private const uint WM_SETCURSOR = 0x0020, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203;
+    private const uint WM_SETCURSOR = 0x0020, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203, WM_MOUSEWHEEL = 0x020A;
     private const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040, SWP_NOCOPYBITS = 0x0100;
     private static readonly IntPtr HWND_TOP = IntPtr.Zero;
     private static readonly IntPtr IDC_ARROW = 32512;

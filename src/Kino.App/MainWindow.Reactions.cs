@@ -32,11 +32,13 @@ public sealed partial class MainWindow
             string name = EmojiCatalog.BuiltIn.All.FirstOrDefault(x => x.Emoji == emoji)?.Name ?? emoji;
             var b = new Button
             {
-                Content = new TextBlock { Text = emoji, FontSize = 15, FontFamily = new FontFamily("Segoe UI Emoji") },
-                Width = 27,
+                Content = new TextBlock { Text = emoji, FontSize = 16, FontFamily = new FontFamily("Segoe UI Emoji") },
+                Width = 28,
                 Height = 32,
                 Padding = new Thickness(0),
                 MinWidth = 0,
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), // flat; Fluent's hover fill still shows
+                BorderThickness = new Thickness(0),
             };
             AutomationProperties.SetName(b, $"React with {name}");
             ToolTipService.SetToolTip(b, name);

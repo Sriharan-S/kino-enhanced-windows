@@ -31,6 +31,7 @@ public sealed partial class MainWindow
         foreach (var (label, _) in FitModes) FitBox.Items.Add(label);
         InitSubtitles();
 
+        UpdateElapsedLabel();
         _resumeTimer = _ui.CreateTimer();
         _resumeTimer.Interval = TimeSpan.FromSeconds(5);
         _resumeTimer.Tick += (_, _) => RememberPosition();
@@ -86,9 +87,8 @@ public sealed partial class MainWindow
         PanRow.Visibility = v.Zoom > 1.0 ? Visibility.Visible : Visibility.Collapsed;
         AspectBox.SelectedIndex = Math.Max(0, Array.IndexOf(ViewSettings.Aspects, v.Aspect));
         FitBox.SelectedIndex = Math.Max(0, Array.FindIndex(FitModes, f => f.Mode == v.Fit));
-        SyncOffsetBox.Value = v.SyncOffsetMs;
-        SyncOffsetBox.IsEnabled = _session is not null;
         PerFileBox.IsEnabled = _viewKey is not null;
+        UpdateHdrControls();
         PerFileBox.IsChecked = _prefs.HasOverride(_viewKey);
 
         _syncingViewControls = false;
@@ -142,48 +142,6 @@ public sealed partial class MainWindow
         _prefs.Save(_prefsFile);
         ApplyView();
         OnPictureFlyoutOpening(this, EventArgs.Empty);
-    }
-
-    // ---- Volume, boost and mute --------------------------------------------------------------------
-
-    private bool _restoringVolume;
-
-    private void OnVolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_player is null || _restoringVolume) return;
-        if (e.NewValue > 100 && !_prefs.BoostAccepted)
-        {
-            // One-time disclaimer before going above 100% (spec §16).
-            _restoringVolume = true;
-            VolumeSlider.Value = 100;
-            _restoringVolume = false;
-            FlyoutBase.ShowAttachedFlyout(VolumeSlider);
-            return;
-        }
-        _player.SetVolume(e.NewValue);
-        UpdateVolumeIcon();
-        _yt?.SetVolume(Math.Min(100, e.NewValue)); // YouTube has no boost
-        _prefs.Volume = e.NewValue;
-    }
-
-    private void OnBoostAccept(object sender, RoutedEventArgs e)
-    {
-        _prefs.BoostAccepted = true;
-        _prefs.Save(_prefsFile);
-        BoostFlyout.Hide();
-        VolumeSlider.Value = 120;
-    }
-
-    private void OnBoostDecline(object sender, RoutedEventArgs e) => BoostFlyout.Hide();
-
-    private void OnMuteToggle(object sender, RoutedEventArgs e) => SetMuted(!_muted);
-
-    private void SetMuted(bool muted)
-    {
-        _muted = muted;
-        UpdateVolumeIcon();
-        _player.SetMuted(muted);
-        _yt?.SetMuted(muted);
     }
 
     private (double Target, long At)? _pendingSeek;

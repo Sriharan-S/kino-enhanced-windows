@@ -42,6 +42,7 @@ public sealed partial class MainWindow
         if (on) SubtitlesFlyout.Hide();
         if (on)
         {
+            LoadChapters(); // none for YouTube: the drop-up and the marks go
             _player.SetPaused(true);
             _switch.Active = YouTubePlayer;
             _ytUiTimer ??= CreateYouTubeUiTimer();

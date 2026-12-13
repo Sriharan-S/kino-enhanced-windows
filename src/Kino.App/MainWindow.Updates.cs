@@ -6,9 +6,11 @@ using Microsoft.UI.Xaml.Controls;
 namespace Kino;
 
 /// <summary>
-/// The in-app updater's window side. Checks GitHub 5 s after start and every 6 hours; a newer release shows a notice in
-/// the lobby and, once per version and launch, a pop-up — only in the lobby and outside a screen, so it never
-/// interrupts a film. "Update now" downloads, checks and installs it, then Kino starts again.
+/// The in-app updater's window side. Checks GitHub 5 s after start and every 6 hours; a newer release shows a notice on
+/// the home page and, once per version and launch, a pop-up — only on the home page, outside a screen and with nothing
+/// playing alone (owner request 2026-12-13, <see cref="UpdatePrompt"/>), so it never interrupts a film: found while
+/// watching, it waits until the home page shows. Check for updates (and the notice's Update) always show it.
+/// "Update now" downloads, checks and installs it, then Kino starts again.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -21,6 +23,8 @@ public sealed partial class MainWindow
     private Updates.Release? _update;
     private string? _promptedVersion; // the pop-up shows once per version per launch
     private bool _updateDialogOpen;
+    private ContentDialog? _offerDialog; // the automatic offer, while it shows (withdrawn if the home page goes)
+    private bool _offerManual;
     private bool _updating;
     private DispatcherQueueTimer? _updateTimer;
     private Action? _updateBarAction;
@@ -99,19 +103,31 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>The automatic pop-up: only in the lobby, outside a screen, not for a skipped version, once per launch.</summary>
+    /// <summary>
+    /// The automatic pop-up: only on the home page, outside a screen, with nothing playing alone and nothing else open; not
+    /// for a skipped version; once per launch. Called when the home page shows and on each chrome tick there.
+    /// </summary>
     private void MaybeOfferUpdate()
     {
         if (_update is not { } u || _promptedVersion == u.Version || _settings.SkippedVersion == u.Version) return;
-        if (_page != Page.Lobby || _session is not null || _updateDialogOpen || _aboutOpen || _updating) return;
+        if (!UpdatePrompt.CanPopUp(_page == Page.Lobby, _session is not null, IsPlaying, _updateDialogOpen || _aboutOpen || _updating || _dialog != DialogKind.None))
+            return;
         _ = OfferUpdateAsync(manual: false);
+    }
+
+    /// <summary>The home page went away (a file opened, a screen joined) while the automatic offer showed: it goes, and comes back later.</summary>
+    private void WithdrawUpdateOffer()
+    {
+        if (_offerDialog is not { } d || !UpdatePrompt.Withdraw(true, _offerManual, _page == Page.Lobby, _session is not null)) return;
+        _promptedVersion = null; // offered again on the home page
+        d.Hide();
     }
 
     private async Task OfferUpdateAsync(bool manual)
     {
         if (_update is not { } release || _updateDialogOpen || _aboutOpen || _updating) return;
         _promptedVersion = release.Version; // first: showing the lobby below offers it again otherwise
-        if (_page != Page.Lobby) ShowPage(Page.Lobby); // dialogs can't draw over the video window
+        if (_page != Page.Lobby) ShowPage(Page.Lobby); // asked for (manual): dialogs can't draw over the video window
 
         string? asset = Updater.AssetForThisCopy();
         string? cantUpdate = asset is null || release.Find(asset) is null || release.Find(Updater.SumsName) is null
@@ -220,9 +236,18 @@ public sealed partial class MainWindow
         }
 
         _updateDialogOpen = true;
+        _offerDialog = dialog;
+        _offerManual = manual;
+        bool withdrawn = false;
+        dialog.Closing += (_, _) => withdrawn = stage == UpdateStage.Offer && _promptedVersion is null;
         ContentDialogResult result;
         try { result = await dialog.ShowAsync(); }
-        finally { _updateDialogOpen = false; }
+        finally
+        {
+            _updateDialogOpen = false;
+            _offerDialog = null;
+        }
+        if (withdrawn) return; // the home page went away: offered again when it's back
 
         if (stage == UpdateStage.Done)
         {

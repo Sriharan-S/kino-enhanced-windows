@@ -17,6 +17,39 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
   second; the current item has an accent bar. Pointing at a row shows Play, Move up, Move down and Remove (when you may);
   rows still drag to reorder, and a click opens the row's menu. Add (files, a folder or a link) and Match my files are a
   toolbar at the top.
+- **Change your name from your own card:** click yourself in Viewers for "Change your name…" (where the theatre allows
+  it) instead of "That's you"; the separate Change name link on the card is gone.
+- **Picture and Audio are separate:** "Picture and sound" is now **Picture** (zoom, pan, aspect, fit, HDR, per-file,
+  reset), and the sound options moved to **Audio** (it was "Audio track", and now has a sound-wave icon): the audio
+  tracks, your personal sync offset and what volume boost means.
+- **HDR:** an HDR video (HDR10, HLG or Dolby Vision) plays as HDR when Windows' HDR is on for the display Kino is on.
+  Picture names the video's format, and shows an **HDR** switch when the video is HDR and the display is in HDR mode;
+  off shows it in SDR (tone-mapped). The choice is kept. Moving Kino to another display, or turning Windows' HDR on or
+  off, is noticed within a few seconds.
+- **Volume boost, explained and asked for:** the volume slider shows 0–100% as normal and marks 100–200% as the boost
+  zone (a tick at 100% and a line in the caution colour), and the percentage beside it turns that colour while boosted.
+  Dragging past 100% now asks every time Kino starts ("Boost anyway" or "Keep at 100%"): it used to ask once for ever,
+  so anyone who had said yes once never saw the warning again. Kino always starts at 100% or less.
+- **Volume with the mouse wheel:** the wheel over the video changes the volume in 5% steps, as ↑ and ↓ do (both stop at
+  100% unless you allowed boost this session), and a change shows "Volume 85%", "Volume 150% (boost)" or "Muted" at the
+  top left of the video for a moment.
+- **Chapters:** a video with chapters has a Chapters button by the volume. It lists every chapter with a small picture
+  of it, its time and its name; click one to jump there (for everyone in a screen, if you may seek). The pictures are
+  made in the background by a second, hidden player and kept for next time; for links only once you open the list.
+- **Time remaining:** click the time left of the seek bar to show the time remaining ("−1:23:45"); click again for the
+  time elapsed. Kino remembers which.
+- **Subtitles: only what applies is on.** With no subtitles shown, the timing and look are greyed out; with a subtitle
+  track made of pictures (Blu-ray and DVD rips), the font, colour, outline and box are greyed out, but **size and
+  position now work** for it. A short line says why.
+- **A cleaner chat:** messages from the same person in a row share one header (their initial in their colour, the same
+  colours as the pop-ups, their name and the time); notices such as joins are one small line; the reactions are a flat
+  row. **GIFs you can see:** the GIF button opens a larger picker over the chat, with the search on top and the GIFs in
+  two (on a wide window three) columns of about 160 px.
+- **Fullscreen bars only when you go for them:** moving the mouse over the picture no longer brings the bars back; move
+  it to the top or bottom edge (where the bars are) and both show. They fade 3 s after the pointer leaves them. Keys, a
+  click, pausing and open menus work as before, and the pointer still hides when it rests over the picture.
+- **Update offers only on the home page:** an update found while you're in a screen or watching never pops up; it waits
+  until you're back on the home page. Check for updates still asks at once.
 
 ## 0.5.0 — 2026-12-12
 

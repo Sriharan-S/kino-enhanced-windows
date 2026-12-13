@@ -33,7 +33,7 @@ public sealed class GiphyClient(string apiKey, HttpClient? http = null)
 
     internal static IReadOnlyList<GifResult> Parse(Response? response) =>
         (response?.Data ?? [])
-            .Select(d => (d, preview: d.Images?.FixedWidthSmall ?? d.Images?.FixedWidth, send: d.Images?.FixedHeight ?? d.Images?.Original))
+            .Select(d => (d, preview: d.Images?.FixedWidth ?? d.Images?.FixedWidthSmall, send: d.Images?.FixedHeight ?? d.Images?.Original))
             // Only links the theatre accepts (its host allow-list), with titles cut to its 100 characters, as on the web.
             .Where(x => x.preview?.Url is not null && x.send?.Url is not null && IsGifLink(x.send.Url))
             .Select(x => new GifResult(x.preview!.Url!, new Gif(x.send!.Url!, ParseInt(x.send.Width), ParseInt(x.send.Height), CleanTitle(x.d.Title))))
