@@ -53,16 +53,19 @@ return. The theatre enforces all of this. The app just hides or disables what wo
 
 The **Playlist** tab in the side panel holds the screen's items: local files and links.
 
-- **Add files… / Add folder…** (with `playlist.add`): Kino reads each file's duration and sends only its **name and duration**.
+- **Add** (top of the tab) → **Files… / A folder…** (with `playlist.add`): Kino reads each file's duration and sends only its **name and duration**.
   Paths and contents never leave your PC. Folders are added A–Z in natural order (`EP 2` before `EP 10`).
-- **Add link…** (with `playlist.add_external`): a direct video URL, or a **YouTube** link. Everyone streams it straight from
-  the source. YouTube plays in the official YouTube player (in a WebView2 over the video area). Because YouTube only supports
+- **Add → A link…** (with `playlist.add_external`): a direct video URL, a **Google Drive** share link (Kino turns it into
+  Drive's direct download link and says so plainly if the file isn't public or Drive won't serve it), or a **YouTube**
+  link. Everyone streams it straight from the source. A link's menu has **Use my own link…**: you play another link (a
+  mirror, your own copy) for the same item, still in step with everyone; **Use the shared link** goes back. YouTube plays in the official YouTube player (in a WebView2 over the video area). Because YouTube only supports
   coarse speed steps, there's no gentle speed correction: up to 0.5 s apart is fine, and beyond 1.5 s Kino seeks. Ads count as
   buffering. A YouTube item moves on only when everyone has finished it, unless the host skips. (Some owners don't allow
   playback in other apps; Kino says so.)
 - **Your copies:** Kino matches each local item to a file you've opened or offered, by **duration first, then name**.
   **Match my files…** offers a whole folder, and an item's menu has **Choose my file…** to pick one by hand.
-  Each item shows ✓ (match), ✓ *different name*, ⚠ *length differs* or *Pick your file*. A mismatch only warns; it never blocks.
+  Each row shows the kind (file, link, YouTube), the length and *Your copy*, *Your copy: other name*, *Length differs* or
+  *Pick your copy*. A mismatch only warns; it never blocks. Pointing at a row shows Play, Move up, Move down and Remove.
 - When an item ends, the theatre moves everyone to the next one (or stops, if *When an item ends* is set to *Stop* in
   Screen settings). If your copy is shorter, you wait at its end. Previous and next skip with `playback.skip`.
 
@@ -70,17 +73,23 @@ The **Playlist** tab in the side panel holds the screen's items: local files and
 
 - **Layout:** the top bar shows what's playing (also the window's title: "<item> – Kino") and, in a screen, the room
   pill `Movie night · Aurora · 42 ms`, with **Screen settings** on the right if you may change any. Below the video:
-  elapsed time, the seek bar (with chapter marks) and the total time; then play/pause, 10 s back, 10 s forward,
-  previous, next and volume on the left, and audio track, subtitles, chat, playlist, picture and sound and fullscreen on
-  the right.
-- **Picture & sound** (bottom bar): zoom 50–400% with pan, aspect override, fit (fit, fit width, fit height, stretch,
-  fill), a **personal sync offset** (±2000 ms, e.g. +200 for Bluetooth headphones), and whether the sync details show
-  over the video. These settings stay on your PC: global defaults, or **Remember for this file only**.
-- **Audio track:** the headphones button lists the file's tracks.
-- **Volume** goes up to 200% after a one-time warning. The speaker button mutes.
+  elapsed time (click it for the time remaining), the seek bar (with chapter marks) and the total time; then play/pause,
+  10 s back, 10 s forward, previous, next, volume and (for a video with chapters) Chapters on the left, and the panels,
+  audio, subtitles, picture and fullscreen on the right.
+- **Picture** (bottom bar): zoom 50–400% with pan, aspect override, fit (fit, fit width, fit height, stretch, fill), the
+  video's format (HDR10, HLG, Dolby Vision or SDR) with an **HDR** switch when an HDR video is on a display with
+  Windows' HDR on (off: tone-mapped to SDR), and whether the sync details show over the video. These settings stay on
+  your PC: global defaults, or **Remember for this file only**.
+- **Audio** (the sound-wave button): the file's audio tracks, a **personal sync offset** (±2000 ms, e.g. +200 for
+  Bluetooth headphones) and what volume boost means.
+- **Volume:** 0–100% is normal; the slider marks 100–200% as boost, which asks first each time Kino starts. The mouse
+  wheel over the video and ↑/↓ change it in 5% steps, and the volume shows at the top left for a moment. The speaker
+  button mutes.
+- **Chapters:** a list of the chapters with a small picture of each, its time and its name; a click jumps there.
 - **Fullscreen:** the fullscreen button, F, F11 or a double-click on the video; Esc exits. The controls lie over the
-  video and fade after 3 seconds without input while playing, and the pointer hides with them; move the mouse or press
-  any key to bring them back. In a window they always show.
+  video and fade after 3 seconds while playing; move the pointer to the top or bottom edge, or press any key, to bring
+  them back (moving over the picture only shows the pointer, which hides again when it rests). In a window they always
+  show.
 - **Mouse:** a click on the video doesn't play or pause (the play button, Space, K and the media keys do); a double click
   toggles fullscreen, and in fullscreen a click brings the hidden controls back.
 - **Side panel** (Viewers, Playlist, Chat, from the bottom bar): it slides open and closed and the video resizes with it.

@@ -12,6 +12,10 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
       Start menu.
 - [ ] The portable zip runs from a folder of its own.
 - [ ] About shows the version you're releasing.
+- [ ] **Update pop-up only on the home page:** with `KINO_UPDATE_AS=0.0.1`, start Kino straight into a file (or join a
+      screen) and wait a minute: no pop-up while watching; go back to the home page (Lobby, or Leave): it pops up then.
+      Opening a file from Explorer while the pop-up shows closes it; it comes back on the home page. Check for updates
+      asks at once.
 - [ ] **Update from the previous release:** its lobby offers this version; Update now downloads, installs (or replaces
       the portable copy) and restarts Kino, which says "Kino updated to <version>" once. The home page's **Check for
       updates** then shows "Checking…" and "You're up to date (<version>)"; with the network off it says it couldn't
@@ -23,7 +27,8 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
 - [ ] Create a public screen; the lobby lists it with its theatre.
 - [ ] Join it from another device with the invite link, and with the code typed in.
 - [ ] A private screen asks for the password; a wrong one is refused with a reason; rejoining later doesn't ask again.
-- [ ] Change name on your own card in Viewers: the other device sees the new name at once.
+- [ ] Click your own card in Viewers: the menu has "Change your name…" (no "That's you", no Change name link on the
+      card); the other device sees the new name at once.
 - [ ] **Home page:** logo and your name at the top (click it to change it); Create, Join and Watch alone cards side by
       side on a wide window, stacked below 900 px wide (try the 720 × 480 minimum: nothing is cut off); search,
       filters and the theatre dots work; About has the version, Check for updates, the licence, the GitHub links and
@@ -43,11 +48,41 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
 - [ ] Add a file (button, and dragged from Explorer onto the video: the hint says what will happen); it plays on both.
 - [ ] Add a Google Drive download link (`drive.usercontent.google.com/download?…`): the item is named after the file,
       not "download", and it plays on both (or a link that doesn't play says why, never "a web page" for a video).
+- [ ] **Google Drive view links:** paste `drive.google.com/file/d/…/view?usp=sharing` of a public test video: the item
+      is named after the file, the link the other device gets is `drive.usercontent.google.com/download?id=…`, and it
+      plays on both. A private file says "This Google Drive file isn't public…"; a Drive folder link says it's a folder.
+- [ ] **Your own link:** on a link item, the row's menu "Use my own link…" takes another link to the same video: only
+      this PC plays it (the row says "Your link: …"), both stay in sync; "Use the shared link" goes back. A link item that
+      fails to play offers "Use my own link…" in its notice.
+- [ ] **Playlist rows:** name on one line (ellipsis), kind icon, length and state on the second; the current item has
+      the accent bar; pointing at a row shows Play, Move up/down and Remove only as permitted (a viewer without them sees
+      none); drag to reorder still works; Add (Files, A folder, A link) and Match my files at the top; Tab and Enter reach
+      the row menu.
 - [ ] Play, pause, seek on the bar and with the arrow keys: the other device follows within a second.
 - [ ] Media keys and Windows' media overlay (volume flyout) show the item and pause/play the screen.
 - [ ] **5-minute sync check:** both devices playing, side by side; no jumps, no audible echo, the overlay stays "In
       sync". Lock the PC for a minute, unlock: it catches up on its own.
 - [ ] Fullscreen (F, double-click): the controls fade after 3 s and the pointer hides; Esc leaves.
+- [ ] **Fullscreen hot zones:** with the bars hidden, moving the mouse over the middle of the picture shows the pointer
+      but not the bars; moving it to the bottom (or top) edge band shows both bars; they stay while the pointer is on
+      them and fade 3 s after it leaves. A key, a click, pausing and an open flyout still show / keep them.
+- [ ] **Volume:** the slider has a tick at 100% and a caution-coloured line from 100% to 200%; dragging past 100% the
+      first time after starting Kino shows "Boost the volume above 100%?" ("Boost anyway" / "Keep at 100%"); after Boost
+      anyway the percentage and the speaker icon turn the caution colour; restarting Kino starts at 100% and asks again.
+- [ ] **Wheel and indicator:** the mouse wheel over the video (and ↑/↓) change the volume by 5%, stopping at 100% until
+      boost was accepted; "Volume 85%", "Volume 150% (boost)", "Muted" shows top left for about 1.5 s, below the sync
+      details when they show, in fullscreen too.
+- [ ] **Time remaining:** a click on the time left of the seek bar shows "−01:23:45"; again shows the elapsed time; it
+      stays after a restart.
+- [ ] **Chapters:** an MKV with chapters shows the Chapters button by the volume; the drop-up lists each chapter with a
+      picture (placeholders first for a link), its time and name; a click seeks there (both devices in a screen). Changing
+      the item mid-way stops the pictures; nothing stutters while they're made. A file without chapters has no button.
+- [ ] **Picture and Audio:** Picture has zoom, pan, aspect, fit, format line, per-file and reset; Audio (wave icon) has the
+      audio tracks, the personal sync offset and the boost text; on a YouTube item Audio has "YouTube's own controls".
+- [ ] **HDR** (an HDR display): Windows' "Use HDR" on, an HDR10 test video: Picture says "Format: HDR10" and shows the HDR
+      switch, on; the picture is HDR (bright highlights). Off: SDR, tone-mapped; on again: HDR. Windows' HDR off: no
+      switch, "Shown in SDR: this display isn't in HDR mode". An SDR file: "Format: SDR", no switch. Move the window to
+      an SDR display: the switch goes within a few seconds. Save diagnostics: the "hdr" lines say what libmpv reported.
 - [ ] **A click on the video doesn't play or pause** (native video and a YouTube item); Space, K, the play button and
       the media keys do. A double click toggles fullscreen without pausing; in fullscreen with the bars hidden a click
       only brings them back.
@@ -66,13 +101,16 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
 
 ## 4. Chat and reactions
 
+- [ ] **Chat look:** several messages in a row from one person share one header (coloured initial, name, time); a join
+      notice is one small centred line; reactions are a flat row. **GIF** opens a picker over the chat with search on
+      top, two columns of ~160 px GIFs (three on a wide window), "Powered by GIPHY"; a click sends it and closes it.
 - [ ] Messages and a GIF both ways; with the chat closed or in fullscreen they pop up at the bottom right of the
       video, newest at the bottom, with notices moving left of them; clicking one opens the chat. The pop-up has no
       outline. **In fullscreen** the edge of the whole video glows 3 px in the sender's colour, pulses twice and fades
       (about 2 s); a second message during it restarts it in the new colour; the glow is under the bars and the
       pop-ups and clicks go through it; a muted sender never glows. Animations off: shown 1.6 s, no pulse.
 - [ ] A reaction floats up from the bottom on both devices.
-- [ ] **Viewers cards:** name and host / co-host badge, the ping underneath, "Change name" on yours, the device icon on
+- [ ] **Viewers cards:** name and host / co-host badge, the ping underneath, "Change your name…" in yours' menu, the device icon on
       the right; a click opens the menu; a dropped viewer is dimmed and says "reconnecting…".
 - [ ] **Any emoji:** on a theatre with `react.emoji`, More… opens the picker: categories, search ("popcorn"), a click
       sends it and the other device shows it; Win + . fills the box under it. The quick bar becomes the eight you use
@@ -85,7 +123,10 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
       it reaches the other device; style, outline colour and offset apply.
 - [ ] **Subtitle look** (font, colour, size, outline and its colour, background box and its opacity, position) changes
       the subtitle on screen at once, while playing and paused, for an .srt file, an .ass file and an MKV's own
-      subtitle track; it stays for the next file. A PGS track (Blu-ray rip) says it can't be restyled.
+      subtitle track; it stays for the next file.
+- [ ] **Options that don't apply are off:** subtitles Off: timing and look greyed out with "Turn on subtitles…". A PGS
+      or VobSub track: font, colour, outline and box greyed out with the reason; **Size and Position change the picture
+      subtitle** (bigger, smaller, higher).
 - [ ] A YouTube link plays on both, in step; pause and seek follow.
 
 ## 6. Leave and uninstall
