@@ -171,12 +171,19 @@ public sealed partial class MainWindow
                 adopt: item => AdoptHandedOver(h, item, source, playing),
                 refusal: () => Volatile.Read(ref refused));
         }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Log.Exception("handover", e, "the hand-over failed", LogLevel.Warn);
+            result = new HandoverResult(null, null, "the connection to the theatre failed", []);
+        }
         finally
         {
             s.Error -= OnError;
             if (_handover == h) _handover = null;
-            if (_session == s) s.ReleasePlayback(); // the engine follows the screen's timeline from here
         }
+        // Only a hand-over that worked lets the engine follow; a failed one leaves with it still held, so not one tick can
+        // pause or move the player before it plays on alone.
+        if (result.Ok && _session == s) s.ReleasePlayback();
         Log.Info("handover", $"{source.Kind}: {string.Join(", ", result.Sent)}{(result.Ok ? $"; anchor {result.Anchor?.State} at {result.Anchor?.Position:0.000}" : $"; failed: {result.Problem}")}");
         if (_session != s) return result.Problem ?? "the screen closed";
         if (!result.Ok)
