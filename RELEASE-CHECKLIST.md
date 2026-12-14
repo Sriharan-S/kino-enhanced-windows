@@ -207,6 +207,30 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
       keeps the track. A copy without the track says "Your copy doesn't have …".
 - [ ] **Roles:** "Choose tracks for everyone" is in the role and override editors under Screen; a co-host has it.
 
+## 5a. Open with and Make it a screen (0.7.1)
+
+- [ ] **Open with, installed:** after installing, right-click an MKV in Explorer → Open with: Kino is listed with its
+      icon; choosing it (Kino closed) plays the film alone at once, titled with its name, from where you left it, with a
+      same-named `.srt` offered. The same for an MP3 (and a name with spaces and non-Latin letters, in a deep folder).
+- [ ] **Default apps:** Settings → Apps → Default apps lists Kino; its page lists the video and audio types. Nothing
+      became the default by itself; choosing Kino for `.mkv` there makes a double-click open Kino.
+- [ ] **Kino already open:** with the home page showing, Open with on another file: the same window comes to the front
+      and goes to the player. Select three files in Explorer → Open with → Kino: one window; the first plays and a
+      notice says the other two were left out.
+- [ ] **A second file while in a screen** (as host): it opens now for everyone (both devices switch to it). As a viewer
+      without "Add to the playlist": the notice "… can't play for everyone …" with **Play alone instead**, which leaves
+      the screen and plays it alone.
+- [ ] **Portable register and remove:** in the portable copy, About → **Register as a video player**: Kino appears in
+      Open with (pointing at the portable Kino.exe); **Undo** takes it back; **Remove registration** removes it. Move the
+      portable folder: About says Open with points at a Kino that isn't there; registering again fixes it.
+- [ ] **Make it a screen, paused at 10:00:** play a file alone, seek to 10:00, pause, **Make it a screen** → Create: the
+      picture doesn't move or reload, the screen is paused at 10:00 (the web client joining shows 10:00, paused).
+- [ ] **Make it a screen, playing:** the same while playing: no pause, no jump, no reload; Sync details settle "In sync"
+      within a few seconds; the web client joins in step. Subtitles chosen alone stay on.
+- [ ] **Make it a screen with a link and with YouTube:** both carry on where they were. A YouTube link opened alone plays
+      in Kino's player (with `yt-dlp` renamed in a test copy: the notice offers **Make it a screen**).
+- [ ] **Uninstall** removes Kino from Open with and Default apps.
+
 ## 6. Leave and uninstall
 
 - [ ] Close Kino while in a screen: the other device sees you leave.

@@ -90,6 +90,16 @@ The **Playlist** tab in the side panel holds the screen's items: local files and
   elapsed time (click it for the time remaining), the seek bar (with chapter marks) and the total time; then play/pause,
   10 s back, 10 s forward, previous, next, volume and (for a video with chapters) Chapters on the left, and the panels,
   audio, subtitles, picture and fullscreen on the right.
+- **Open with Kino** (0.7.1): Kino is a video and audio player to Windows: right-click a video or audio file → **Open
+  with** → Kino, or pick Kino in Settings → Default apps (Kino never makes itself the default; Windows asks you). A file
+  opened with Kino plays alone at once, where you left it, with a subtitle file of the same name offered; with Kino
+  already open it goes to that window. In a screen it opens there for everyone if you may add to the playlist;
+  otherwise a notice offers **Play alone instead**. Several files opened together: alone the first plays; in a screen
+  the first opens and the rest are added. The installer registers this (and the uninstaller removes it); the portable
+  copy has **Register as a video player** and **Remove registration** in About on the home page.
+- **Make it a screen** (0.7.1): while something plays alone (a file, a link or a YouTube video), the top bar's **Make it
+  a screen** creates a screen that starts with it where it is now, playing or paused, without reloading it; invite
+  people from Screen settings. Creating a screen from the home page while something plays alone does the same.
 - **Picture** (bottom bar): zoom 50–400% with pan, aspect override, fit (fit, fit width, fit height, stretch, fill), the
   video's format (HDR10, HLG, Dolby Vision or SDR) with an **HDR** switch when an HDR video is on a display with
   Windows' HDR on (off: tone-mapped to SDR), and whether the sync details show over the video. These settings stay on
@@ -206,10 +216,12 @@ These links always point at the newest version:
 | x86 (32-bit) | [Kino-Setup-x86.exe](https://github.com/Sriharan-S/kino-enhanced-windows/releases/latest/download/Kino-Setup-x86.exe) | [Kino-Portable-x86.zip](https://github.com/Sriharan-S/kino-enhanced-windows/releases/latest/download/Kino-Portable-x86.zip) |
 
 - **Installer** ([Inno Setup](https://jrsoftware.org/isinfo.php), `installer/Kino.iss`): per user, no admin (admins may
-  choose all users). Start menu entry, uninstall in Settings → Apps, `kino://` links. Newer versions upgrade in place.
+  choose all users). Start menu entry, uninstall in Settings → Apps, `kino://` links, and Kino in Open with and
+  Default apps for video and audio files (never the default by itself). Newer versions upgrade in place.
   Uninstalling keeps your data unless you ask it to remove it.
 - **Portable:** a `Kino\` folder with a `portable` marker, so all data goes to `Kino\Data` (identity included). Good
-  for USB sticks.
+  for USB sticks. It is in Open with only if you choose **Register as a video player** in About (Undo and
+  **Remove registration** take it back; after moving the folder, register again to update the path).
 - **Updates:** Kino checks GitHub for a newer release at start and every 6 hours, and offers it in a pop-up in the
   lobby. "Update now" downloads the file for your edition and architecture, checks its SHA-256 against the release's
   `SHA256SUMS.txt`, then runs the installer silently (or, portable, swaps the files and keeps `Data`) and restarts

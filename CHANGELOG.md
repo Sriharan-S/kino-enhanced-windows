@@ -3,6 +3,26 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## 0.7.1 — 2026-12-14
+
+- **Open with Kino:** Kino is now a video and audio player to Windows. Right-click a video or audio file (MKV, MP4,
+  MOV, AVI, WebM, MP3, FLAC and more) → **Open with** → Kino, or choose Kino in Settings → Default apps. Kino never
+  makes itself the default: Windows asks you. The installer sets this up and the uninstaller removes it; the portable
+  copy has **Register as a video player** (and **Remove registration**, with Undo) in About on the home page.
+- **A file opened with Kino plays at once,** alone, where you left it, with a subtitle file of the same name offered
+  and your usual picture and sound settings; the window takes the file's name. With Kino already open, the file goes
+  to that window: from the home page it goes straight to the player. In a screen it opens for everyone if you may add
+  to the playlist; otherwise a notice says why and offers **Play alone instead**. Several files opened together play
+  the first (in a screen, the first opens and the others are added to the playlist), and they no longer open several
+  windows. A link opened in a screen now opens at once, as a file does.
+- **Make it a screen:** while something plays alone, **Make it a screen** in the top bar creates a screen that starts
+  with it, right where it is, playing or paused, without reloading it (your subtitles and settings stay). It uses the
+  fastest theatre unless you pick another, and remembers the name and visibility of the last screen you created.
+  Creating a screen from the home page while something plays alone does the same. If the screen can't be made, it
+  keeps playing alone and says why.
+- **YouTube alone:** a YouTube link opened outside a screen now plays in Kino's own player; if Kino can't open it
+  directly, the notice offers **Make it a screen**, where YouTube's own player plays it.
+
 ## 0.7.0 — 2026-12-14
 
 - **YouTube in Kino's own player:** YouTube videos now play like links: Kino's controls, picture settings, volume boost
