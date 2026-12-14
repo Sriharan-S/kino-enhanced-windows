@@ -1,3 +1,4 @@
+using Kino.Core;
 using Microsoft.UI.Xaml;
 
 namespace Kino;
@@ -59,10 +60,13 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        string[] argv = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        // A relative path (Kino.exe film.mkv in a terminal) made absolute here: a running Kino that takes it has another folder.
+        string[] argv = LaunchOptions.ResolveMedia(Environment.GetCommandLineArgs().Skip(1).ToArray(), Environment.CurrentDirectory);
         var options = LaunchOptions.Parse(argv);
 
-        // Already running with this profile (e.g. an invite link was clicked): hand over and quit.
+        // Already running with this profile (e.g. an invite link was clicked, or another file opened with Kino): hand over
+        // and quit. Several files opened at once from Explorer start one Kino each: the first one claims the launch, the
+        // others wait for its window and hand their files over (SingleInstance).
         if (SingleInstance.TryForward(options.Profile, argv))
         {
             Kino.Core.Log.Info("app", "already running with this profile: handed the command line over");

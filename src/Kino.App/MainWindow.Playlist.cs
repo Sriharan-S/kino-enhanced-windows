@@ -78,6 +78,7 @@ public sealed partial class MainWindow
     private void EnsureCurrentLoaded()
     {
         if (_session is not { } s) return;
+        if (_handover is { Adopted: false } h && h.Session == s) return; // Make it a screen: nothing loads before the hand-over maps its item
         var item = s.CurrentItem;
         if (item is null)
         {
@@ -388,7 +389,10 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>A link opened from outside (the command line, another launch): added, checked and named as links added by hand are.</summary>
+    /// <summary>
+    /// A link opened from outside (the command line, Open with, another launch): checked and named as links added by hand
+    /// are, then opened now (0.7.1, docs §13.9: as a file opened is; before, it was added at the end).
+    /// </summary>
     private async Task AddOpenedLinkAsync(ScreenSession s, Uri uri)
     {
         if (await CheckLinkAsync(uri) is not var (url, name))
@@ -396,7 +400,7 @@ public sealed partial class MainWindow
             if (PlaylistStatus.Text is { Length: > 0 } why) Toast(why);
             return;
         }
-        if (_session == s) await s.AddToPlaylistAsync([ScreenSession.NewItem.Link(url, name)]);
+        if (_session == s) await s.LoadAsync(ScreenSession.NewItem.Link(url, name));
     }
 
     // ---- Your own link for a link item (owner request 2026-12-13) -------------------------------------

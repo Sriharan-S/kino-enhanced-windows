@@ -1,4 +1,5 @@
 using Kino.Core;
+using Kino.Core.Media;
 using Kino.Core.Lobby;
 using Kino.Core.Net;
 using Kino.Core.Protocol;
@@ -150,28 +151,31 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Item 0 is "Fastest"; item i is <c>_network.Theatres[i - 1]</c>. Unavailable theatres are shown greyed out with the
-    /// reason, and can't be picked (C-4.4).
+    /// reason, and can't be picked (C-4.4). The same list in the home page's Create card and in Make it a screen (0.7.1).
     /// </summary>
     private void RefreshTheatrePicker(TheatreProbe[]? probes)
     {
-        int selected = Math.Max(0, TheatrePicker.SelectedIndex);
         var fastest = probes is null ? null : TheatreNetwork.Fastest(probes);
-
-        TheatrePicker.Items.Clear();
-        TheatrePicker.Items.Add(new ComboBoxItem { Content = fastest is null ? "Fastest theatre" : $"Fastest ({TheatreName(fastest)})" });
-        for (int i = 0; i < _network!.Theatres.Count; i++)
+        foreach (var picker in new[] { TheatrePicker, MakeTheatrePicker })
         {
-            var p = probes?[i];
-            string name = p is null ? _network.Theatres[i].Name : TheatreName(p);
-            // Why it can't be used, e.g. "needs a newer version of Kino (check for updates)" (C-4.3, C-4.4).
-            string state = p is null ? "" : p.Problem is { } problem ? $" · {problem}" : $" · {p.RttMs:0} ms";
-            var item = new ComboBoxItem { Content = name + state, IsEnabled = p is null || p.Usable };
-            if (p?.Problem is { } why) ToolTipService.SetToolTip(item, $"{name} can't be used right now: {why}.");
-            TheatrePicker.Items.Add(item);
+            int selected = Math.Max(0, picker.SelectedIndex);
+            picker.Items.Clear();
+            picker.Items.Add(new ComboBoxItem { Content = fastest is null ? "Fastest theatre" : $"Fastest ({TheatreName(fastest)})" });
+            for (int i = 0; i < _network!.Theatres.Count; i++)
+            {
+                var p = probes?[i];
+                string name = p is null ? _network.Theatres[i].Name : TheatreName(p);
+                // Why it can't be used, e.g. "needs a newer version of Kino (check for updates)" (C-4.3, C-4.4).
+                string state = p is null ? "" : p.Problem is { } problem ? $" · {problem}" : $" · {p.RttMs:0} ms";
+                var item = new ComboBoxItem { Content = name + state, IsEnabled = p is null || p.Usable };
+                if (p?.Problem is { } why) ToolTipService.SetToolTip(item, $"{name} can't be used right now: {why}.");
+                picker.Items.Add(item);
+            }
+            // A pick that has just become unavailable falls back to Fastest.
+            if (selected >= picker.Items.Count || picker.Items[selected] is ComboBoxItem { IsEnabled: false }) selected = 0;
+            picker.SelectedIndex = selected;
+            picker.IsEnabled = true;
         }
-        // A pick that has just become unavailable falls back to Fastest.
-        if (selected >= TheatrePicker.Items.Count || TheatrePicker.Items[selected] is ComboBoxItem { IsEnabled: false }) selected = 0;
-        TheatrePicker.SelectedIndex = selected;
         _noTheatreUsable = probes is not null && fastest is null;
         OnCreateFormChanged(this, EventArgs.Empty);
     }
@@ -179,13 +183,12 @@ public sealed partial class MainWindow
     private static string TheatreName(TheatreProbe p) => p.Info?.Name ?? p.Theatre.Name;
 
     /// <summary>The picked theatre, or the fastest usable one. Re-pings if the last ping is stale.</summary>
-    private async Task<TheatreEntry> TheatreForNewScreenAsync()
+    private async Task<TheatreEntry> TheatreForNewScreenAsync(int idx)
     {
         if (_network is null || _probes is null) throw new InvalidOperationException("The theatre list is still loading.");
         var probes = DateTime.UtcNow - _probedAt > ProbeMaxAge ? await ProbeTheatresAsync() : await _probes;
 
-        int idx = TheatrePicker.SelectedIndex;
-        if (idx > 0)
+        if (idx > 0 && idx - 1 < probes.Length)
         {
             var p = probes[idx - 1];
             return p.Usable ? p.Theatre
@@ -505,6 +508,7 @@ public sealed partial class MainWindow
         CreateButton.IsEnabled = !_joinBusy && !_noTheatreUsable && ScreenNameBox.Text.Trim().Length > 0 && (!CreatePrivate || CreatePasswordBox.Password.Length > 0);
         if (_noTheatreUsable) ShowCreateMessage("No theatre is available right now; try again in a moment.");
         else if (CreateMessage.Text.StartsWith("No theatre is available", StringComparison.Ordinal)) CreateMessage.Visibility = Visibility.Collapsed;
+        OnMakeScreenFormChanged(this, EventArgs.Empty);
     }
 
     private async void OnCreateClick(object sender, RoutedEventArgs e)
@@ -527,19 +531,40 @@ public sealed partial class MainWindow
         if (created) CreatePasswordBox.Password = "";
     }
 
-    private Task<bool> CreateScreenAsync(CreateScreenRequest req) =>
-        RunSessionAction(async () =>
-        {
-            var theatre = await TheatreForNewScreenAsync();
-            var (session, created) = await ScreenSession.CreateAsync(_network!.Api(theatre), _identity, _switch, req, DisplayName());
-            if (_opt.CodeFile is not null) await File.WriteAllTextAsync(_opt.CodeFile, created.Code);
-            return (session, theatre);
-        }, text =>
+    /// <summary>
+    /// Creates a screen and joins it as host. While something plays alone (0.7.1), the screen starts with it, at its
+    /// current position and play state, without reloading it (MainWindow.MakeScreen.cs); <paramref name="source"/> is
+    /// what to start with instead (a YouTube link that couldn't play alone).
+    /// </summary>
+    /// <param name="theatreIndex">The theatre picker's choice (0: the fastest); -1: the home page's picker.</param>
+    private async Task<bool> CreateScreenAsync(CreateScreenRequest req, int theatreIndex = -1, Action<string>? showError = null, SoloSource? source = null)
+    {
+        showError ??= text =>
         {
             if (!_lobbyVisible) ShowLobby(true);
             CreateMessage.Text = text;
             CreateMessage.Visibility = Visibility.Visible;
-        });
+        };
+        bool inPlayer = source is null;
+        var solo = source ?? await SoloSourceAsync();
+        bool created = await RunSessionAction(async () =>
+        {
+            var theatre = await TheatreForNewScreenAsync(theatreIndex < 0 ? TheatrePicker.SelectedIndex : theatreIndex);
+            var (session, made) = await ScreenSession.CreateAsync(_network!.Api(theatre), _identity, _switch, req, DisplayName(),
+                holdPlayback: solo is not null);
+            if (_opt.CodeFile is not null) await File.WriteAllTextAsync(_opt.CodeFile, made.Code);
+            return (session, theatre);
+        }, showError);
+        if (!created) return false;
+        _prefs.RememberCreated(req.Name, req.Visibility == "private", req.MaxViewers ?? 10);
+        _prefs.Save(_prefsFile);
+        if (solo is not null && _session is { } s && await HandOverAsync(s, solo, playing: inPlayer) is { } problem)
+        {
+            showError(inPlayer ? $"It still plays alone: the screen couldn't start with it ({problem})." : $"The screen couldn't start with it ({problem}).");
+            return false;
+        }
+        return true;
+    }
 
     private void ShowCreateMessage(string text)
     {

@@ -235,11 +235,16 @@ public sealed partial class MainWindow
     /// <summary>A second launch handed its arguments to this window (see <see cref="SingleInstance"/>).</summary>
     internal async void OnForwardedLaunch(LaunchOptions options)
     {
+        if (!_startedUp)
+        {
+            _earlyLaunches.Add(options); // after the window's own file (FinishStartUp), so that one is the first
+            return;
+        }
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
         SetForegroundWindow(_hwnd);
 
-        if (options.Media is not null) OpenMedia(options.Media);
+        if (options.Media is not null) OpenFromOutside(options.Media); // Open with (0.7.1): alone at once; a selection's others as a drop's
         if (options.Invite is not { } link) return;
         // In a screen the only way out is Leave (owner request 2026-12-12): an invite to another screen asks first, then
         // leaves and joins from the lobby (where a password or an error is shown).

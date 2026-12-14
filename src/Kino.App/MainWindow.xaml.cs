@@ -72,6 +72,8 @@ public sealed partial class MainWindow : Window
         NameBox.Text = options.NameGiven ? options.Name : _prefs.DisplayName ?? options.Name;
         NameBox.LostFocus += (_, _) => SaveName();
         InitHome();
+        InitCreateForm();
+        InitOpenWith();
         // Never boosted at start: boost needs this session's warning (VolumeRules); --volume (tests) as given, up to 100%.
         double volume = VolumeRules.AtStart(options.Volume ?? _prefs.Volume);
         VolumeSlider.Value = volume;
@@ -137,6 +139,8 @@ public sealed partial class MainWindow : Window
             _volumeReady = true;
             bool direct = _opt.Media is not null || _opt.Create is not null || _opt.Join is not null || _opt.Invite is not null;
             ShowLobby(!direct);
+            // A file opened with Kino plays at once (0.7.1): playing alone needs no theatre, so it doesn't wait for the list.
+            FinishStartUp();
             _ = CheckForUpdatesAsync();
             ScheduleYtDlpUpdate();
             await LoadTheatresAsync();
@@ -158,7 +162,7 @@ public sealed partial class MainWindow : Window
 
     private async Task AutoStartAsync()
     {
-        if (_opt.Media is not null) OpenMedia(_opt.Media);
+        // The media was opened at start-up already (FinishStartUp).
         if (_opt.Create is not null) await CreateScreenAsync(new CreateScreenRequest(_opt.Create, "public"));
         if (_opt.YouTubeLink is { } yt && _session is { } host && Kino.Core.Media.YouTube.VideoId(yt) is { } videoId)
         {
@@ -251,8 +255,9 @@ public sealed partial class MainWindow : Window
         OnItemChanged(s.CurrentItem);
 
         // A file opened before joining: the host of a new, empty screen makes it the first item; anyone else
-        // just offers it for matching against the playlist.
-        if (_loadedPath is { } path && !path.Contains("://"))
+        // just offers it for matching against the playlist. A screen created from what plays alone takes it over instead
+        // (Make it a screen, its engine held meanwhile: MainWindow.MakeScreen.cs).
+        if (!s.PlaybackHeld && _loadedPath is { } path && !path.Contains("://"))
             _ = OfferFilesAsync([path], addToPlaylist: s.Playlist.Count == 0, openNow: true);
 
         if (_opt.Panel is "viewers" or "roles") OpenSideTab(ViewersTab, toggle: false);
@@ -318,17 +323,21 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private async void OnLeaveClick(object sender, RoutedEventArgs e)
     {
-        if (_session is { IsHost: true } s)
-        {
-            var takesOver = Kino.Core.Ui.HostLeave.TakesOver(s.CoHosts, s.Viewers, s.Self?.Id);
-            bool others = s.Viewers.Any(v => v.Id != s.Self?.Id);
-            Log.Info("use", $"host leave asked ({(takesOver is not null ? "a co-host takes over" : others ? "no co-host here" : "alone")})");
-            if (!await ConfirmAsync(Kino.Core.Ui.HostLeave.Title, Kino.Core.Ui.HostLeave.Text(takesOver?.Name, others), Kino.Core.Ui.HostLeave.Yes)) return;
-            if (_session != s) return; // the screen went meanwhile
-        }
+        if (_session is { } s && !await ConfirmLeaveAsync(s)) return;
         Log.Info("use", "leave the screen");
         await LeaveSessionAsync();
         ShowLobby(true);
+    }
+
+    /// <summary>The host is asked before leaving (who takes over, or when the screen closes); anyone else just leaves. False: stay.</summary>
+    private async Task<bool> ConfirmLeaveAsync(ScreenSession s)
+    {
+        if (!s.IsHost) return true;
+        var takesOver = Kino.Core.Ui.HostLeave.TakesOver(s.CoHosts, s.Viewers, s.Self?.Id);
+        bool others = s.Viewers.Any(v => v.Id != s.Self?.Id);
+        Log.Info("use", $"host leave asked ({(takesOver is not null ? "a co-host takes over" : others ? "no co-host here" : "alone")})");
+        if (!await ConfirmAsync(Kino.Core.Ui.HostLeave.Title, Kino.Core.Ui.HostLeave.Text(takesOver?.Name, others), Kino.Core.Ui.HostLeave.Yes)) return false;
+        return _session == s; // the screen went meanwhile
     }
 
     private const string ReconnectingStatus = "Reconnecting… (playback continues)";
@@ -497,18 +506,28 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Outside a screen: play it here. In a screen: a local file is offered for matching, and becomes the current item if
-    /// you may add to the playlist and it isn't on it yet. A link is added to the playlist.
+    /// Outside a screen: play it here, at once (a YouTube link natively, MainWindow.OpenWith.cs). In a screen: in-screen
+    /// opening (<see cref="OpenInScreenAsync"/>): Open now with permission, else matched or the notice with Play alone instead.
     /// </summary>
     private void OpenMedia(string pathOrUrl)
     {
         if (_session is { } s)
         {
             ShowLobby(false);
-            if (!pathOrUrl.Contains("://")) _ = OfferFilesAsync([pathOrUrl], addToPlaylist: true, openNow: true);
-            else if (s.Can(Permissions.PlaylistAddExternal) && Uri.TryCreate(pathOrUrl, UriKind.Absolute, out var uri))
-                _ = AddOpenedLinkAsync(s, uri);
+            _ = OpenInScreenAsync(s, pathOrUrl);
             return;
+        }
+        _soloGeneration++; // a YouTube video still being read alone is dropped
+        _soloYt = null;
+        if (LaunchOptions.IsLink(pathOrUrl) && YouTube.VideoId(pathOrUrl) is { } videoId)
+        {
+            _ = PlayYouTubeAloneAsync(videoId);
+            return;
+        }
+        if (_ytExtracting && _session is null)
+        {
+            _ytExtracting = false;
+            UpdateBusy();
         }
         if (GoogleDrive.DirectLink(pathOrUrl) is { } direct) pathOrUrl = direct; // a Drive share page: its file
         _loadedPath = pathOrUrl;

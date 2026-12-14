@@ -16,7 +16,7 @@ namespace Kino;
 /// </summary>
 public sealed partial class MainWindow
 {
-    private enum DialogKind { None, Screen, Roles, Confirm }
+    private enum DialogKind { None, Screen, Roles, Confirm, Create }
 
     private DialogKind _dialog = DialogKind.None;
     private DependencyObject? _focusBeforeDialog;
@@ -36,6 +36,7 @@ public sealed partial class MainWindow
         ScreenBody.Visibility = kind == DialogKind.Screen ? Visibility.Visible : Visibility.Collapsed;
         RolesBody.Visibility = kind == DialogKind.Roles ? Visibility.Visible : Visibility.Collapsed;
         ConfirmBody.Visibility = kind == DialogKind.Confirm ? Visibility.Visible : Visibility.Collapsed;
+        CreateBody.Visibility = kind == DialogKind.Create ? Visibility.Visible : Visibility.Collapsed;
         LayoutDialog();
         if (!wasOpen)
         {
@@ -50,7 +51,7 @@ public sealed partial class MainWindow
         }
         DialogCard.UpdateLayout();
         // The body's first field (or button) takes the focus, so the keyboard starts inside the dialog.
-        DependencyObject body = kind switch { DialogKind.Screen => ScreenBody, DialogKind.Roles => RolesBody, _ => ConfirmBody };
+        DependencyObject body = kind switch { DialogKind.Screen => ScreenBody, DialogKind.Roles => RolesBody, DialogKind.Create => CreateBody, _ => ConfirmBody };
         if (FocusManager.FindFirstFocusableElement(body) is Control first) first.Focus(FocusState.Programmatic);
         else DialogCloseButton.Focus(FocusState.Programmatic);
     }
@@ -67,7 +68,7 @@ public sealed partial class MainWindow
         {
             if (_dialog != DialogKind.None) return; // another one opened meanwhile
             DialogPopup.IsOpen = false;
-            ScreenBody.Visibility = RolesBody.Visibility = ConfirmBody.Visibility = Visibility.Collapsed;
+            ScreenBody.Visibility = RolesBody.Visibility = ConfirmBody.Visibility = CreateBody.Visibility = Visibility.Collapsed;
             RefreshOverlays();
             if (_focusBeforeDialog is Control c && c.XamlRoot is not null && c.IsLoaded) c.Focus(FocusState.Programmatic);
             else if (_page == Page.Video) FocusPlayer();
@@ -90,6 +91,7 @@ public sealed partial class MainWindow
         {
             DialogKind.Roles => (Math.Min(880, maxW), Math.Min(640, maxH)),
             DialogKind.Screen => (Math.Min(560, maxW), (double?)null),
+            DialogKind.Create => (Math.Min(480, maxW), null),
             _ => (Math.Min(460, maxW), null),
         };
         DialogCard.Width = width;

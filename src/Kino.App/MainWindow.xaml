@@ -97,6 +97,15 @@
                     <PathIcon local:IconPath.Icon="Settings" />
                 </Button>
                 <StackPanel x:Name="AppButtons" Orientation="Horizontal" Spacing="4">
+                    <!-- While something plays alone (0.7.1, C-13.24): a screen that starts with it, where it is now. -->
+                    <Button x:Name="MakeScreenButton" Style="{StaticResource PlayerButton}" Click="OnMakeScreenClick" Visibility="Collapsed"
+                            AutomationProperties.Name="Make it a screen"
+                            ToolTipService.ToolTip="Create a screen that starts with this, where it is now, so others can join">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon local:IconPath.Icon="Viewers" />
+                            <TextBlock Text="Make it a screen" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="OpenButton" Style="{StaticResource PlayerButton}" Click="OnOpenClick"
                             AutomationProperties.Name="Open a file" ToolTipService.ToolTip="Open a file">
                         <PathIcon local:IconPath.Icon="OpenFile" />
@@ -851,6 +860,19 @@
                                 </TextBlock>
                                 <HyperlinkButton Content="Privacy and more about Kino…" Padding="0" Click="OnAboutClick"
                                                  ToolTipService.ToolTip="What stays on this PC and what is shared" />
+                                <!-- The portable copy only (0.7.1, MainWindow.OpenWith.cs): Open with and Default apps. The installer
+                                     registers an installed Kino by itself. -->
+                                <StackPanel x:Name="OpenWithPanel" Spacing="8" Visibility="Collapsed" Margin="0,8,0,0">
+                                    <TextBlock Text="Open with Kino" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock x:Name="OpenWithText" TextWrapping="Wrap" Style="{StaticResource HomeHint}"
+                                               AutomationProperties.LiveSetting="Polite" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="OpenWithButton" Click="OnOpenWithClick" />
+                                        <Button x:Name="OpenWithUndoButton" Content="Undo" Click="OnOpenWithUndoClick" Visibility="Collapsed" />
+                                    </StackPanel>
+                                    <HyperlinkButton x:Name="DefaultAppsLink" Content="Choose Kino in Default apps…" Padding="0"
+                                                     Click="OnDefaultAppsClick" Visibility="Collapsed" />
+                                </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="AboutLinks" Grid.Column="1" Spacing="8">
                                 <TextBlock Text="Source and downloads" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -1036,6 +1058,44 @@
                                 <Button x:Name="ConfirmNoButton" Content="Cancel" Click="OnDialogCloseClick" />
                             </StackPanel>
                         </StackPanel>
+
+                        <!-- Make it a screen (0.7.1, MainWindow.MakeScreen.cs): the Create card's fields over the video playing alone,
+                             which carries on into the new screen at the same place. -->
+                        <ScrollViewer x:Name="CreateBody" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0"
+                                      Visibility="Collapsed">
+                            <StackPanel Spacing="12">
+                                <TextBlock x:Name="MakeScreenIntro" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBox x:Name="MakeNameBox" Header="Screen name" PlaceholderText="Movie night" MaxLength="64"
+                                         TextChanged="OnMakeScreenFormChanged" KeyDown="OnMakeNameKeyDown" />
+                                <ComboBox x:Name="MakeTheatrePicker" Header="Theatre" HorizontalAlignment="Stretch"
+                                          PlaceholderText="Loading theatres…" IsEnabled="False" />
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ToggleSwitch x:Name="MakePrivateSwitch" Header="Visibility" OffContent="Public" OnContent="Private"
+                                                  Toggled="OnMakeScreenFormChanged" MinWidth="0" />
+                                    <NumberBox x:Name="MakeMaxViewersBox" Grid.Column="1" Header="Max viewers" Value="10" Minimum="2"
+                                               Maximum="25" SpinButtonPlacementMode="Compact" SmallChange="1" />
+                                </Grid>
+                                <PasswordBox x:Name="MakePasswordBox" PlaceholderText="Password (required)" Visibility="Collapsed"
+                                             AutomationProperties.Name="Password" PasswordChanged="OnMakeScreenFormChanged" />
+                                <CheckBox x:Name="MakeHiddenBox" Content="Hide from the lobby (join by code only)" Visibility="Collapsed" />
+                                <TextBlock x:Name="MakeScreenMessage" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                           TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                    <Button x:Name="MakeScreenCreateButton" Click="OnMakeScreenCreateClick" IsEnabled="False"
+                                            Style="{ThemeResource AccentButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE710;" FontSize="14" />
+                                            <TextBlock Text="Create screen" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Content="Cancel" Click="OnDialogCloseClick" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
                     </Grid>
                 </Border>
             </Grid>

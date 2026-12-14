@@ -108,6 +108,7 @@ public sealed partial class MainWindow
         string title = Kino.Core.Ui.WindowTitle.For(name, _opt.Profile);
         if (Title != title) Title = title;
         UpdateMediaControls();
+        UpdateMakeScreenButton();
     }
 
     /// <summary>The room pill ("Movie night · Aurora · 42 ms"), the title, and which buttons apply.</summary>

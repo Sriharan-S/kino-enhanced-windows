@@ -26,13 +26,50 @@ internal sealed partial class SingleInstance : IDisposable
         return $"{name}-portable-{Convert.ToHexStringLower(hash)[..12]}";
     }
 
-    /// <summary>Sends the arguments to a running instance of this profile. True if one took them.</summary>
+    /// <summary>
+    /// Sends the arguments to a running instance of this profile. True if one took them. False: this launch is the first,
+    /// and owns the launch claim until it exits.
+    /// <para>
+    /// Explorer starts one Kino per selected file (Open with, 0.7.1), a moment apart, before the first has a window to
+    /// listen with. So a launch first tries the pipe (300 ms: a Kino that is already up answers at once); then claims the
+    /// launch with a named mutex. Whoever claims it starts the window; the others keep trying the pipe until its window
+    /// listens (up to <see cref="WaitForFirst"/>), or take the claim over if that Kino went away.
+    /// </para>
+    /// </summary>
     public static bool TryForward(string profile, string[] args)
+    {
+        string name = PipeName(profile);
+        if (Send(name, args, 300)) return true;
+        _claim = new Mutex(initiallyOwned: true, @"Local\" + name, out bool claimed);
+        if (claimed) return false;
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (waited.Elapsed < WaitForFirst)
+        {
+            if (Send(name, args, 500)) return true;
+            try
+            {
+                if (_claim.WaitOne(0)) return false; // the first one exited without a window: this one starts instead
+            }
+            catch (AbandonedMutexException)
+            {
+                return false; // it ended without letting go: ours now
+            }
+        }
+        return false; // it never listened: start a window rather than lose the file
+    }
+
+    /// <summary>How long a later launch waits for the first one's window.</summary>
+    private static readonly TimeSpan WaitForFirst = TimeSpan.FromSeconds(20);
+
+    /// <summary>The launch claim, held by the first instance for its whole life (kept here so it isn't collected).</summary>
+    private static Mutex? _claim;
+
+    private static bool Send(string pipeName, string[] args, int timeoutMs)
     {
         try
         {
-            using var pipe = new NamedPipeClientStream(".", PipeName(profile), PipeDirection.Out);
-            pipe.Connect(300);
+            using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.Out);
+            pipe.Connect(timeoutMs);
             AllowSetForegroundWindow(ASFW_ANY); // let the running window come to the front
             using var writer = new StreamWriter(pipe);
             writer.Write(JsonSerializer.Serialize(args));
@@ -40,7 +77,7 @@ internal sealed partial class SingleInstance : IDisposable
         }
         catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException)
         {
-            return false; // nobody listening: we are the first instance
+            return false; // nobody listening (yet)
         }
     }
 
