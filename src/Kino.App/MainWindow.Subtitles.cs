@@ -20,6 +20,9 @@ public sealed partial class MainWindow
     private sealed record SubShared(string Id) : SubChoice;
     private sealed record SubOwn(string Path) : SubChoice;
 
+    /// <summary>One of a natively played YouTube video's caption tracks (1-based, in yt-dlp's list: the uploader's, then automatic).</summary>
+    private sealed record SubCaption(int Index) : SubChoice;
+
     /// <summary>Per item (screen item id, or the file's prefs key when playing solo). Local only.</summary>
     private readonly Dictionary<string, SubChoice> _subChoices = [];
     private readonly Dictionary<string, string> _ownSubs = []; // item key → this viewer's own file
@@ -91,6 +94,7 @@ public sealed partial class MainWindow
                 case SubEmbedded e: _player.SelectSubtitle(e.TrackId); break;
                 case SubOwn o: _player.AddSubtitle(o.Path); break;
                 case SubShared sh when await SharedSubtitleFileAsync(sh.Id) is { } path: _player.AddSubtitle(path); break;
+                case SubCaption c: await ShowCaptionAsync(c.Index); break;
             }
             _syncLog?.WriteLine($"# subtitles: {choice} sid={_player.GetString("sid")}");
         }
@@ -123,6 +127,7 @@ public sealed partial class MainWindow
         if (!(SubStatus.Text.StartsWith(LoadingSubsText, StringComparison.Ordinal) && _switchingTo == "subtitles"))
             SubStatus.Visibility = Visibility.Collapsed;
         RefreshSubtitleChoices();
+        BuildEveryonePart(SubEveryone, Kino.Core.Media.TrackKind.Subtitle);
 
         bool canShare = _session is { CurrentItem: not null } ss && ss.Can(Permissions.SubtitlesShare);
         ShareSubBox.Visibility = canShare ? Visibility.Visible : Visibility.Collapsed;
@@ -162,8 +167,14 @@ public sealed partial class MainWindow
         }
         Option("Off", new SubOff());
         var subTracks = _player.AllTracks.Where(t => t.Type == "sub").ToList();
-        foreach (var t in subTracks.Where(t => !t.External))
-            Option($"In the file: {t.Label}", new SubEmbedded(t.Id));
+        if (NativeYouTube && _ytInfo is { } yt)
+        {
+            // A natively played YouTube video's captions (0.7.0): fetched when chosen; off until then.
+            for (int n = 0; n < yt.Captions.Count; n++) Option($"From YouTube: {yt.Captions[n].Title}", new SubCaption(n + 1));
+        }
+        else
+            foreach (var t in subTracks.Where(t => !t.External))
+                Option($"In the file: {t.Label}", new SubEmbedded(t.Id));
         if (_session is { CurrentItem: { } item } s)
             foreach (var sub in s.Subs.Where(x => x.ItemId == item.Id))
                 Option($"Shared by {sub.FromName}: {sub.Name}", new SubShared(sub.Id));
@@ -176,12 +187,18 @@ public sealed partial class MainWindow
         var chosen = SubKey is { } k && _subChoices.TryGetValue(k, out var c) ? c : null;
         // No choice yet: what libmpv shows by itself (e.g. a default embedded track), else Off.
         var shown = subTracks.FirstOrDefault(t => t.Selected && !t.External);
-        int current = TrackChoices.Current(options, chosen, x => shown is not null && x is SubEmbedded e && e.TrackId == shown.Id, fallback: 0);
+        int? caption = ShownCaption();
+        int current = TrackChoices.Current(options, chosen, x => (shown is not null && x is SubEmbedded e && e.TrackId == shown.Id) || (caption is int ci && x is SubCaption sc && sc.Index == ci), fallback: 0);
         _subOptions.Clear();
         _subOptions.AddRange(options);
         _subCurrent = current;
-        ShowRadioList(SubSourceChoice, "subtitle-source", labels, TrackChoices.Signature(options.Zip(labels, (x, l) => $"{x} {l}")),
-            current, enabled: true, OnSubSourceClick, ref _subShown, ref _subShownTick);
+        // A lock for everyone (0.7.0): only the allowed tracks (and Off if allowed); your own and shared files are locked too.
+        var lockState = TrackPanelState(Kino.Core.Media.TrackKind.Subtitle);
+        string? Locked(int i) => lockState.Allowed is { } set && !set.Allows(PickOf(options[i])) ? lockState.LockedTip : null;
+        LoadSubButton.IsEnabled = lockState.Allowed is null;
+        ToolTipService.SetToolTip(LoadSubButton, lockState.Allowed is null ? null : lockState.LockedTip);
+        ShowRadioList(SubSourceChoice, "subtitle-source", labels, TrackChoices.Signature(options.Zip(labels, (x, l) => $"{x} {l}").Select((t, i) => $"{t} {Locked(i)}")),
+            current, enabled: true, OnSubSourceClick, ref _subShown, ref _subShownTick, Locked);
     }
 
     private async void OnSubSourceClick(object sender, RoutedEventArgs e)
@@ -198,6 +215,7 @@ public sealed partial class MainWindow
         Log.Info("use", $"subtitle choice: {SubChoiceLogName(choice)}");
         _subCurrent = _subShownTick = i; // the button the click ticked
         _subChoices[key] = choice;
+        RecordOwnTrackPick(Kino.Core.Media.TrackKind.Subtitle, PickOf(choice));
         if (choice is SubOwn picked) _ownSubs[key] = picked.Path; // "Next to the video" becomes your file
         UpdateUnshareButton();
         await ApplyChoiceAsync(choice);
@@ -212,6 +230,7 @@ public sealed partial class MainWindow
         SubEmbedded e => $"in the file, sub track {e.TrackId}",
         SubShared => "a shared file",
         SubOwn => "a file of their own",
+        SubCaption c => $"YouTube captions {c.Index}{(_ytInfo is { } yi && c.Index <= yi.Captions.Count ? $" ({yi.Captions[c.Index - 1].Lang})" : "")}",
         _ => "?",
     };
 
@@ -265,6 +284,7 @@ public sealed partial class MainWindow
 
         _ownSubs[key] = file.Path;
         _subChoices[key] = new SubOwn(file.Path);
+        RecordOwnTrackPick(Kino.Core.Media.TrackKind.Subtitle, Kino.Core.Media.TrackPick.Other);
         await ApplyChoiceAsync(_subChoices[key]);
 
         if (ShareSubBox.IsChecked == true && _session is { CurrentItem: { } item } s)

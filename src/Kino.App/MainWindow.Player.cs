@@ -99,6 +99,7 @@ public sealed partial class MainWindow
         FitBox.SelectedIndex = Math.Max(0, Array.FindIndex(FitModes, f => f.Mode == v.Fit));
         PerFileBox.IsEnabled = _viewKey is not null;
         UpdateHdrControls();
+        FillQualityPart(); // during natively played YouTube items (0.7.0)
         PerFileBox.IsChecked = _prefs.HasOverride(_viewKey);
 
         _syncingViewControls = false;

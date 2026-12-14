@@ -94,6 +94,7 @@ public sealed partial class MainWindow
     private void StartThumbs()
     {
         if (_loadedPath is not { } source || _chapterRows.Count == 0 || _thumbsFor == source || _closing) return;
+        if (NativeYouTube) return; // its chapters have no pictures: the address is a YouTube page, not the stream (0.7.0)
         _thumbsFor = source;
         int generation = _chapterGeneration;
         var times = Enumerable.Range(0, _chapterRows.Count).Select(i => ChapterList.ThumbTime(_chapterRows, i, _duration)).ToList();

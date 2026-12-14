@@ -69,6 +69,18 @@ public class YouTubeNativeTests
     }
 
     [Fact]
+    public void Chapters_are_read_in_order_for_libmpv()
+    {
+        var info = Fixture("single-language");
+        Assert.Equal([(0.0, "Opening"), (95.5, "Rabbit")], info.Chapters);
+        Assert.Equal(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=95500\ntitle=Opening\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=95500\nEND=635000\ntitle=Rabbit\n", info.ChaptersFile());
+        Assert.Null(Fixture("multi-language").ChaptersFile());
+        var odd = info with { Chapters = [(0, "A = B; #1 \\ x\ny")] };
+        Assert.Contains(@"title=A \= B\; \#1 \\ x y" + "\n", odd.ChaptersFile());
+        Assert.EndsWith(@",chapters-file=%8%C:\c.txt", YtStreams.LoadOptions(info, 1, null, @"C:\c.txt"));
+    }
+
+    [Fact]
     public void Live_streams_and_bad_answers_are_recognised()
     {
         Assert.True(Fixture("live").IsLive);
@@ -132,7 +144,7 @@ public class YouTubeNativeTests
         Assert.Equal(2, aid);
         var streams = address["edl://".Length..].Split("!new_stream;").Where(s => s.Length > 0).ToList();
         Assert.Equal(4, streams.Count); // video + three languages
-        Assert.Contains("!track_meta,lang=%5%en-US,title=%32%English (United States) original;!delay_open,media_type=audio,codec=aac;", streams[1]);
+        Assert.Contains("!delay_open,media_type=audio,codec=aac;!track_meta,lang=%5%en-US,title=%32%English (United States) original;", streams[1]);
         Assert.Contains(",length=635", streams[1]);
         Assert.DoesNotContain("!delay_open", streams[2]); // the chosen one (Spanish) opens at once
         Assert.Contains("lang=%2%es,title=%7%Spanish", streams[2]);

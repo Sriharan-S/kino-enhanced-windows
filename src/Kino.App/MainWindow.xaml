@@ -950,6 +950,9 @@
                                           Visibility="Collapsed" />
                                 <ToggleSwitch x:Name="SettingsBufferingSwitch" Header="When someone is buffering" OnContent="Wait for everyone"
                                               OffContent="Keep playing" />
+                                <!-- Only where the theatre has youtube.quality (ScreenInfo.youtubeQuality present), C-16.10. -->
+                                <ComboBox x:Name="SettingsYouTubeQualityBox" Header="YouTube quality" Visibility="Collapsed" MinWidth="200"
+                                          ToolTipService.ToolTip="The highest picture height for YouTube videos in Kino for Windows and Android. Each viewer may choose otherwise for themselves." />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button x:Name="SaveSettingsButton" Content="Save settings" Click="OnSaveSettingsClick"
                                             Style="{ThemeResource AccentButtonStyle}" />
@@ -1317,6 +1320,9 @@
                                         </StackPanel>
                                         <TextBlock x:Name="AudioTracksHint" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <!-- Tracks for everyone (0.7.0, MainWindow.Tracks.cs): what is set, and for tracks.control
+                                             holders the "For everyone" part. -->
+                                        <StackPanel x:Name="AudioEveryone" Spacing="6" Visibility="Collapsed" />
                                         <ToggleSwitch x:Name="YouTubeControlsSwitch" Header="YouTube's own controls (quality, captions)"
                                                       Visibility="Collapsed" Toggled="OnYouTubeControlsToggled" />
                                         <NumberBox x:Name="SyncOffsetBox" Header="Personal sync offset (ms)" Minimum="-2000" Maximum="2000"
@@ -1346,8 +1352,10 @@
                                             <TextBlock Text="Show" />
                                             <StackPanel x:Name="SubSourceChoice" XYFocusKeyboardNavigation="Enabled" AutomationProperties.Name="Subtitles to show" />
                                         </StackPanel>
+                                        <!-- Tracks for everyone (0.7.0, MainWindow.Tracks.cs). -->
+                                        <StackPanel x:Name="SubEveryone" Spacing="6" Visibility="Collapsed" />
                                         <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <Button Content="Load a file…" Click="OnLoadSubtitleClick" />
+                                            <Button x:Name="LoadSubButton" Content="Load a file…" Click="OnLoadSubtitleClick" />
                                             <CheckBox x:Name="ShareSubBox" Content="Also share with viewers" />
                                         </StackPanel>
                                         <Button x:Name="UnshareSubButton" Content="Stop sharing this file" Click="OnUnshareSubClick" Visibility="Collapsed"
@@ -1396,6 +1404,12 @@
                                 <StackPanel Spacing="8" Width="300" Padding="0,0,12,0">
                                     <TextBlock Text="Picture" Style="{ThemeResource BodyStrongTextBlockStyle}" FontSize="16" />
                                     <TextBlock Text="Only on this PC" FontSize="12" Opacity="0.7" />
+                                    <!-- YouTube quality, this viewer's own (0.7.0, MainWindow.YouTubeNative.cs): only while a YouTube
+                                         item plays natively; kept on this PC for every screen and video. -->
+                                    <ComboBox x:Name="QualityBox" Header="Quality" HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                              SelectionChanged="OnQualityChanged" />
+                                    <TextBlock x:Name="QualityText" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     <!-- The picture's format (HDR10, HLG, Dolby Vision, SDR), and the HDR switch only for an HDR video
                                          on a display with Windows' HDR on (owner request 2026-12-13; MainWindow.Hdr.cs). -->
                                     <TextBlock x:Name="DynamicRangeText" FontSize="13" Visibility="Collapsed" />

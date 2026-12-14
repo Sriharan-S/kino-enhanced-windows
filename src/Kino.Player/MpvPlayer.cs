@@ -83,6 +83,11 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     /// <summary>paused-for-cache, seeking, core-idle or pause changed: read <see cref="IsBuffering"/> (the spinner over the video).</summary>
     public event Action? BusyChanged;
 
+    /// <summary>The loaded file's picture is known for the first time since it was loaded (native YouTube's 20 s rule).</summary>
+    public event Action? PictureShown;
+
+    private volatile bool _pictureSeen;
+
     public MpvPlayer(IntPtr hostHwnd)
     {
         _ctx = LibMpv.Create();
@@ -132,10 +137,18 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     private readonly JumpWatch _jumps = new();
     private double _loggedSpeed = 1;
     private volatile string? _source; // what was loaded last (its text is replaced in libmpv's log lines)
+    private volatile string? _sourceText; // what the log calls it, when not LogText.Url (an edl:// address)
 
-    public void Load(string pathOrUrl)
+    public void Load(string pathOrUrl) => Load(pathOrUrl, MpvRules.LoadOptions(pathOrUrl), null);
+
+    /// <summary>
+    /// Loads a file or address with its own per-file options (native YouTube: the edl:// address of its streams, the hosts'
+    /// headers, the audio track and the start). <paramref name="logText"/> is what the log says instead of the address.
+    /// </summary>
+    public void Load(string pathOrUrl, string options, string? logText)
     {
         Diag.Add("player", pathOrUrl.Contains("://", StringComparison.Ordinal) ? "load a link" : "load a file");
+        _pictureSeen = false;
         _lastCommandAt = Stopwatch.GetTimestamp();
         Duration = double.NaN; // unknown until the new file reports it
         _tracks = [];
@@ -146,9 +159,19 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         _source = pathOrUrl;
         _opening = _awaitingStart = true;
         BusyChanged?.Invoke();
-        bool browser = MpvRules.UserAgentFor(pathOrUrl) != MpvRules.PlayerUserAgent;
-        Log.Info("player", $"load {LogText.Url(pathOrUrl)}{(browser ? " (with a browser's user agent)" : "")}");
-        CommandAsync("loadfile", pathOrUrl, "replace", "-1", MpvRules.LoadOptions(pathOrUrl));
+        bool browser = logText is null && MpvRules.UserAgentFor(pathOrUrl) != MpvRules.PlayerUserAgent;
+        Log.Info("player", $"load {logText ?? LogText.Url(pathOrUrl)}{(browser ? " (with a browser's user agent)" : "")}");
+        _sourceText = logText;
+        CommandAsync("loadfile", pathOrUrl, "replace", "-1", options);
+    }
+
+    /// <summary>Closes the loaded file (native YouTube handed to YouTube's own player): its streams stop downloading.</summary>
+    public void Unload()
+    {
+        Log.Info("player", "unload");
+        _source = null;
+        _sourceText = null;
+        CommandAsync("stop");
     }
 
     public void SetPaused(bool paused)
@@ -233,6 +256,13 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     {
         BeginTrackChange("add a subtitle file " + LogText.Url(path));
         CommandAsync("sub-add", path, "select");
+    }
+
+    /// <summary>Adds a subtitle file with its title and language (YouTube's captions, 0.7.0) and shows it.</summary>
+    public void AddSubtitle(string path, string title, string? lang)
+    {
+        BeginTrackChange($"add captions ({lang ?? "no language"})");
+        CommandAsync("sub-add", path, "select", title, lang ?? "");
     }
 
     /// <summary>Shows subtitle track <paramref name="id"/>, or none. A track the file doesn't have is not asked for.</summary>
@@ -358,7 +388,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
         {
             for (int i = 0; i < args.Length; i++) ptrs[i] = Marshal.StringToCoTaskMemUTF8(args[i]);
             string what = args[0] == "loadfile"
-                ? $"loadfile {LogText.Url(args[1])}"
+                ? $"loadfile {(args[1] == _source && _sourceText is { } shown ? shown : LogText.Url(args[1]))}"
                 : string.Join(" ", args.Select(a => a.Contains("://", StringComparison.Ordinal) || a.Contains(":\\", StringComparison.Ordinal) ? LogText.Url(a) : a));
             bool quiet = args[0] == "seek"; // the sync engine's seeks: only failures and slow ones
             Call(ctx =>
@@ -458,7 +488,7 @@ public sealed class MpvPlayer : IDisposable, IPlayback
     /// <summary>libmpv's lines name the file or link being played: the log shows it as <see cref="LogText.Url"/> does.</summary>
     private string Redact(string text)
     {
-        if (_source is { Length: > 0 } src && text.Contains(src, StringComparison.Ordinal)) text = text.Replace(src, LogText.Url(src), StringComparison.Ordinal);
+        if (_source is { Length: > 0 } src && text.Contains(src, StringComparison.Ordinal)) text = text.Replace(src, _sourceText ?? LogText.Url(src), StringComparison.Ordinal);
         return text;
     }
 
@@ -638,7 +668,14 @@ public sealed class MpvPlayer : IDisposable, IPlayback
             case Prop.CoreIdle: _coreIdle = Marshal.ReadInt32(p.Data) != 0; BusyChanged?.Invoke(); break;
             case Prop.Seeking: _seeking = Marshal.ReadInt32(p.Data) != 0; BusyChanged?.Invoke(); break;
             case Prop.EofReached: _eof = Marshal.ReadInt32(p.Data) != 0; EofChanged?.Invoke(_eof); BusyChanged?.Invoke(); break;
-            case Prop.Aspect: _aspect = ReadDouble(p.Data); break;
+            case Prop.Aspect:
+                _aspect = ReadDouble(p.Data);
+                if (double.IsFinite(_aspect) && _aspect > 0 && !_pictureSeen)
+                {
+                    _pictureSeen = true;
+                    PictureShown?.Invoke();
+                }
+                break;
         }
     }
 

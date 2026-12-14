@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     [
         "mpv and FFmpeg, through libmpv (under their own free-software licences; libmpv: GPL v2 or later)",
         ".NET and the Windows App SDK (WinUI 3) by Microsoft (MIT licence) · Fluent System Icons by Microsoft (MIT licence)",
-        "YouTube videos play in YouTube's own player (in Microsoft Edge WebView2), under YouTube's terms · GIF search by GIPHY",
+        "YouTube videos play through yt-dlp (Unlicense, public domain) with the QuickJS-ng JavaScript engine (MIT licence), or in YouTube's own player (in Microsoft Edge WebView2) when Kino can't open them directly, under YouTube's terms · GIF search by GIPHY",
         "Theatres run on Cloudflare Workers",
     ];
 

@@ -71,6 +71,7 @@ public sealed partial class MainWindow
         s.FileMismatch = s.CurrentItem is { IsLocal: true } cur && _mapping.TryGetValue(cur.Id, out var mine) && MediaMatch.Compare(cur, mine) == MatchKind.Mismatch;
         RenderPlaylist();
         EnsureCurrentLoaded();
+        OnTracksForEveryoneUpdate();
     }
 
     /// <summary>Loads the file (or link) for the screen's current item, if it isn't loaded already.</summary>
@@ -80,6 +81,7 @@ public sealed partial class MainWindow
         var item = s.CurrentItem;
         if (item is null)
         {
+            StopNativeYouTube();
             s.Engine.LoadedItemId = null;
             return;
         }
@@ -88,6 +90,7 @@ public sealed partial class MainWindow
             EnsureYouTubeLoaded(s, item);
             return;
         }
+        StopNativeYouTube();
         ShowYouTube(false);
         s.Engine.Settings = Kino.Core.Sync.SyncSettings.Default;
 
@@ -137,6 +140,8 @@ public sealed partial class MainWindow
             if (s.CurrentItem is { } cur && cur.Id == id)
             {
                 s.Engine.LoadedItemId = id;
+                _tracksLoadedFor = null; // loaded (again): tracks for everyone apply once its tracks are known
+                ApplyTracksOnLoad();
                 _ = RunSubtitleHooksAsync();
                 // A link added without a length: the host's player knows it now, so the screen can end it (C-14.3).
                 if (cur.Kind == "url" && cur.Duration is null && s.IsTimelineAuthority && _player.Duration is > 0 and var d && double.IsFinite(d))

@@ -77,10 +77,14 @@ public sealed partial class MainWindow
         SettingsHint.Text = canEdit ? "Changes apply to everyone at once. Viewers already here keep their place."
                                     : "You can see the settings, but not change them.";
         SaveSettingsButton.Visibility = canEdit ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var c in new Control[] { SettingsNameBox, SettingsPrivateSwitch, SettingsMaxViewersBox, SettingsPasswordBox, SettingsHiddenBox, SettingsDevicesSwitch, SettingsAutoAdvanceSwitch, SettingsNowPlayingBox, SettingsBufferingSwitch })
+        foreach (var c in new Control[] { SettingsNameBox, SettingsPrivateSwitch, SettingsMaxViewersBox, SettingsPasswordBox, SettingsHiddenBox, SettingsDevicesSwitch, SettingsAutoAdvanceSwitch, SettingsNowPlayingBox, SettingsBufferingSwitch, SettingsYouTubeQualityBox })
             c.IsEnabled = canEdit;
         // "Show what's playing in the lobby" only where the theatre has it (C-4.8).
         SettingsNowPlayingBox.Visibility = screen.ShowNowPlaying is null ? Visibility.Collapsed : Visibility.Visible;
+        // "YouTube quality" only where the theatre has it (C-16.10, feature youtube.quality).
+        SettingsYouTubeQualityBox.Visibility = screen.YoutubeQuality is null ? Visibility.Collapsed : Visibility.Visible;
+        if (SettingsYouTubeQualityBox.Items.Count == 0)
+            foreach (var (label, _) in Kino.Core.Media.YouTubeQuality.SettingOptions) SettingsYouTubeQualityBox.Items.Add(label);
 
         if (!resetFields) return;
         _settingsFilledFrom = screen;
@@ -92,6 +96,7 @@ public sealed partial class MainWindow
         SettingsAutoAdvanceSwitch.IsOn = screen.AutoAdvance;
         SettingsNowPlayingBox.IsChecked = screen.ShowNowPlaying == true;
         SettingsBufferingSwitch.IsOn = screen.BufferingPolicy == "wait";
+        SettingsYouTubeQualityBox.SelectedIndex = Kino.Core.Media.YouTubeQuality.SettingIndex(screen.YoutubeQuality);
         SettingsPasswordBox.Password = "";
         OnSettingsPrivateToggled(this, new RoutedEventArgs());
     }
@@ -111,7 +116,8 @@ public sealed partial class MainWindow
         && SettingsDevicesSwitch.IsOn == screen.ShowDevices
         && SettingsAutoAdvanceSwitch.IsOn == screen.AutoAdvance
         && (screen.ShowNowPlaying is null || (SettingsNowPlayingBox.IsChecked == true) == screen.ShowNowPlaying)
-        && SettingsBufferingSwitch.IsOn == (screen.BufferingPolicy == "wait");
+        && SettingsBufferingSwitch.IsOn == (screen.BufferingPolicy == "wait")
+        && (screen.YoutubeQuality is null || SettingsYouTubeQualityBox.SelectedIndex == Kino.Core.Media.YouTubeQuality.SettingIndex(screen.YoutubeQuality));
 
     /// <summary>A change from the theatre: refill the form unless the viewer is part-way through editing it.</summary>
     private void OnScreenSettingsChanged(ScreenInfo? next) =>
@@ -136,6 +142,11 @@ public sealed partial class MainWindow
         if (name.Length == 0) { ShowActionError("The screen needs a name."); return; }
         if (priv && !screen.IsPrivate && password.Length == 0) { ShowActionError("Set a password to make the screen private."); return; }
         int max = double.IsNaN(SettingsMaxViewersBox.Value) ? screen.MaxViewers : (int)Math.Clamp(Math.Round(SettingsMaxViewersBox.Value), 2, 25);
+        // YouTube quality: sent only when changed, where the theatre has it (C-16.10).
+        YouTubeQualityValue? quality = null;
+        if (screen.YoutubeQuality is { } q && SettingsYouTubeQualityBox.SelectedIndex is int qi and >= 0 && qi < Kino.Core.Media.YouTubeQuality.SettingOptions.Count
+            && qi != Kino.Core.Media.YouTubeQuality.SettingIndex(q))
+            quality = Kino.Core.Media.YouTubeQuality.SettingOptions[qi].Value;
 
         await s.UpdateSettingsAsync(
             name: name == screen.Name ? null : name,
@@ -144,7 +155,8 @@ public sealed partial class MainWindow
             hidden: priv ? SettingsHiddenBox.IsChecked == true : null,
             maxViewers: max == screen.MaxViewers ? null : max,
             showDevices: SettingsDevicesSwitch.IsOn == screen.ShowDevices ? null : SettingsDevicesSwitch.IsOn,
-            showNowPlaying: screen.ShowNowPlaying is bool now && (SettingsNowPlayingBox.IsChecked == true) != now ? SettingsNowPlayingBox.IsChecked == true : null); // C-4.8: only when changed, where the theatre has it
+            showNowPlaying: screen.ShowNowPlaying is bool now && (SettingsNowPlayingBox.IsChecked == true) != now ? SettingsNowPlayingBox.IsChecked == true : null, // C-4.8: only when changed, where the theatre has it
+            youtubeQuality: quality);
         if (SettingsAutoAdvanceSwitch.IsOn != screen.AutoAdvance) await s.SetAutoAdvanceAsync(SettingsAutoAdvanceSwitch.IsOn);
         if (SettingsBufferingSwitch.IsOn != (screen.BufferingPolicy == "wait")) await s.SetBufferingPolicyAsync(SettingsBufferingSwitch.IsOn);
         SettingsPasswordBox.Password = "";

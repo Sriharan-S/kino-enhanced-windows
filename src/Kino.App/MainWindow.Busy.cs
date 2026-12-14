@@ -25,7 +25,7 @@ public sealed partial class MainWindow
     private void UpdateBusy()
     {
         if (_closing) return;
-        bool busy = _player.IsBusy && !_ytActive && _page == Page.Video && _loadedFileName is not null;
+        bool busy = (_player.IsBusy || _ytExtracting) && !_ytActive && _page == Page.Video && _loadedFileName is not null; // also while yt-dlp reads a YouTube video
         if (!busy)
         {
             if (_busySince >= 0 && _busyShown) Log.Info("ui", $"busy indicator off after {(Environment.TickCount64 - _busySince) / 1000.0:0.0} s");

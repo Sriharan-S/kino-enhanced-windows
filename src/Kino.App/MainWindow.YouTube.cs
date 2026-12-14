@@ -36,9 +36,10 @@ public sealed partial class MainWindow
         YouTubeView.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         YouTubeView.IsHitTestVisible = on && _yt?.NativeControls == true; // only with YouTube's own controls on
         _videoHost.Visible = !on && _page == Page.Video;
-        // YouTube items have no Kino subtitles (C-17.13): YouTube's own controls have its captions (Audio menu).
+        // YouTube's player has no Kino subtitles (C-17.13): YouTube's own controls have its captions (Audio menu). A YouTube
+        // item played natively (0.7.0) has them as subtitle tracks.
         SubtitlesButton.IsEnabled = !on;
-        AutomationProperties.SetName(SubtitlesButton, on ? "Subtitles (not for YouTube videos)" : "Subtitles");
+        AutomationProperties.SetName(SubtitlesButton, on ? "Subtitles (not in YouTube's own player)" : "Subtitles");
         if (on) SubtitlesFlyout.Hide();
         if (on)
         {
@@ -70,19 +71,27 @@ public sealed partial class MainWindow
         return t;
     }
 
-    /// <summary>Loads the current YouTube item (cued, paused); the engine starts it once YouTube accepts it.</summary>
+    /// <summary>
+    /// Loads the current YouTube item: natively in libmpv (0.7.0, MainWindow.YouTubeNative.cs) unless it fell back this
+    /// session, else in YouTube's player (cued, paused; the engine starts it once YouTube accepts it).
+    /// </summary>
     private void EnsureYouTubeLoaded(ScreenSession s, Item item)
     {
-        ShowYouTube(true);
-        s.Engine.Settings = SyncSettings.YouTube; // no rate correction; seek past 1.5 s
-        _loadedFileName = item.Name;
         if (YouTube.VideoId(item.Url) is not { } id)
         {
+            StopNativeYouTube();
+            ShowYouTube(true);
+            _loadedFileName = item.Name;
             Toast("This YouTube link isn't valid.", sticky: true);
             s.Engine.LoadedItemId = null;
             _ = ReportYouTubeEndedOnceAsync(s, item); // never hold the screen up (C-14.10)
             return;
         }
+        if (TryNativeYouTube(s, item, id)) return;
+        StopNativeYouTube();
+        ShowYouTube(true);
+        s.Engine.Settings = SyncSettings.YouTube; // no rate correction; seek past 1.5 s
+        _loadedFileName = item.Name;
         if (YouTubePlayer.VideoId == id && _loadingItemId != item.Id && s.Engine.LoadedItemId == item.Id) return;
         if (_loadingItemId == item.Id) return;
         _loadingItemId = item.Id;

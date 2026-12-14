@@ -113,6 +113,8 @@ public sealed partial class MainWindow : Window
         LogSystem();
         AppLog.WatchUiThread(_ui, () => _closing);
         _player.SubtitleCodecChanged += _ => _ui.TryEnqueue(OnSubtitleCodecChanged);
+        _player.PictureShown += () => _ui.TryEnqueue(OnPictureShown);
+        _player.EofChanged += eof => _ui.TryEnqueue(() => OnNativeEof(eof));
 
         SeekSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => _seekDragging = true), true);
         InitChrome();
@@ -136,6 +138,7 @@ public sealed partial class MainWindow : Window
             bool direct = _opt.Media is not null || _opt.Create is not null || _opt.Join is not null || _opt.Invite is not null;
             ShowLobby(!direct);
             _ = CheckForUpdatesAsync();
+            ScheduleYtDlpUpdate();
             await LoadTheatresAsync();
             await AutoStartAsync();
         };
@@ -208,6 +211,7 @@ public sealed partial class MainWindow : Window
             if (_session != s) return;
             UpdateSessionText();
             if (_dialog == DialogKind.Screen) OnScreenSettingsChanged(s.Screen);
+            ReloadNativeForQuality("the screen's setting"); // only if it changes what plays here
         });
         // Reconnecting (C-19.3): the top bar's status and the room pill say so, and so does the overlay, which is drawn over
         // the video in fullscreen too; each sync tick keeps it (OnSyncStatus) instead of overwriting it.
@@ -219,6 +223,7 @@ public sealed partial class MainWindow : Window
         {
             if (_session != s) return;
             if (err.Code is "kicked" or "banned" or "closed") _fatalMessage = err.Message;
+            else if (OnTracksError(err)) { } // under the panel's "For everyone" part (0.7.0)
             else ShowActionError(ErrorText.Describe(err.Code, err.Message)); // plain language (C-19.1)
         });
         s.Closed += reason => _ui.TryEnqueue(async () =>
@@ -269,6 +274,7 @@ public sealed partial class MainWindow : Window
         UpdateSessionChrome();
         RenderViewers();
         UpdateChatPermissions();
+        RefreshTrackPanels(); // tracks.control: the "For everyone" part and whether a lock holds this viewer
         if (_dialog == DialogKind.Roles) RefreshRolesPage();
         if (_dialog == DialogKind.Screen) RenderScreenPage(resetFields: false);
     }
@@ -285,6 +291,9 @@ public sealed partial class MainWindow : Window
         CloseDialog(immediate: true);
         StopGlow();
         _loadingItemId = null;
+        StopNativeYouTube();
+        _ytNative.Reset(); // a new session: every YouTube item may play natively again
+        _trackPolicy.Reset();
         ShowYouTube(false);
         _subChoices.Clear();
         _ownSubs.Clear();
@@ -340,6 +349,7 @@ public sealed partial class MainWindow : Window
         UpdateTitle();
         RenderPlaylist();
         EnsureCurrentLoaded();
+        OnTracksForEveryoneUpdate();
     }
 
     /// <summary>Test hook (--seeks): host seeks on a schedule, for repeatable live tests.</summary>

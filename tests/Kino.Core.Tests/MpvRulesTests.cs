@@ -27,6 +27,17 @@ public class MpvRulesTests
         Assert.Equal("Track 7", new MediaTrack(7, "sub", null, null, null, null, false, false, false).Label);
     }
 
+    /// <summary>0.7.0: a subtitle track's forced flag and an added file's path (YouTube's captions are found by it).</summary>
+    [Fact]
+    public void ForcedAndTheAddedFilesPathAreRead()
+    {
+        var tracks = MpvRules.ParseTracks("""[{"id":1,"type":"sub","forced":true,"external":false,"codec":"ass"},{"id":2,"type":"sub","external":true,"external-filename":"C:\\t\\v.1.en.vtt","title":"English (auto-generated)","lang":"en"},{"id":3,"type":"sub"}]""");
+        Assert.True(tracks[0].Forced);
+        Assert.Null(tracks[0].ExternalFile);
+        Assert.Equal(@"C:\t\v.1.en.vtt", tracks[1].ExternalFile);
+        Assert.Null(tracks[2].Forced);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

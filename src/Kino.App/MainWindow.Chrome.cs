@@ -360,8 +360,9 @@ public sealed partial class MainWindow
     private int _audioCurrent = -1;
 
     /// <summary>
-    /// The Audio flyout: the file's audio tracks (or, for YouTube, YouTube's own controls: its gear sets the quality, which
-    /// other apps can't), the personal sync offset (a sound matter: +200 ms for Bluetooth headphones), and what boost means.
+    /// The Audio flyout: the file's audio tracks (a natively played YouTube video's audio languages, 0.7.0; in YouTube's own
+    /// player, its own controls: its gear sets the quality, which other apps can't), tracks for everyone (MainWindow.Tracks.cs),
+    /// the personal sync offset (a sound matter: +200 ms for Bluetooth headphones), and what boost means.
     /// </summary>
     private void OnAudioFlyoutOpening(object sender, object e)
     {
@@ -381,6 +382,7 @@ public sealed partial class MainWindow
             RefreshAudioTracks();
             if (_audioListed.Count == 0) hint = "No audio track.";
         }
+        BuildEveryonePart(AudioEveryone, Kino.Core.Media.TrackKind.Audio);
         if (hint is not null || _switchingTo is null || !_switchingTo.StartsWith("audio ", StringComparison.Ordinal))
         {
             AudioTracksHint.Text = hint ?? "";
@@ -412,8 +414,15 @@ public sealed partial class MainWindow
         int current = TrackChoices.AudioIndex(tracks);
         _audioListed = tracks;
         _audioCurrent = current;
-        ShowRadioList(AudioTracks, "audio-track", tracks.Select(t => t.Label).ToList(), TrackChoices.Signature(tracks.Select(t => $"{t.Id} {t.Label}")),
-            current, tracks.Count > 1, OnAudioTrackClick, ref _audioShown, ref _audioShownTick);
+        // A lock for everyone (0.7.0) disables the tracks outside it, "Locked by {by}".
+        var lockState = TrackPanelState(Kino.Core.Media.TrackKind.Audio);
+        var withVideo = WithVideo("audio");
+        string? Locked(int i) => lockState.Allowed is { } set && !set.Allows(tracks[i].External ? Kino.Core.Media.TrackPick.Other
+            : Kino.Core.Media.TrackPick.Track(withVideo.FindIndex(t => t.Id == tracks[i].Id) + 1)) ? lockState.LockedTip : null;
+        var labels = tracks.Select(AudioLabel).ToList();
+        ShowRadioList(AudioTracks, "audio-track", labels,
+            TrackChoices.Signature(tracks.Select((t, i) => $"{t.Id} {labels[i]} {Locked(i)}")),
+            current, tracks.Count > 1, OnAudioTrackClick, ref _audioShown, ref _audioShownTick, Locked);
     }
 
     private string? _audioShown;
@@ -424,7 +433,7 @@ public sealed partial class MainWindow
     /// (<paramref name="options"/>) changed, else only the tick moves; only a click on one calls <paramref name="click"/>.
     /// </summary>
     private static void ShowRadioList(StackPanel list, string group, IReadOnlyList<string> labels, string options, int current, bool enabled,
-        RoutedEventHandler click, ref string? shown, ref int shownTick)
+        RoutedEventHandler click, ref string? shown, ref int shownTick, Func<int, string?>? locked = null)
     {
         if (list.Children.Count != labels.Count) shown = null;
         switch (TrackChoices.Update(shown, shownTick, options, current))
@@ -433,7 +442,9 @@ public sealed partial class MainWindow
                 list.Children.Clear();
                 for (int i = 0; i < labels.Count; i++)
                 {
-                    var b = new RadioButton { Content = labels[i], GroupName = group, IsChecked = i == current, Tag = i, IsEnabled = enabled };
+                    string? lockedBy = locked?.Invoke(i);
+                    var b = new RadioButton { Content = labels[i], GroupName = group, IsChecked = i == current, Tag = i, IsEnabled = enabled && lockedBy is null };
+                    if (lockedBy is not null) ToolTipService.SetToolTip(b, lockedBy); // tracks for everyone: outside the lock
                     b.Click += click;
                     list.Children.Add(b);
                 }
@@ -459,6 +470,8 @@ public sealed partial class MainWindow
         var track = _audioListed[i];
         Kino.Core.Log.Info("use", $"audio choice: {TrackChoices.LogName(track)}");
         _audioCurrent = _audioShownTick = i; // the button the click ticked
+        int known = WithVideo("audio").FindIndex(t => t.Id == track.Id);
+        RecordOwnTrackPick(Kino.Core.Media.TrackKind.Audio, known >= 0 ? Kino.Core.Media.TrackPick.Track(known + 1) : Kino.Core.Media.TrackPick.Other);
         SelectAudioTrack(track.Id);
     }
 

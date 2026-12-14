@@ -179,13 +179,17 @@ public sealed partial class MainWindow
 
         if (_overridesFor is { } viewerId)
         {
-            var allow = _overrideBoxes.Where(kv => kv.Value.SelectedIndex == 1).Select(kv => kv.Key);
-            var deny = _overrideBoxes.Where(kv => kv.Value.SelectedIndex == 2).Select(kv => kv.Key);
+            // Permissions this client doesn't know stay as they were (People-and-Roles, 2026-12-13).
+            var target = s.Viewers.FirstOrDefault(v => v.Id == viewerId);
+            var allow = Permissions.KeepUnknown(_overrideBoxes.Where(kv => kv.Value.SelectedIndex == 1).Select(kv => kv.Key), target?.Allow ?? []);
+            var deny = Permissions.KeepUnknown(_overrideBoxes.Where(kv => kv.Value.SelectedIndex == 2).Select(kv => kv.Key), target?.Deny ?? []);
             await s.SetOverridesAsync(viewerId, allow, deny);
             return;
         }
 
-        var perms = _permChecks.Where(kv => kv.Value.IsChecked == true).Select(kv => kv.Key).ToList();
+        // Permissions this client doesn't know that the role already has are sent back unchanged (People-and-Roles, 2026-12-13).
+        var existing = _creatingRole ? [] : s.Roles.FirstOrDefault(r => r.Id == _editRoleId)?.Permissions ?? [];
+        var perms = Permissions.KeepUnknown(_permChecks.Where(kv => kv.Value.IsChecked == true).Select(kv => kv.Key), existing).ToList();
         string name = RoleNameBox.Text.Trim();
         string? colour = RoleColours.Presets[Math.Max(0, RoleColourBox.SelectedIndex)].Hex;
         int rank = double.IsNaN(RoleRankBox.Value) ? 1 : (int)Math.Round(RoleRankBox.Value);

@@ -38,6 +38,42 @@ public sealed record YtInfo(
     IReadOnlyList<YtFormat> Formats, IReadOnlyList<YtAudioLanguage> AudioLanguages, IReadOnlyList<YtCaption> Captions,
     IReadOnlyDictionary<string, string> Headers)
 {
+    /// <summary>The video's chapters (start in seconds, title), in order; empty without.</summary>
+    public IReadOnlyList<(double Time, string? Title)> Chapters { get; init; } = [];
+
+    /// <summary>
+    /// The chapters as an FFmpeg metadata file for libmpv's <c>chapters-file</c> (the edl:// address has none of its own;
+    /// libmpv's chapter-list can't be set as text), or null without any. Each runs to the next one (the last to the end).
+    /// </summary>
+    public string? ChaptersFile()
+    {
+        if (Chapters.Count == 0) return null;
+        var sb = new StringBuilder(";FFMETADATA1\n");
+        for (int i = 0; i < Chapters.Count; i++)
+        {
+            long start = (long)Math.Round(Chapters[i].Time * 1000);
+            double endTime = i + 1 < Chapters.Count ? Chapters[i + 1].Time : Math.Max(Duration ?? 0, Chapters[i].Time + 1);
+            long end = Math.Max(start + 1, (long)Math.Round(endTime * 1000));
+            sb.Append("[CHAPTER]\nTIMEBASE=1/1000\nSTART=").Append(start.ToString(CultureInfo.InvariantCulture))
+              .Append("\nEND=").Append(end.ToString(CultureInfo.InvariantCulture))
+              .Append("\ntitle=").Append(FfEscape(Chapters[i].Title ?? "")).Append('\n');
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>FFmpeg metadata escapes = ; # and backslash with a backslash; a line break becomes a space.</summary>
+    private static string FfEscape(string s)
+    {
+        var sb = new StringBuilder();
+        foreach (char c in s)
+        {
+            if (c is '=' or ';' or '#' or '\\') sb.Append('\\').Append(c);
+            else if (c is '\n' or '\r') sb.Append(' ');
+            else sb.Append(c);
+        }
+        return sb.ToString();
+    }
+
     /// <summary>A live stream (or one about to start): Kino doesn't play these natively.</summary>
     public bool IsLive => LiveStatus is "is_live" or "is_upcoming" or "post_live";
 
@@ -74,9 +110,14 @@ public sealed record YtInfo(
             }
 
             string? language = Str(root, "language");
+            var chapters = new List<(double, string?)>();
+            if (root.TryGetProperty("chapters", out var cs) && cs.ValueKind == JsonValueKind.Array)
+                foreach (var c in cs.EnumerateArray())
+                    if (c.ValueKind == JsonValueKind.Object && Num(c, "start_time") is double t && t >= 0) chapters.Add((t, Str(c, "title")));
             return new YtInfo(
                 Str(root, "id") ?? "", Str(root, "title"), Num(root, "duration"), Str(root, "live_status"), language,
-                formats, AudioLanguagesOf(formats), CaptionsOf(root, language), headers);
+                formats, AudioLanguagesOf(formats), CaptionsOf(root, language), headers)
+            { Chapters = [.. chapters.OrderBy(c => c.Item1)] };
         }
     }
 
@@ -266,8 +307,9 @@ public static class YtStreams
         static string Stream(string url, string? meta, string? delay, string? length)
         {
             var sb = new StringBuilder("!new_stream;!no_clip;!no_chapters;");
-            if (meta is not null) sb.Append("!track_meta,").Append(meta).Append(';');
+            // libmpv: !delay_open makes the track, so its !track_meta comes after it (before it, a second track appeared).
             if (delay is not null) sb.Append("!delay_open,").Append(delay).Append(';');
+            if (meta is not null) sb.Append("!track_meta,").Append(meta).Append(';');
             sb.Append(EdlEscape(url));
             if (length is not null) sb.Append(",length=").Append(length);
             return sb.ToString();
@@ -275,7 +317,7 @@ public static class YtStreams
     }
 
     /// <summary>libmpv's per-file options for a YouTube stream: the hosts' headers, its user agent, the audio track to play.</summary>
-    public static string LoadOptions(YtInfo info, int? audioTrack, double? startAt = null)
+    public static string LoadOptions(YtInfo info, int? audioTrack, double? startAt = null, string? chaptersFile = null)
     {
         var sb = new StringBuilder(audioTrack is int a ? $"aid={a.ToString(CultureInfo.InvariantCulture)}" : "aid=auto").Append(",sid=no");
         if (info.Headers.TryGetValue("User-Agent", out var ua)) sb.Append(",user-agent=").Append(MpvRules.Escape(ua));
@@ -284,6 +326,7 @@ public static class YtStreams
         var safe = other.Where(h => !h.Contains(',', StringComparison.Ordinal)).ToList();
         if (safe.Count > 0) sb.Append(",http-header-fields=").Append(MpvRules.Escape(string.Join(",", safe)));
         if (startAt is double s && s > 0) sb.Append(",start=").Append(s.ToString("0.###", CultureInfo.InvariantCulture));
+        if (chaptersFile is not null) sb.Append(",chapters-file=").Append(MpvRules.Escape(chaptersFile));
         return sb.ToString();
     }
 

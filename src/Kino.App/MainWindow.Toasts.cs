@@ -128,6 +128,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void OnPlayerError(string message)
     {
+        if (OnNativeYouTubeError(message)) return; // a YouTube stream: retried once, else YouTube's own player
         string? source = _loadingPath ?? _loadedPath;
         if (message.StartsWith("Can't play", StringComparison.Ordinal) && source is { } url && url.Contains("://", StringComparison.Ordinal))
         {

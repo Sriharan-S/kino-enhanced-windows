@@ -129,6 +129,7 @@ public sealed partial class MainWindow
     private void OnTracksChanged(IReadOnlyList<MediaTrack> tracks)
     {
         if (_closing) return;
+        ApplyTracksOnLoad(); // tracks for everyone first: a default replaces the viewer's earlier pick (0.7.0)
         TryReapplyAudio(tracks);
         if (_switchingTo is { } what && SwitchDone(what, tracks))
         {
@@ -136,11 +137,16 @@ public sealed partial class MainWindow
             AudioTracksHint.Visibility = Visibility.Collapsed;
             if (SubStatus.Text.StartsWith(LoadingSubsText, StringComparison.Ordinal)) SubStatus.Visibility = Visibility.Collapsed;
         }
-        if (AudioFlyout.IsOpen && !(_ytActive && _yt is not null)) RefreshAudioTracks(); // the tick follows what plays while the panel is open
+        if (AudioFlyout.IsOpen && !(_ytActive && _yt is not null))
+        {
+            RefreshAudioTracks(); // the tick follows what plays while the panel is open
+            BuildEveryonePart(AudioEveryone, Kino.Core.Media.TrackKind.Audio);
+        }
         if (SubtitlesFlyout.IsOpen)
         {
             RefreshSubtitleChoices();
             UpdateSubOptions();
+            BuildEveryonePart(SubEveryone, Kino.Core.Media.TrackKind.Subtitle);
         }
     }
 
