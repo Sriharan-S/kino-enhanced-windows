@@ -2,7 +2,8 @@
 ;   ISCC /DAppVersion=0.1.0 /DNumericVersion=0.1.0 /DArch=x64 /DSourceDir=<publish folder> /DOutputDir=<dist> Kino.iss
 ;
 ; Installs per user by default (no admin rights; %LOCALAPPDATA%\Programs\Kino). Admins can choose "all users".
-; Registers kino:// invite links, adds a Start menu entry and an uninstaller in Settings > Apps.
+; Registers kino:// invite links and Kino as a video and audio player (Open with, Default apps; never the default by
+; itself), adds a Start menu entry and an uninstaller in Settings > Apps.
 ; A newer version installs over an older one (same AppId). User data (%LOCALAPPDATA%\Kino) is kept unless the
 ; uninstaller is asked to remove it.
 
@@ -49,6 +50,8 @@ UninstallDisplayName=Kino
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; Open with Kino: Explorer and Default apps read the associations again after install and uninstall (SHChangeNotify).
+ChangesAssociations=yes
 CloseApplications=yes
 RestartApplications=no
 MinVersion=10.0.19041
@@ -75,12 +78,58 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{autoprograms}\Kino"; Filename: "{app}\Kino.exe"; Comment: "Watch together, in sync"
 Name: "{autodesktop}\Kino"; Filename: "{app}\Kino.exe"; Tasks: desktopicon
 
+; ---- Open with Kino (0.7.1, docs §13.9, C-13.23) --------------------------------------------------------------------
+; Kino as a video and audio player, in Explorer's Open with and in Settings > Default apps. It never makes itself the
+; default (Windows asks the user; nothing here touches UserChoice). The same keys as Kino.Core's OpenWithRegistration,
+; which the portable copy writes from About; a unit test (OpenWithTests) checks these lists match its own. HKA: the
+; current user for a per-user install (the default, no admin rights), all users for an admin install.
+#define VideoTypes "mkv mp4 m4v mov avi webm ts m2ts mts wmv flv mpg mpeg ogv 3gp"
+#define AudioTypes "mp3 flac m4a aac ogg opus wav wma mka"
+#define Rest ""
+#define Ext ""
+#define ProgId ""
+#define TypeName ""
+
+; The ProgID of a type family: its name, the icon and the open verb ("...\Kino.exe" "%1").
+#sub EmitOpenWithProgId
+Root: HKA; Subkey: "Software\Classes\{#ProgId}"; ValueType: string; ValueName: ""; ValueData: "{#TypeName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\{#ProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Kino.exe"",0"
+Root: HKA; Subkey: "Software\Classes\{#ProgId}\shell"; ValueType: string; ValueName: ""; ValueData: "open"
+Root: HKA; Subkey: "Software\Classes\{#ProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Kino.exe"" ""%1"""
+#endsub
+
+; One extension: the first word of Rest.
+#sub EmitOpenWithType
+#expr Ext = Copy(Rest, 1, Pos(" ", Rest) - 1)
+Root: HKA; Subkey: "Software\Classes\.{#Ext}\OpenWithProgids"; ValueType: none; ValueName: "{#ProgId}"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\Applications\Kino.exe\SupportedTypes"; ValueType: string; ValueName: ".{#Ext}"; ValueData: ""
+Root: HKA; Subkey: "Software\Kino\Capabilities\FileAssociations"; ValueType: string; ValueName: ".{#Ext}"; ValueData: "{#ProgId}"
+#endsub
+
 [Registry]
 ; kino://join/<theatre>/<code> invite links
 Root: HKA; Subkey: "Software\Classes\kino"; ValueType: string; ValueName: ""; ValueData: "URL:Kino invite link"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\kino"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\kino\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Kino.exe"",0"
 Root: HKA; Subkey: "Software\Classes\kino\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Kino.exe"" ""%1"""
+
+; Open with Kino (above): the ProgIDs, Kino.exe in Open with, the Default apps entry, then each extension.
+#expr ProgId = "Kino.Video", TypeName = "Video file (Kino)"
+#call EmitOpenWithProgId
+#expr ProgId = "Kino.Audio", TypeName = "Audio file (Kino)"
+#call EmitOpenWithProgId
+Root: HKA; Subkey: "Software\Classes\Applications\Kino.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Kino"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\Kino.exe\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Kino.exe"",0"
+Root: HKA; Subkey: "Software\Classes\Applications\Kino.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Kino.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Kino"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Kino\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Kino"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Kino\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Plays video and audio files, alone or watching together in sync in a screen."
+Root: HKA; Subkey: "Software\Kino\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\Kino.exe"",0"
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Kino"; ValueData: "Software\Kino\Capabilities"; Flags: uninsdeletevalue
+#expr ProgId = "Kino.Video"
+#for {Rest = VideoTypes + " "; Pos(" ", Rest) > 1; Rest = Copy(Rest, Pos(" ", Rest) + 1)} EmitOpenWithType
+#expr ProgId = "Kino.Audio"
+#for {Rest = AudioTypes + " "; Pos(" ", Rest) > 1; Rest = Copy(Rest, Pos(" ", Rest) + 1)} EmitOpenWithType
 
 [Run]
 Filename: "{app}\Kino.exe"; Description: "{cm:LaunchProgram,Kino}"; Flags: nowait postinstall skipifsilent
