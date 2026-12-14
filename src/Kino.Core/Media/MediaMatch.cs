@@ -30,7 +30,7 @@ public static class MediaMatch
     public static readonly HashSet<string> MediaExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".wmv", ".flv", ".ts", ".m2ts", ".mts", ".mpg", ".mpeg",
-        ".ogv", ".3gp", ".vob", ".divx", ".rmvb", ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wav",
+        ".ogv", ".3gp", ".vob", ".divx", ".rmvb", ".mka", ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".wma",
     };
 
     /// <summary>Same video if durations differ by at most max(2 s, 0.5% of the host's duration).</summary>

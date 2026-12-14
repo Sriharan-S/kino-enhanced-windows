@@ -1,4 +1,4 @@
-namespace Kino;
+namespace Kino.Core;
 
 /// <summary>
 /// Command-line options. Mostly for development and automated sync tests:
@@ -7,10 +7,19 @@ namespace Kino;
 ///            [--window x,y,w,h] [--volume 0-200] [--seeks after=to,...] [--panel viewers|roles|screen|playlist|chat] [--sub file [--sub-share]] [--sub-pick shared]
 /// By default the theatre list comes from the directory (servers.json). --theatre uses only that one theatre instead,
 /// e.g. a local `wrangler dev` at http://127.0.0.1:8787.
+/// <para>
+/// Open with Kino (0.7.1, docs §13.9): Explorer starts <c>Kino.exe "&lt;path&gt;"</c> once per file. The first argument
+/// that is neither a flag, a flag's value nor an invite is the media (a path, a <c>file:</c> address or a link); any
+/// further ones are ignored. Before a launch hands its arguments to a running Kino, <see cref="ResolveMedia"/> makes a
+/// relative path absolute against the launching folder, since the running copy has another one.
+/// </para>
 /// </summary>
 public sealed record LaunchOptions
 {
     public string? Media { get; init; }
+
+    /// <summary>Where <see cref="Media"/> is in the arguments, or -1.</summary>
+    public int MediaIndex { get; init; } = -1;
     public string Profile { get; init; } = "default";
     public string? Theatre { get; init; }
     public string? Directory { get; init; }
@@ -30,7 +39,7 @@ public sealed record LaunchOptions
     public double? Volume { get; init; }
 
     /// <summary>An invite link to join (kino://join/... or the web form), e.g. from clicking a link.</summary>
-    public Kino.Core.InviteLink? Invite { get; init; }
+    public InviteLink? Invite { get; init; }
 
     /// <summary>Test hooks: load (and share) a subtitle file once the item is in; or pick the first shared one.</summary>
     public string? Sub { get; init; }
@@ -79,11 +88,45 @@ public sealed record LaunchOptions
                         double.Parse(p[0], System.Globalization.CultureInfo.InvariantCulture),
                         double.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture))).ToArray(),
                 },
-                _ when Kino.Core.InviteLink.TryParse(a) is { } link => o with { Invite = link },
-                _ when !a.StartsWith("--") && o.Media is null => o with { Media = a },
+                _ when InviteLink.TryParse(a) is { } link => o with { Invite = link },
+                _ when !a.StartsWith("--", StringComparison.Ordinal) && o.Media is null && a.Trim().Length > 0
+                    => o with { Media = MediaArgument(a), MediaIndex = i },
                 _ => o,
             };
         }
         return o;
+    }
+
+    /// <summary>
+    /// A media argument as Kino opens it: a <c>file:</c> address becomes its local path (some programs pass those), a
+    /// link stays as given, and a path is kept as typed (<see cref="ResolveMedia"/> makes it absolute).
+    /// </summary>
+    public static string MediaArgument(string arg)
+    {
+        string a = arg.Trim();
+        if (a.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(a, UriKind.Absolute, out var uri) && uri.IsFile)
+            return uri.LocalPath;
+        return a;
+    }
+
+    /// <summary>A link (it has a scheme such as https://), not a path on this PC.</summary>
+    public static bool IsLink(string media) => media.Contains("://", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The arguments with the media path made absolute against <paramref name="workingFolder"/> (the folder the launch
+    /// started in), so a running Kino that gets them opens the same file. Links, absolute paths and every other argument
+    /// stay as they were.
+    /// </summary>
+    public static string[] ResolveMedia(string[] args, string workingFolder)
+    {
+        var o = Parse(args);
+        if (o.Media is not { } media || o.MediaIndex < 0 || IsLink(media)) return args;
+        string full;
+        try { full = Path.GetFullPath(media, workingFolder); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return args; }
+        if (full == args[o.MediaIndex]) return args;
+        string[] copy = [.. args];
+        copy[o.MediaIndex] = full;
+        return copy;
     }
 }

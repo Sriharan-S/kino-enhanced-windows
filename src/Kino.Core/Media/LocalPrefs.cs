@@ -241,6 +241,26 @@ public sealed class LocalPrefs
     /// <summary>HDR video plays as HDR on an HDR display (the Picture panel's HDR switch); off: tone-mapped to SDR.</summary>
     public bool Hdr { get; set; } = true;
 
+    // ---- The last screen created (0.7.1, Make it a screen) ------------------------------------------------------
+
+    /// <summary>The name of the last screen created here; the Create card and Make it a screen start with it. Never a password.</summary>
+    public string? LastScreenName { get; set; }
+
+    /// <summary>The last screen created here was private (the next starts private too; its password is asked again).</summary>
+    public bool LastScreenPrivate { get; set; }
+
+    /// <summary>The last screen's most viewers (2–25), or null for the default 10.</summary>
+    public int? LastMaxViewers { get; set; }
+
+    /// <summary>Remembers a screen just created: its name (cleaned as the theatre keeps it, at most 64), visibility and size.</summary>
+    public void RememberCreated(string name, bool isPrivate, int maxViewers)
+    {
+        string t = string.Join(' ', (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        LastScreenName = t.Length == 0 ? LastScreenName : t.Length > 64 ? t[..64].TrimEnd() : t;
+        LastScreenPrivate = isPrivate;
+        LastMaxViewers = Math.Clamp(maxViewers, 2, 25);
+    }
+
     // ---- Storage --------------------------------------------------------------------------------
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = false };

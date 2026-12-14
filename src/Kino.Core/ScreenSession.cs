@@ -10,7 +10,7 @@ namespace Kino.Core;
 /// A viewer's live session in one screen: connection (with automatic reconnect), clock sync and the sync engine loop.
 /// Events are raised on background threads.
 /// </summary>
-public sealed class ScreenSession : IAsyncDisposable
+public sealed class ScreenSession : IAsyncDisposable, IHandoverScreen
 {
     /// <summary>How long to keep trying after the connection drops. Matches the theatre's reconnect grace.</summary>
     public static readonly TimeSpan ReconnectWindow = TimeSpan.FromSeconds(60);
@@ -24,6 +24,7 @@ public sealed class ScreenSession : IAsyncDisposable
     private readonly CancellationTokenSource _cts = new();
     private Task? _loop;
     private int _reconnecting;
+    private bool _holdPlayback;
     private volatile bool _disposed;
 
     // Needed to reconnect.
@@ -132,11 +133,16 @@ public sealed class ScreenSession : IAsyncDisposable
     }
 
     /// <summary>Creates a screen on the theatre and joins it as host.</summary>
+    /// <param name="holdPlayback">
+    /// Make it a screen (<see cref="SoloHandover"/>): the sync engine stays off after joining, so nothing moves the player
+    /// playing alone until <see cref="ReleasePlayback"/>.
+    /// </param>
     public static async Task<(ScreenSession Session, CreateScreenResponse Created)> CreateAsync(
-        TheatreApi api, DeviceIdentity identity, IPlayback player, CreateScreenRequest req, string displayName, CancellationToken ct = default)
+        TheatreApi api, DeviceIdentity identity, IPlayback player, CreateScreenRequest req, string displayName, CancellationToken ct = default,
+        bool holdPlayback = false)
     {
         var created = await api.CreateScreenAsync(req, ct);
-        var session = new ScreenSession(player);
+        var session = new ScreenSession(player) { _holdPlayback = holdPlayback };
         await session.JoinOrDisposeAsync(api, identity, created.Code, created.ScreenId, displayName, password: null, claim: created.Claim, ct);
         return (session, created);
     }
@@ -180,7 +186,7 @@ public sealed class ScreenSession : IAsyncDisposable
             // the join fails with that reason; a plain drop reconnects as usual once the loop runs.
             if (Volatile.Read(ref _closedWhileJoining) is { IsFinal: true } final)
                 throw new TheatreException(0, $"connection closed ({final.Reason})", final.Status == 4001 ? final.Reason : null);
-            Engine.Enabled = true;
+            Engine.Enabled = !_holdPlayback;
             _loop = Task.Run(RunLoop);
             if (Interlocked.Exchange(ref _closedWhileJoining, null) is { } pending) HandleClose(pending);
         }
@@ -343,6 +349,20 @@ public sealed class ScreenSession : IAsyncDisposable
     /// <summary>"Open now" (C-13.10): inserts the item after the current one and makes it current, paused at 0.</summary>
     public Task LoadAsync(NewItem item) =>
         _conn.SendAsync("load", new { kind = item.Kind, name = item.Name, duration = item.Duration, url = item.Url });
+
+    /// <summary>The engine follows the timeline from now on (after a hand-over, <see cref="SoloHandover"/>).</summary>
+    public void ReleasePlayback()
+    {
+        _holdPlayback = false;
+        Engine.Enabled = true;
+    }
+
+    /// <summary>The engine is held for a hand-over (it doesn't drive the player yet).</summary>
+    public bool PlaybackHeld => _holdPlayback;
+
+    Anchor? IHandoverScreen.Anchor => Engine.Anchor;
+    double IHandoverScreen.TheatreNowMs => _clock.TheatreNowMs;
+    double IHandoverScreen.RttMs => _clock.RttMs;
 
     // ---- Display name (C-3.2) -------------------------------------------------------------------
 
