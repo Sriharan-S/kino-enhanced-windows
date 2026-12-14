@@ -58,10 +58,24 @@ The **Playlist** tab in the side panel holds the screen's items: local files and
 - **Add → A link…** (with `playlist.add_external`): a direct video URL, a **Google Drive** share link (Kino turns it into
   Drive's direct download link and says so plainly if the file isn't public or Drive won't serve it), or a **YouTube**
   link. Everyone streams it straight from the source. A link's menu has **Use my own link…**: you play another link (a
-  mirror, your own copy) for the same item, still in step with everyone; **Use the shared link** goes back. YouTube plays in the official YouTube player (in a WebView2 over the video area). Because YouTube only supports
-  coarse speed steps, there's no gentle speed correction: up to 0.5 s apart is fine, and beyond 1.5 s Kino seeks. Ads count as
-  buffering. A YouTube item moves on only when everyone has finished it, unless the host skips. (Some owners don't allow
-  playback in other apps; Kino says so.)
+  mirror, your own copy) for the same item, still in step with everyone; **Use the shared link** goes back.
+- **YouTube (0.7.0)** plays in Kino's own player, like a link: Kino's controls, picture settings, boost and the gentle
+  speed correction, no ads. Kino ships [yt-dlp](https://github.com/yt-dlp/yt-dlp) with the
+  [QuickJS-ng](https://github.com/quickjs-ng/quickjs) JavaScript engine (yt-dlp needs one for YouTube) in its `yt-dlp`
+  folder, keeps a copy of yt-dlp in its data folder and updates it at most once a day (checked against the release's
+  SHA2-256SUMS and test-run first; a failed update keeps the copy it has). The video's captions are in **Subtitles**
+  (the uploader's, then YouTube's automatic ones in the video's language), its dubbed languages in **Audio**, and
+  **Picture** has **Quality** (screen default, Auto, or any height the video has; kept on this PC). The screen's
+  **YouTube quality** (Screen settings, default 1080p) is the highest height for everyone who hasn't chosen otherwise.
+  When Kino can't open a video directly (yt-dlp fails, a sign-in, age or region wall, members-only, DRM, a live stream,
+  no picture within 20 s, or the stream fails twice), that video plays in the official YouTube player (in a WebView2
+  over the video area) for the rest of the session, with a notice saying why; there, up to 0.5 s apart is fine, beyond
+  1.5 s Kino seeks, and ads count as buffering. A YouTube item moves on only when everyone has finished it, unless the
+  host skips.
+- **Tracks for everyone (0.7.0):** with the permission *Choose tracks for everyone* (the host and co-hosts), the Audio
+  and Subtitles panels have **For everyone**: a default track everyone switches to at once, and optionally which tracks
+  viewers may pick. Each viewer's copy is matched by language, title, codec and channels, so another release of the same
+  film works too; if a copy doesn't have the track, Kino says so and keeps its own choice.
 - **Your copies:** Kino matches each local item to a file you've opened or offered, by **duration first, then name**.
   **Match my files…** offers a whole folder, and an item's menu has **Choose my file…** to pick one by hand.
   Each row shows the kind (file, link, YouTube), the length and *Your copy*, *Your copy: other name*, *Length differs* or
@@ -291,7 +305,8 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 - Only Kino's own files are signed (`Kino.exe`, `Kino*.dll` and the installers). Releases are built from this repository
   by GitHub Actions (`.github/workflows/release.yml`) and signed only after each signing request is approved.
 - Third-party components are included as published by their authors: Microsoft's .NET and Windows App SDK files (signed
-  by Microsoft), and libmpv (unsigned).
+  by Microsoft), libmpv (unsigned), and yt-dlp and QuickJS-ng (`yt-dlp\yt-dlp.exe`, `yt-dlp\qjs.exe`; unsigned,
+  their official release files, fetched and SHA-256 checked by `tools/Fetch-YtDlp.ps1`).
 
 ## Privacy
 
@@ -303,7 +318,8 @@ Kino has no accounts, analytics or telemetry. It connects to other systems only 
 | Lobby, screens, sync and chat | The theatre you use (e.g. `kino-aurora…`, `kino-nova…`) | While you browse the lobby or are in a screen. Your display name, chat messages and the **names and lengths** of files you add are shared with that screen. File paths and contents never leave your PC. |
 | Update check and download | `api.github.com`, `github.com` release files | At start, every 6 hours and when you click "Check for updates"; files only when you choose "Update now". Turn automatic checks off with `"checkForUpdates": false` in `settings.json`. |
 | GIF search | `api.giphy.com` | Only when you search for GIFs, with your own API key |
-| YouTube items and links you add | YouTube (through the player page on `kino.sriharan.me/yt`), or the site of the link | Only when such an item plays |
+| YouTube items and links you add | YouTube (yt-dlp asks YouTube for the video's streams and captions, which then come from YouTube's servers; in YouTube's own player, through the player page on `kino.sriharan.me/yt`), or the site of the link | Only when such an item plays |
+| yt-dlp update check | `github.com` (yt-dlp's releases) | At most once a day, a minute after Kino starts |
 
 Theatres see your IP address, as any website does. To recognise you when you reconnect, they store a hash of a random
 per-screen token, never the token itself. Screens and their data are deleted when they close.
@@ -313,5 +329,6 @@ per-screen token, never the token itself. Screens and their data are deleted whe
 Kino is free software: you can redistribute it and/or modify it under the terms of the
 [GNU General Public License](LICENSE), version 3 or (at your option) any later version. It comes with no warranty.
 Bundled third-party components keep their own licences: libmpv (GPL v2 or later), Microsoft's .NET and Windows
-App SDK (MIT), and the [Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) used on the player
+App SDK (MIT), yt-dlp (the Unlicense) and QuickJS-ng (MIT) with their notices in `yt-dlp\THIRD-PARTY-NOTICES.txt`
+(from `third-party/`), and the [Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) used on the player
 bars (MIT; generated into `src/Kino.App/Icons.g.cs` by `tools/make-icons.mjs`).

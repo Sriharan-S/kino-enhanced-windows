@@ -3,6 +3,31 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## 0.7.0 — 2026-12-13
+
+- **YouTube in Kino's own player:** YouTube videos now play like links: Kino's controls, picture settings, volume boost
+  and the same gentle speed correction that keeps everyone in step, and no ads. Kino brings yt-dlp (with the small
+  QuickJS-ng JavaScript engine it needs for YouTube) and keeps it up to date by itself, checking at most once a day and
+  only installing an update that matches its published checksum.
+- **YouTube quality:** the screen settings have **YouTube quality** (1080p unless the host picks another, or Auto), and
+  everyone can choose their own in **Picture** → Quality: "Screen default", "Auto", or any height the video has
+  (it says what plays, e.g. "Quality: 720p (your choice)"). Kino remembers your choice for every video until you pick
+  Screen default again. Changing it reloads the video at the same place without disturbing anyone.
+- **YouTube captions and languages:** the video's captions are in **Subtitles** (the uploader's first, then YouTube's
+  automatic ones in the video's language, marked "auto-generated"), with your usual subtitle look and timing; videos
+  with dubbed audio list their languages in **Audio**.
+- **When a video can't be opened directly** (age or sign-in walls, members-only, region locks, live streams, or no
+  picture within 20 seconds), it plays in YouTube's own player as before, with a notice saying why, for the rest of the
+  session. The "YouTube's own controls" switch in Audio only appears there.
+- **Tracks for everyone:** the host and co-hosts (and anyone given the new permission *Choose tracks for everyone*) can
+  set, per video, an audio track and subtitles that everyone switches to at once, and limit which tracks viewers may pick.
+  It works for files, links and YouTube; each viewer's copy is matched by language, title and the rest, so another
+  release of the same film works too. Viewers see who chose what; a copy without that track says so and keeps its own.
+  Setting it again puts everyone back on it.
+- **Roles:** the role and override editors show *Choose tracks for everyone*, and saving a role no longer drops
+  permissions that a newer theatre has and this Kino doesn't know.
+- The installer and portable zip are about 24 MB bigger (x64 and ARM64; about 20 MB for x86): that is yt-dlp and QuickJS-ng.
+
 ## 0.6.2 — 2026-12-13
 
 - **Fewer crashes with the chat open:** reactions no longer each open a small window of their own over the video (a

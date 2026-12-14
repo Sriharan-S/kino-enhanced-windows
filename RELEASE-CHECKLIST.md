@@ -182,6 +182,30 @@ Use test media, not personal files. Tick a box only after seeing it work; write 
       or VobSub track: font, colour, outline and box greyed out with the reason; **Size and Position change the picture
       subtitle** (bigger, smaller, higher).
 - [ ] A YouTube link plays on both, in step; pause and seek follow.
+- [ ] **Native YouTube (0.7.0):** Big Buck Bunny (`https://www.youtube.com/watch?v=aqz-KE-bpKQ`) plays in Kino's own
+      player within a few seconds (spinner while yt-dlp reads it), no ads, Kino's controls and picture settings work,
+      boost goes past 100%, both devices stay in sync (Sync details: corrections by speed, not only seeks); seek and
+      pause follow. The log has "yt-dlp: … formats" and "native, cap 1080 (Screen)" without any googlevideo query.
+- [ ] **Quality:** Picture shows "Quality: 1080p (screen default)"; pick 720p: the picture reloads at the same place
+      (the other device isn't disturbed) and says "(your choice)"; Screen default again. Screen settings → YouTube
+      quality 480p: both reload at 480p unless one chose otherwise. Auto on a 1440p display: "Quality: Auto (1440p)".
+- [ ] **Captions and audio:** Subtitles lists "From YouTube: English (auto-generated)"; picking it shows captions;
+      style and offset apply. A video with dubbed audio lists its languages in Audio, and switching keeps the place. The
+      "YouTube's own controls" switch isn't in Audio.
+- [ ] **Fallback:** an age-restricted or members-only video (or rename `yt-dlp\qjs.exe` in a test copy) plays in
+      YouTube's own player with "Playing this video in YouTube's own player: Kino couldn't open it directly (…)." and
+      the switch "YouTube's own controls" is back in Audio. The item stays there until you leave the screen.
+- [ ] **yt-dlp's copy:** after a minute, `%LOCALAPPDATA%\Kino\yt-dlp` has `yt-dlp.exe` and `update.json`; the log has
+      "yt-dlp update check: …". The portable copy keeps it in `Data\yt-dlp`. On ARM64, a YouTube video still plays
+      natively (QuickJS-ng runs as an x86 program there).
+- [ ] **Tracks for everyone (0.7.0):** host and viewer with the same MKV (two audio, two subtitle tracks; the viewer's copy
+      may be another release): host's Audio → For everyone → Default English → Apply to everyone: the viewer switches
+      and sees "{host} chose the audio track for everyone: …"; the viewer picks Japanese; the host applies again: the
+      viewer is back on English. Viewers may choose: Only these (English): the viewer's other tracks are greyed out,
+      "Locked by {host}"; the host sees "Locked for viewers" and isn't held. Subtitles Off for everyone: the viewer's
+      subtitles go off, Load a file… is greyed out under a subtitle lock. Let everyone choose: the viewer is free and
+      keeps the track. A copy without the track says "Your copy doesn't have …".
+- [ ] **Roles:** "Choose tracks for everyone" is in the role and override editors under Screen; a co-host has it.
 
 ## 6. Leave and uninstall
 
