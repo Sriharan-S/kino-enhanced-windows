@@ -3,7 +3,7 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
-## 0.7.0 — 2026-12-13
+## 0.7.0 — 2026-12-14
 
 - **YouTube in Kino's own player:** YouTube videos now play like links: Kino's controls, picture settings, volume boost
   and the same gentle speed correction that keeps everyone in step, and no ads. Kino brings yt-dlp (with the small
