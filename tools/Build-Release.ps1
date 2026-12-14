@@ -52,13 +52,14 @@ foreach ($a in $Arch) {
     }
     else {
         & (Join-Path $PSScriptRoot 'Fetch-LibMpv.ps1') -Arch $a
+        & (Join-Path $PSScriptRoot 'Fetch-YtDlp.ps1') -Arch $a
         $publish = Join-Path $dist "publish\$a\Kino"
         if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
         & $Dotnet publish (Join-Path $root 'src\Kino.App\Kino.App.csproj') -c Release -p:Platform=$($platform[$a]) -r "win-$a" `
             --self-contained true -p:PublishReadyToRun=false -p:DebugType=none -p:GenerateDocumentationFile=false -o $publish | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "publish failed for $a" }
     }
-    foreach ($required in 'Kino.exe', 'libmpv-2.dll', 'Kino.pri', 'MainWindow.xbf', 'Assets\Kino.ico') {
+    foreach ($required in 'Kino.exe', 'libmpv-2.dll', 'Kino.pri', 'MainWindow.xbf', 'Assets\Kino.ico', 'yt-dlp\yt-dlp.exe', 'yt-dlp\qjs.exe', 'yt-dlp\version.txt', 'yt-dlp\THIRD-PARTY-NOTICES.txt') {
         if (-not (Test-Path (Join-Path $publish $required))) { throw "$a build is missing $required" }
     }
     if ($PublishOnly) { continue }
@@ -83,13 +84,18 @@ Everything Kino stores (settings, preferences, your device identity) goes into t
 so you can keep this folder on a USB stick. Delete the folder to remove Kino completely.
 Prefer a normal install with a Start menu entry and an uninstaller? Use Kino-Setup-$a.exe instead.
 
-Requirements: Windows 10 2004 (build 19041) or later. YouTube items need the Microsoft Edge WebView2 Runtime,
-which is built into Windows 11 and most up-to-date Windows 10 PCs.
+Requirements: Windows 10 2004 (build 19041) or later. YouTube videos play in Kino's own player through yt-dlp;
+when Kino can't open one directly it uses YouTube's own player, which needs the Microsoft Edge WebView2 Runtime (built
+into Windows 11 and most up-to-date Windows 10 PCs).
 
 Third-party components
 - libmpv-2.dll: mpv (https://mpv.io), GPL v2 or later (parts LGPL), with FFmpeg and other libraries.
   Source: https://github.com/mpv-player/mpv. Build: shinchiro's mpv-dev from https://sourceforge.net/projects/mpv-player-windows/
 - Windows App SDK and .NET runtime: Microsoft, MIT licence.
+- yt-dlp\yt-dlp.exe: yt-dlp (https://github.com/yt-dlp/yt-dlp), the Unlicense (public domain). Kino keeps a copy in
+  its data folder and updates it from yt-dlp's releases at most once a day.
+- yt-dlp\qjs.exe: QuickJS-ng (https://github.com/quickjs-ng/quickjs), MIT licence.
+  Their notices and licences: yt-dlp\THIRD-PARTY-NOTICES.txt.
 
 Releases: https://github.com/Sriharan-S/kino-enhanced-windows/releases/latest
 "@ | Set-Content -Encoding utf8 (Join-Path $portableRoot 'Kino\README.txt')

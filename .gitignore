@@ -23,6 +23,7 @@ packages/
 
 # Native dependencies (libmpv binaries are fetched, not committed)
 libs/mpv/
+libs/ytdlp/
 
 # Logs
 *.log

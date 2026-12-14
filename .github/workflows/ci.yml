@@ -29,6 +29,10 @@ jobs:
         shell: pwsh
         run: ./tools/Fetch-LibMpv.ps1
 
+      - name: Fetch yt-dlp and QuickJS-ng (pinned, SHA-256 verified)
+        shell: pwsh
+        run: ./tools/Fetch-YtDlp.ps1
+
       - name: Check formatting
         run: dotnet format whitespace Kino.slnx --verify-no-changes
 

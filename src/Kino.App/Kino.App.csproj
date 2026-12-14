@@ -45,6 +45,15 @@
     <Content Include="Assets\Kino.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Native YouTube (0.7.0): yt-dlp and QuickJS-ng for this architecture in a yt-dlp folder next to Kino.exe, fetched by
+       tools/Fetch-YtDlp.ps1 into libs/ytdlp/<arch> (not committed), with their notices. A build without them plays YouTube
+       in YouTube's own player and says why; tools/Build-Release.ps1 refuses a release without them. -->
+  <ItemGroup Condition="Exists('..\..\libs\ytdlp\$(KinoArch)\yt-dlp.exe')">
+    <None Include="..\..\libs\ytdlp\$(KinoArch)\yt-dlp.exe;..\..\libs\ytdlp\$(KinoArch)\qjs.exe;..\..\libs\ytdlp\$(KinoArch)\version.txt"
+          Link="yt-dlp\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\..\third-party\YouTube-THIRD-PARTY-NOTICES.txt" Link="yt-dlp\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Kino.Player\Kino.Player.csproj" />
     <ProjectReference Include="..\Kino.Core\Kino.Core.csproj" />
