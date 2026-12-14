@@ -26,7 +26,7 @@ tagged `v<version>`, and each `## <version>` section here becomes that release's
   Setting it again puts everyone back on it.
 - **Roles:** the role and override editors show *Choose tracks for everyone*, and saving a role no longer drops
   permissions that a newer theatre has and this Kino doesn't know.
-- The installer and portable zip are about 24 MB bigger (x64 and ARM64; about 20 MB for x86): that is yt-dlp and QuickJS-ng.
+- The installer and portable zip are about 23 MB bigger (x64 and ARM64; about 18 MB for x86): that is yt-dlp and QuickJS-ng.
 
 ## 0.6.2 — 2026-12-13
 
