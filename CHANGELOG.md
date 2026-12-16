@@ -3,6 +3,14 @@
 All notable changes to Kino for Windows. Versions follow [Semantic Versioning](https://semver.org): releases are
 tagged `v<version>`, and each `## <version>` section here becomes that release's notes.
 
+## 0.7.2 — 2026-12-16
+
+- **Fixed: tracks for everyone couldn't be set.** In the Audio and Subtitles panels, **Default for everyone** and
+  **Viewers may choose** were drop-down lists, and their lists opened behind the video, so nothing could be picked and
+  neither the default track nor the allowed tracks reached anyone. They are plain choices now (like the track lists
+  above them): pick the default, pick **Any track** or **Only these** and tick the allowed tracks, then **Apply to
+  everyone**. Checked by building and by code review, not by hand.
+
 ## 0.7.1 — 2026-12-14
 
 - **Open with Kino:** Kino is now a video and audio player to Windows. Right-click a video or audio file (MKV, MP4,

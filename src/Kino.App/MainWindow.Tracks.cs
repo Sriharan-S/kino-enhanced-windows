@@ -234,19 +234,31 @@ public sealed partial class MainWindow
         if (subs) options.Add(("Off", TrackOption.Off));
         int IndexOfMatch(TrackOption o) => TrackMatch.Match(o, tracks) is { } p ? (p.IsOff ? options.Count - 1 : p.Index - 1) : -1;
 
-        var defaultBox = new ComboBox { Header = "Default for everyone", HorizontalAlignment = HorizontalAlignment.Stretch };
-        defaultBox.Items.Add("No default");
-        foreach (var o in options) defaultBox.Items.Add(o.Label);
-        defaultBox.SelectedIndex = part?.Default is { } d && IndexOfMatch(d) is int di and >= 0 ? di + 1 : 0;
-        host.Children.Add(defaultBox);
+        // Radio buttons, not drop-downs (0.7.2): this panel is a windowed flyout over the video, and a ComboBox's list
+        // opens in the main window, under the video's own window, so nothing could be chosen.
+        string group = $"everyone-{(subs ? "sub" : "audio")}";
+        var label = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
+        host.Children.Add(new TextBlock { Text = "Default for everyone", Style = label, Margin = new Thickness(0, 2, 0, 0) });
+        int defaultAt = part?.Default is { } d && IndexOfMatch(d) is int di and >= 0 ? di + 1 : 0;
+        var defaults = new List<RadioButton>();
+        var defaultList = new StackPanel { Spacing = 0 };
+        for (int i = 0; i <= options.Count; i++)
+        {
+            var r = new RadioButton { Content = i == 0 ? "No default" : options[i - 1].Label, GroupName = $"{group}-default", IsChecked = i == defaultAt };
+            defaults.Add(r);
+            defaultList.Children.Add(r);
+        }
+        host.Children.Add(defaultList);
 
-        var lockBox = new ComboBox { Header = "Viewers may choose", HorizontalAlignment = HorizontalAlignment.Stretch };
-        lockBox.Items.Add("Any track");
-        lockBox.Items.Add("Only these");
-        lockBox.SelectedIndex = part?.Allowed is null ? 0 : 1;
-        host.Children.Add(lockBox);
+        host.Children.Add(new TextBlock { Text = "Viewers may choose", Style = label, Margin = new Thickness(0, 4, 0, 0) });
+        var anyTrack = new RadioButton { Content = "Any track", GroupName = $"{group}-lock", IsChecked = part?.Allowed is null };
+        var onlyThese = new RadioButton { Content = "Only these", GroupName = $"{group}-lock", IsChecked = part?.Allowed is not null };
+        var lockList = new StackPanel { Spacing = 0 };
+        lockList.Children.Add(anyTrack);
+        lockList.Children.Add(onlyThese);
+        host.Children.Add(lockList);
 
-        var checks = new StackPanel { Spacing = 0, Visibility = lockBox.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed };
+        var checks = new StackPanel { Spacing = 0, Margin = new Thickness(28, 0, 0, 0), Visibility = onlyThese.IsChecked == true ? Visibility.Visible : Visibility.Collapsed };
         var allowedNow = new HashSet<int>((part?.Allowed ?? []).Select(IndexOfMatch).Where(i => i >= 0));
         var boxes = new List<CheckBox>();
         for (int i = 0; i < options.Count; i++)
@@ -256,7 +268,9 @@ public sealed partial class MainWindow
             checks.Children.Add(box);
         }
         host.Children.Add(checks);
-        lockBox.SelectionChanged += (_, _) => checks.Visibility = lockBox.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        void ShowChecks() => checks.Visibility = onlyThese.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        anyTrack.Checked += (_, _) => ShowChecks();
+        onlyThese.Checked += (_, _) => ShowChecks();
 
         var errorText = new TextBlock
         {
@@ -278,8 +292,8 @@ public sealed partial class MainWindow
         apply.Click += async (_, _) =>
         {
             if (_session is not { } s || s.CurrentItem?.Id != item.Id) return;
-            int def = defaultBox.SelectedIndex - 1; // -1: no default
-            bool only = lockBox.SelectedIndex == 1;
+            int def = defaults.FindIndex(r => r.IsChecked == true) - 1; // -1: no default
+            bool only = onlyThese.IsChecked == true;
             var checkedIdx = Enumerable.Range(0, boxes.Count).Where(i => boxes[i].IsChecked == true).ToList();
             if (only && checkedIdx.Count == 0) { ShowError("Tick at least one track viewers may choose."); return; }
             if (only && def >= 0 && !checkedIdx.Contains(def)) { ShowError("The default must be one of the tracks viewers may choose."); return; }
